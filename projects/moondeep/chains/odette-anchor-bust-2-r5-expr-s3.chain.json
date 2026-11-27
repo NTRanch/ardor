@@ -1,0 +1,68 @@
+{
+ "chain_format": "keeper-chain 1.0 (manual-intake form; ARDOR-GAP-1)",
+ "asset_id": "moondeep/odette-anchor-bust-2-r5-expr-s3",
+ "record_id": "moondeep/chains/a-odette-anchor/odette-anchor-bust-2-r5-expr-s3",
+ "game": "moondeep",
+ "kind": "anchor-candidate (expression ladder, arousal S3 peak)",
+ "chain_id": "a-odette-anchor",
+ "round": "5",
+ "derives_from": "admitted basis pair (coverage-reinforced) — focused change = expression + posture segment (S3 peak: deep blush, trembling, raised hands), seed 2026112712",
+ "canon_references": [
+  {
+   "ref": "moondeep/canon/odette-identity",
+   "sha256": null,
+   "note": "identity record in this tree (canon/odette-identity.json), incl. Owner rulings 2026-11-26 (admitted anchors 21:45; outfit 22:01 struck 23:03; physique + thong silhouette 22:20; breast shape + nipple silhouette 23:01; outfit supersession 23:03; feather REMOVED 23:28; ornament austerity 23:42) and 2026-11-27 00:49 PT (bust-2-r4e3-nf-aus2 ADMITTED as bust anchor of record; follow-ons commissioned)"
+  },
+  {
+   "ref": "odette-anchor-bust-2-r4e3-nf-aus2.png (round-4 corrective, ADMITTED bust anchor of record 2026-11-27 00:49 PT)",
+   "sha256": "9faefa5143ef07c83d34561485f2f0d59e7613571cee58b0eb9ef6a4b1cbb316",
+   "verdict": "admitted-bust-anchor"
+  },
+  {
+   "ref": "odette-anchor-bust-2.png (round-1, ADMITTED anchor)",
+   "sha256": "3c1e7b16ef63c7a7d52d895b2a5902b2f5458e8e445a9a513a2c768204ca8a9d",
+   "verdict": "admitted-identity-anchor"
+  },
+  {
+   "ref": "odette-anchor-full-1.png (round-1, ADMITTED anchor)",
+   "sha256": "71435a2d1e9da311cce7bc6d721d02f3a2e33fb1549d6e7a028e1376a042200a",
+   "verdict": "admitted-identity-anchor"
+  }
+ ],
+ "prompt_pair": {
+  "positive": "masterpiece, best quality, amazing quality, very aesthetic, 1girl, solo, round globular breasts, spherical full bust, erect nipples pressing against cloth from beneath, nipple bumps visible through clothes, raised nipple bumps under opaque cloth, fully covered breasts, bust fully covered by opaque cloth, closed front top, white surplice panel across the chest, modest closed sides, very long hair, hair reaching waist, purple hair, side braid, violet eyes, plain dark iron cross pendant on a dark cord, dark iron headband cross, athletic build, toned body, lean muscle, defined shoulders, huge breasts, round globular breasts, firm breasts, fully covered breasts, bust fully covered by opaque cloth, closed front top, warrior monk outfit, religious garb, nun outfit, black and white habit, white headband, black tabard, white surplice panel, black and white matte cloth, woven fabric, embroidered trim, reinforced seams, fitted surplice panels, rope belt, sash, plain wooden prayer beads, wrapped forearms, plain dark iron vambrace, plain leather armlet band, dark iron ornaments, skin tight top, form-fitting cloth, no bra under top, braless, upper body, three-quarter view, torso turned to the side, body angled away, head turned toward viewer, looking at viewer, deep blush, half-lidded trembling eyes, parted lips, heavy breathing, overwhelmed aroused expression, brow furrowed in pleasure, hand gripping her rope belt, body trembling, weight shifted onto one leg, warm lighting, candlelight, painterly",
+  "negative": "lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry, loose dress, baggy clothes, flat chest, small breasts, sagging breasts, latex, vinyl, glossy fabric, shiny clothes, glossy skin, shiny skin, leather outfit, veil, wimple, bare breasts, cleavage cutout, transparent clothes, see-through clothes, long dress, flowing gown, miko, shrine maiden, white robe, open front, exposed underwear, visible underwear, visible thong, thong, panties, long train, trailing cloth, clasped hands, soft body, chubby, plump, skinny, frail body, weak build, front view, facing forward, straight-on view, symmetrical composition, symmetrical pose, bodybuilder, bulky muscles, huge muscles, massive arms, short hair, medium hair, bob cut, cape, cloak, hooded cloak, mantle, capelet, shawl, burgundy clothes, red clothes, cream clothes, bra, brassiere, bra strap, sideboob, underboob, side cutout, open sides, exposed breast, breast slip, head veil, long veil, pointy breasts, pointed breasts, cone-shaped breasts, triangular breasts, teardrop breasts, drooping breasts, sheer clothes, wet clothes, wet shirt, x-ray clothes, visible areola, colored nipples, pink nipples through cloth, feather, feathers, feather hair ornament, plume, feather hairpin, gold jewelry, gold ornament, gold bracer, gold cross, gemstone, purple gem, crystal earrings, dangling earrings, ornate jewelry, filigree, jeweled, halter top, side-open top, open halter, bare chest sides, halo, halo ring, spiked halo, crown, headdress"
+ },
+ "checkpoint": {
+  "name": "waiIllustriousSDXL_v170.safetensors",
+  "sha256": "f116b0c78ff441467b0cdc8f1936e1ed18ea31e9997c7b132b1b8db533f0bd04",
+  "role": "generator of record (D-1525)"
+ },
+ "sampler": {
+  "name": "euler_ancestral",
+  "scheduler": "normal",
+  "steps": 28,
+  "cfg": 6.0,
+  "width": 1024,
+  "height": 1024
+ },
+ "seed": 2026112712,
+ "conditioning_models": [],
+ "generation_route": "torogao-gen seat (127.0.0.1:8192), job job-9, 2026-11-27",
+ "session_record": {
+  "state": "manual-intake",
+  "format": null,
+  "note": "ARDOR-GAP-3: seat emits renders, not torogao-scene-record/1 records"
+ },
+ "finish_operations": [],
+ "final_file": {
+  "file": "odette-anchor-bust-2-r5-expr-s3.png",
+  "sha256": "0eeaf26a5dc9225d6bcd8d73ce006e74636a6ca05f143b3d84e3fed993e6d013",
+  "bytes": 1477374
+ },
+ "verdict": "candidate",
+ "chain_status": "rung candidate",
+ "ruling_source": "Owner ruling 2026-11-27 00:49 PT — bust-2-r4e3-nf-aus2 admitted (\"that works\"); Umbra re-branch, expression ladder, and full-1 chain commissioned off the admitted anchor in that order; all outputs candidate-class until the Owner's eye admits them individually",
+ "inspection_note": "Peak lands strongly (deep blush, half-lidded trembling eyes, parted lips, breath vapour, both hands raised and trembling — the whole-body read the ladder asks for) with coverage held. Carried defects: veil reads white; rope belt red-braided; manga tremble/sparkle marks around her; the pendant cross elongated toward a dagger; nipple silhouette absent.",
+ "hf_backup": "NiceThoughtsRanch/ntranch-game-assets moondeep/ardor-candidates-20261126/round-5/ (candidate label) — see round-5 RECORD.md for upload state"
+}

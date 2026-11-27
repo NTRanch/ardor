@@ -15,7 +15,7 @@
   "long violet hair",
   "violet eyes",
   "~~white feather hair ornament with gold clasp (Solenne side: white feathers; Umbra side: black feathers)~~ REMOVED by Owner ruling 2026-11-26 23:28 PT — feather ornament retired from her design entirely, both identities",
-  "violet-gem gold jewelry"
+  "~~violet-gem gold jewelry~~ SUPERSEDED by Owner ruling 2026-11-26 23:42 PT (ornament austerity) — her ornaments are AUSTERE: plain wood or iron cross on a simple cord, plain wooden prayer beads, no gem earrings, arm protection a plain leather/steel wrap or simple band; no gems, no filigree, no gold ornament"
  ],
  "candidate_references_unruled": [
   {
@@ -127,17 +127,37 @@
    "canon_amendments": [
     "The feather hair ornament is REMOVED — retired from her design going forward, both Solenne and Umbra sides. No feather ornament in any future frame."
    ]
+  },
+  {
+   "date": "2026-11-26",
+   "source": "Owner ruling 2026-11-26 23:40 PT (frame preference on the round-4 corrective pass: the Owner uploaded the frame he liked; pixel-verified by Pax as bust-2-r4e3, mean |diff| 0.22 at 32x32 against every other candidate at 33+)",
+   "selected_working_basis": {
+    "file": "odette-anchor-bust-2-r4e3.png",
+    "sha256": "3c3f375b89de0f5f239da857e9e85e8703ff19bdd33358bb6825cf4434564d0a",
+    "verdict": "selected-working-basis",
+    "note": "Owner words: 'I actually like the third — obviously minus the feathers.' r4e3 (the Edit-2 keeper — the only corrective frame where the nipple silhouette reads in the correct register) is selected as the working basis, SUPERSEDING bust-2-r4g2 as chain keeper; r4g2 stands as a chain alternate, not deleted. A featherless derivative (bust-2-r4e3-nf) is commissioned from r4e3. r4e3 remains a CANDIDATE, not an admitted anchor; admission gates on the Owner's eye on the derivative. The Umbra branch re-strikes from the admitted Solenne keeper: bust-2-r4g2-umbra remains the branch alternate of record and is NOT re-branched until admission."
+   }
+  },
+  {
+   "date": "2026-11-26",
+   "source": "Owner ruling 2026-11-26 23:42 PT (ornament austerity, folded into the r4e3-nf derivative before generation)",
+   "canon_amendments": [
+    "ORNAMENT AUSTERITY: Solenne's ornaments and jewelry are AUSTERE, as befits a warrior monk. The rich pieces in the current frames read wrong: the jeweled gold arm bracer with the large purple gem, the gem-drop earrings, the ornate gold crosses, the filigree vambrace.",
+    "Austere form: a plain wood or iron cross on a simple cord (not gold-and-gem); plain wooden prayer beads; earrings removed or reduced to nothing; arm protection a plain leather or steel wrap or a simple band. No gems, no filigree, no gold ornament.",
+    "Design rationale (canon): the austerity of her sanctioned ornaments is what throws her unsanctioned concessions into contrast — the braless nipple silhouette through the cloth and the garters read as the delicious exception against visible discipline. Discipline plain, desire leaking."
+   ]
   }
  ],
  "body_and_garment_canon": {
-  "source": "Owner rulings 2026-11-26 21:45 PT (bust, fit), 22:01 PT (outfit supersession + warrior-monk refinement), and 22:20 PT (physique + thong supersession) and 23:01 PT (breast shape: rounder/globular; nipple-stiffness silhouette through cloth) and 23:03 PT (outfit supersession: black-and-white nun outfit re-cut warrior-monk, no cape/cloak, no bra, desire rationale, legs toned not powerlifter)",
+  "source": "Owner rulings 2026-11-26 21:45 PT (bust, fit), 22:01 PT (outfit supersession + warrior-monk refinement), and 22:20 PT (physique + thong supersession) and 23:01 PT (breast shape: rounder/globular; nipple-stiffness silhouette through cloth) and 23:03 PT (outfit supersession: black-and-white nun outfit re-cut warrior-monk, no cape/cloak, no bra, desire rationale, legs toned not powerlifter) and 23:42 PT (ornament austerity)",
   "physique": "athletic / fit — trained, toned warrior-monk build: defined musculature, strong shoulders, arms and legs",
   "bust": "H cup, firm; rounder and more globular in shape, less pointy (Owner ruling 2026-11-26 23:01 PT); covered by her top, with her exact body shape readable through the skin-tight cloth; nipple stiffness visible as a silhouette through the cloth (imprint/outline only, cloth stays on and covered); NO BRA under the top (Owner ruling 2026-11-26 23:03 PT)",
   "garment_fit": "skin-tight for every element touching her body; cloth tension over the body, matte woven cloth only",
   "outfit_register": "~~WARRIOR MONK religious cloth (supersedes the long flowing gown, struck 2026-11-26 22:01 PT): fitted tabard/surplice panels, sash or rope belt, wrapped forearms and legs, prayer-bead/rosary elements, reinforced seams/trim, fighter silhouette; burgundy + cream scheme preserved; NOT a conventional nun habit~~ STRUCK 2026-11-26 23:03 PT, superseded by the Owner outfit ruling of the same minute: the classic BLACK-AND-WHITE NUN OUTFIT re-cut for a WARRIOR MONK (martial fit: fitted tabard panels, sash/rope belt, wrapped forearms and legs, prayer-bead/rosary elements, reinforced seams/trim, fighter silhouette), skin-tight; NO CAPE/CLOAK anywhere; white replaces cream as the light register.",
   "legs": "clear signs of garters — visible garter straps/belt; thighs and ass toned, NOT powerlifter-muscular (Owner ruling 2026-11-26 23:03 PT; full-1-r4 overshot)",
   "under_cloth": "micro thong worn under the skin-tight religious cloth, NEVER visible on her bare body — it reads only as a silhouette: its imprint/outline visible through the cloth (Owner ruling 2026-11-26 22:20 PT, superseding the 22:01 PT 'shown at a hem/slit/reveal edge' wording). No exposed thong, no frontal reveal, no open tabard front.",
-  "desire_rationale": "she carries a deep desire to be corrupted that is secret even from herself at the start — that desire is Umbra; the no-bra and the garters are her own unacknowledged concessions, her desire leaking into her discipline before she knows it (Owner ruling 2026-11-26 23:03 PT)"
+  "desire_rationale": "she carries a deep desire to be corrupted that is secret even from herself at the start — that desire is Umbra; the no-bra and the garters are her own unacknowledged concessions, her desire leaking into her discipline before she knows it (Owner ruling 2026-11-26 23:03 PT)",
+  "ornaments": "AUSTERE (Owner ruling 2026-11-26 23:42 PT): plain wood or iron cross on a simple cord; plain wooden prayer beads; earrings removed or reduced to nothing; arm protection a plain leather/steel wrap or simple band. NO gems, NO filigree, NO gold ornament. Rationale: the austerity of her sanctioned ornaments throws her unsanctioned concessions (the braless nipple silhouette, the garters) into contrast — discipline plain, desire leaking."
  },
  "anchor_state": "round-1 anchors (bust-2 + full-1) remain the admitted identity anchors. Round-2 revision candidates NOT admitted (Owner ruling 2026-11-26 22:01 PT). Round-3 revision candidates NOT admitted (Owner ruling 2026-11-26 22:20 PT). Round-4 revision derives from the admitted pair under the 21:45 amendments (H cup firm; skin-tight), the 22:01 outfit ruling (warrior-monk religious cloth superseding the gown; garters; matte cloth), AND the 22:20 rulings (athletic/fit physique; thong as silhouette through the cloth only, never on bare skin). Chains (b) Umbra and (d) expression ladder remain gated on the Owner's round-4 ruling — not run."
 }

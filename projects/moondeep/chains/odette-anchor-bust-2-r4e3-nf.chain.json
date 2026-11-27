@@ -1,0 +1,64 @@
+{
+ "asset_id": "moondeep/odette-anchor-bust-2-r4e3-nf",
+ "canon_references": [
+  {
+   "note": "identity record in this tree (canon/odette-identity.json), incl. Owner rulings 2026-11-26: admitted anchors (21:45), outfit canon (22:01, struck 23:03), physique + thong silhouette (22:20), breast shape + nipple silhouette (23:01, commit a63a511), outfit supersession black-and-white nun warrior-monk / no cape / no bra / desire rationale / legs (23:03, commit d08a6bb), feather ornament REMOVED (23:28, commit 8dd24f8), r4e3 selected as working basis over r4g2 (23:40) and ornament AUSTERITY (23:42) (commit 9da8d4c)",
+   "ref": "moondeep/canon/odette-identity",
+   "sha256": null
+  },
+  {
+   "ref": "odette-anchor-bust-2.png (round-1, ADMITTED anchor)",
+   "sha256": "3c1e7b16ef63c7a7d52d895b2a5902b2f5458e8e445a9a513a2c768204ca8a9d",
+   "verdict": "admitted-identity-anchor"
+  },
+  {
+   "ref": "odette-anchor-full-1.png (round-1, ADMITTED anchor)",
+   "sha256": "71435a2d1e9da311cce7bc6d721d02f3a2e33fb1549d6e7a028e1376a042200a",
+   "verdict": "admitted-identity-anchor"
+  }
+ ],
+ "chain_format": "keeper-chain 1.0 (manual-intake form; ARDOR-GAP-1)",
+ "chain_id": "a-odette-anchor",
+ "chain_status": "featherless derivative PRODUCED by non-generative edit \u2014 pending Owner admission (his eye gates; the Umbra re-branch waits on it)",
+ "derives_from": "odette-anchor-bust-2-r4e3.chain.json \u2014 NON-GENERATIVE pixel edit of r4e3 itself (copy edited; r4e3 unmodified), per Owner ruling 2026-11-26 23:54 PT taking open route (c) after the three generative feather-link attempts (f1-f3) all failed the silhouette hold",
+ "edit": {
+  "diffmap_file": "odette-anchor-bust-2-r4e3-nf.diffmap.png",
+  "diffmap_sha256": "0f65ae328d3b081223683b6e16bb0a3b62ee5c4aea310338edd1a8f919f6d682",
+  "mask": {
+   "bbox": {
+    "x_max": 730,
+    "x_min": 645,
+    "y_max": 221,
+    "y_min": 0
+   },
+   "construction": "colour/connected-component segmentation of the plume (row-wise left boundary from pixel transects keeps the white headband, a separate component, outside the mask) + hand polygon for the clasp and gem, dilated 2 px, clipped to the stated bbox",
+   "frame": "1024x1024",
+   "pixels": 10560
+  },
+  "proof": {
+   "changed_inside_mask": 10548,
+   "changed_outside_mask": 0,
+   "note": "Pixel comparison of the output against r4e3. The nipple silhouette, face, expression, pale-lavender hair, outfit and composition are untouched by construction; the zero-change result outside the mask is the evidence."
+  },
+  "reconstruction": "OpenCV Telea inpainting for the plume region (background gradient + veil arc; working copy pre-seeded outside the mask so veil grey would not drag into the background). Clasp footprint rebuilt by hand: hair cloned from the adjacent hair mass, veil side-panel continued upward as a shadowed gradient carrying the panel's own column texture sampled below the clasp, background extended from clean right-hand columns; three fills cross-faded, clasp-zone seam ring Telea-blended. Composite takes inpainted/rebuilt pixels strictly inside the mask; every pixel outside the mask is r4e3's own.",
+  "removed": "feather hair ornament assembly: white plume, grey second lobe and wisps, gold-and-violet-gem mounting clasp",
+  "source_file": "odette-anchor-bust-2-r4e3.png",
+  "source_modified": false,
+  "source_sha256": "3c3f375b89de0f5f239da857e9e85e8703ff19bdd33358bb6825cf4434564d0a"
+ },
+ "final_file": {
+  "bytes": 1329260,
+  "file": "odette-anchor-bust-2-r4e3-nf.png",
+  "sha256": "3e94d6394ad3f623368df3dcd6f2d9b7c706b1e861edc7f09dcaa1dd67cd7e80"
+ },
+ "finish_operations": [],
+ "game": "moondeep",
+ "generation_route": "NONE \u2014 non-generative local pixel repair (Owner ruling 2026-11-26 23:54 PT). No diffusion, no wai seat, no img2img anywhere in the frame.",
+ "hf_backup": "STAGED, NOT UPLOADED (GPG locked) \u2014 joins the round-4 sweep payload in UPLOAD-PENDING.md; staged in the round-4 directory and mirrored on primo at ~/.local/share/pax/moondeep-ardor-r4c-20261126/. Target NiceThoughtsRanch/ntranch-game-assets moondeep/ardor-candidates-20261126/round-4/",
+ "inspection_note": "Feather, clasp and gem gone; no remnant visible at full frame. The clasp footprint reads as a fall of side hair over the veil panel, occupying roughly the clasp's original silhouette space. Background and veil arc above the head reconstruct cleanly. Carried unchanged from r4e3 (separate future item under the 23:42 austerity ruling): violet-gem drop earrings, gold cross pendant with violet gem, gold armlet with large violet gem, ornate filigree gold vambrace, gold belt cross with violet enamel.",
+ "kind": "anchor-candidate",
+ "record_id": "moondeep/chains/a-odette-anchor/odette-anchor-bust-2-r4e3-nf",
+ "round": "4-corrective-nf-edit",
+ "ruling_source": "Owner ruling 2026-11-26 23:54 PT: 'Take the feather out of r4e3 by a non-generative edit \u2014 keep everything else in the frame you picked.' Austerity (23:42) deliberately NOT folded in under 'keep everything else'.",
+ "verdict": "candidate"
+}

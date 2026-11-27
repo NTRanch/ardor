@@ -1,110 +1,124 @@
 {
-  "record_id": "moondeep/canon/odette-identity",
-  "character_id": "odette",
-  "paired_character_id": "odile",
-  "character_name": "Solenne",
-  "inner_identity_name": "Umbra",
-  "name_note": "Owner rename ruling 2026-11-26 22:39 PT: outer identity Odette \u2192 Solenne, inner identity Odile \u2192 Umbra (the Odette/Odile pair \u2014 both O-names with a D \u2014 was too confusable). The governing name fields above carry the current names. record_id, character_id, paired_character_id and this filename are stable identifiers and are unchanged (odile-first clause-slug precedent: identifiers stay, prose updates); chain records referencing moondeep/canon/odette-identity therefore do not dangle. Dated history below (owner_rulings entries, candidate paths) keeps the old names as the record.",
-  "identity_lock": "D-1410 (silhouette, palette, face/body proportions locked before detail work)",
-  "written_canon": {
-    "source": "MoonDeep docs/design-conditioning-tracks.md §1 (names ruled 2026-10-26)",
-    "odette": "the proud knight; the white-swan outer self; Solenne commands",
-    "odile": "her cursed alter ego; the black-swan inner self; Umbra craves; same woman, other light"
+ "record_id": "moondeep/canon/odette-identity",
+ "character_id": "odette",
+ "paired_character_id": "odile",
+ "character_name": "Solenne",
+ "inner_identity_name": "Umbra",
+ "name_note": "Owner rename ruling 2026-11-26 22:39 PT: outer identity Odette → Solenne, inner identity Odile → Umbra (the Odette/Odile pair — both O-names with a D — was too confusable). The governing name fields above carry the current names. record_id, character_id, paired_character_id and this filename are stable identifiers and are unchanged (odile-first clause-slug precedent: identifiers stay, prose updates); chain records referencing moondeep/canon/odette-identity therefore do not dangle. Dated history below (owner_rulings entries, candidate paths) keeps the old names as the record.",
+ "identity_lock": "D-1410 (silhouette, palette, face/body proportions locked before detail work)",
+ "written_canon": {
+  "source": "MoonDeep docs/design-conditioning-tracks.md §1 (names ruled 2026-10-26)",
+  "odette": "the proud knight; the white-swan outer self; Solenne commands",
+  "odile": "her cursed alter ego; the black-swan inner self; Umbra craves; same woman, other light"
+ },
+ "visual_traits_locked": [
+  "long violet hair",
+  "violet eyes",
+  "white feather hair ornament with gold clasp (Solenne side: white feathers; Umbra side: black feathers)",
+  "violet-gem gold jewelry"
+ ],
+ "candidate_references_unruled": [
+  {
+   "path": "moondeep-art-20261109/images/11-odette-bust.png",
+   "sha256": "4a6e49e23261c6a2eda0ba75b87e243871537da50703ad0a5838331210d728a0",
+   "verdict": "candidate",
+   "note": "identity reference only; palette predates the Hotel Tales bible and leans deep-violet"
   },
-  "visual_traits_locked": [
-    "long violet hair",
-    "violet eyes",
-    "white feather hair ornament with gold clasp (Solenne side: white feathers; Umbra side: black feathers)",
-    "violet-gem gold jewelry"
-  ],
-  "candidate_references_unruled": [
+  {
+   "path": "moondeep-art-20261109/images/12-odette-full.png",
+   "sha256": "85fd9a8ab9817a3283b993c54a5ecfb10ede8a680dd3f8614c4486589c38a0ef",
+   "verdict": "candidate",
+   "note": "identity reference only; same palette caveat"
+  }
+ ],
+ "palette_authority": "art bible §2 registers (Solenne cream/burgundy/candle-gold warm; Umbra black-plum/deep-violet/teal-glow) — NOT the unruled candidates",
+ "conflict_rule": "written canon governs over unruled candidates until the Owner rules on the candidates",
+ "owner_rulings": [
+  {
+   "date": "2026-11-26",
+   "source": "Owner ruling 2026-11-26 21:45 PT (verdict on chain (a) round-1 candidates)",
+   "admitted_anchors": [
     {
-      "path": "moondeep-art-20261109/images/11-odette-bust.png",
-      "sha256": "4a6e49e23261c6a2eda0ba75b87e243871537da50703ad0a5838331210d728a0",
-      "verdict": "candidate",
-      "note": "identity reference only; palette predates the Hotel Tales bible and leans deep-violet"
+     "file": "odette-anchor-bust-2.png",
+     "sha256": "3c1e7b16ef63c7a7d52d895b2a5902b2f5458e8e445a9a513a2c768204ca8a9d",
+     "verdict": "admitted",
+     "note": "three-quarter bust, burgundy cloak, warm candlelight register — identity anchor of record"
     },
     {
-      "path": "moondeep-art-20261109/images/12-odette-full.png",
-      "sha256": "85fd9a8ab9817a3283b993c54a5ecfb10ede8a680dd3f8614c4486589c38a0ef",
-      "verdict": "candidate",
-      "note": "identity reference only; same palette caveat"
+     "file": "odette-anchor-full-1.png",
+     "sha256": "71435a2d1e9da311cce7bc6d721d02f3a2e33fb1549d6e7a028e1376a042200a",
+     "verdict": "admitted",
+     "note": "full body, hand-on-hip, shrine courtyard register — identity anchor of record"
     }
-  ],
-  "palette_authority": "art bible §2 registers (Solenne cream/burgundy/candle-gold warm; Umbra black-plum/deep-violet/teal-glow) — NOT the unruled candidates",
-  "conflict_rule": "written canon governs over unruled candidates until the Owner rules on the candidates",
-  "owner_rulings": [
+   ],
+   "not_admitted": [
     {
-      "date": "2026-11-26",
-      "source": "Owner ruling 2026-11-26 21:45 PT (verdict on chain (a) round-1 candidates)",
-      "admitted_anchors": [
-        {
-          "file": "odette-anchor-bust-2.png",
-          "sha256": "3c1e7b16ef63c7a7d52d895b2a5902b2f5458e8e445a9a513a2c768204ca8a9d",
-          "verdict": "admitted",
-          "note": "three-quarter bust, burgundy cloak, warm candlelight register — identity anchor of record"
-        },
-        {
-          "file": "odette-anchor-full-1.png",
-          "sha256": "71435a2d1e9da311cce7bc6d721d02f3a2e33fb1549d6e7a028e1376a042200a",
-          "verdict": "admitted",
-          "note": "full body, hand-on-hip, shrine courtyard register — identity anchor of record"
-        }
-      ],
-      "not_admitted": [
-        {
-          "file": "odette-anchor-bust-1.png",
-          "sha256": "99486c3b48a607535eaff05f629c3fbb6d5df4f0ebb0a53d68812ce72f8b755e",
-          "verdict": "not-admitted",
-          "reason": "face reads softer/rounder than the identity reference — face-shape drift (disclosed at candidate time, ruled by the Owner 2026-11-26). Retained as a rejected candidate of record; never an identity source."
-        }
-      ],
-      "canon_amendments": [
-        "Her bust is H cup.",
-        "Outfit elements touching her body are skin-tight (over-layers such as cloaks may drape; the body layer may not)."
-      ]
-    },
-    {
-      "date": "2026-11-26",
-      "source": "Owner ruling 2026-11-26 22:01 PT (verdict on round-2 candidates; outfit canon), with the Owner's immediate refinement the same minute: the religious register is WARRIOR MONK, not a conventional nun's habit (amended in place before round-3 generation, per the Owner's refinement message).",
-      "round_2_candidates_verdict": "NOT ADMITTED — round-2 candidates (bust-2-r2, full-1-r2, full-1-r2b) are superseded by the round-3 revision under this ruling; retained as candidates of record.",
-      "canon_amendments": [
-        "Her bust is H cup, firm.",
-        "Her breasts are covered by her top, but the top is skin-tight to the point her exact body shape is readable through it.",
-        "OUTFIT SUPERSESSION: the long flowing gown is superseded. Her outfit is religious cloth in a WARRIOR-MONK register — martial structure in the cloth: fitted tabard/surplice panels, sash or rope belt, wrapped forearms and legs, prayer-bead/rosary elements, reinforced seams and trim, a fighter's silhouette under the devotional register. NOT a conventional nun's habit.",
-        "The religious cloth is skin-tight matte cloth (woven, embroidered trim) — cloth tension over the body; never a glossy/latex material register.",
-        "Palette: the admitted anchors' burgundy + cream scheme is preserved within the warrior-monk register.",
-        "Her legs show clear signs of garters — visible garter straps/belt.",
-        "She wears a micro thong under the religious cloth, shown at a hem/slit/reveal edge — the devout outer register against what is beneath. [THONG WORDING SUPERSEDED 2026-11-26 22:20 PT — see the 22:20 ruling entry: silhouette through the cloth only, never visible on bare skin.]"
-      ]
-    },
-    {
-      "date": "2026-11-26",
-      "source": "Owner ruling 2026-11-26 22:20 PT (verdict on round-3 candidates; physique + thong canon), given on the round-3 presentation.",
-      "round_3_candidates_verdict": "NOT ADMITTED — round-3 candidates (bust-2-r3, full-1-r3, bust-2-r3b, full-1-r3b) are superseded by the round-4 revision under this ruling; retained as candidates of record.",
-      "canon_amendments": [
-        "PHYSIQUE: her physique is ATHLETIC / FIT — a trained, toned warrior-monk build (defined musculature, strong shoulders, arms and legs) under the H-cup firm bust.",
-        "THONG SUPERSESSION: the micro thong is NEVER visible on her bare body. It is worn under the skin-tight religious cloth and reads ONLY as a silhouette — its imprint/outline visible through the cloth. No exposed thong, no frontal reveal, no open tabard front. This supersedes the 22:01 PT wording 'shown at a hem/slit/reveal edge'."
-      ]
-    },
-    {
-      "date": "2026-11-26",
-      "source": "Owner ruling 2026-11-26 22:39 PT (heroine rename, taken in the MoonDeep design walk after the round-4 art landed)",
-      "canon_amendments": [
-        "RENAME: the outer identity Odette is now Solenne; the inner identity Odile is now Umbra. Governing and current-state text in this record (character_name, inner_identity_name, written_canon prose, palette_authority, anchor_state) uses the new names.",
-        "Identifiers unchanged: record_id (moondeep/canon/odette-identity), character_id, paired_character_id, this filename, chain filenames and candidate paths keep the old names as stable identifiers \u2014 the odile-first clause-slug precedent: identifiers stay, prose updates.",
-        "Dated history unchanged: the ruling entries above and quoted Owner words keep Odette/Odile, as the record of what was ruled at the time."
-      ]
+     "file": "odette-anchor-bust-1.png",
+     "sha256": "99486c3b48a607535eaff05f629c3fbb6d5df4f0ebb0a53d68812ce72f8b755e",
+     "verdict": "not-admitted",
+     "reason": "face reads softer/rounder than the identity reference — face-shape drift (disclosed at candidate time, ruled by the Owner 2026-11-26). Retained as a rejected candidate of record; never an identity source."
     }
-  ],
-  "body_and_garment_canon": {
-    "source": "Owner rulings 2026-11-26 21:45 PT (bust, fit), 22:01 PT (outfit supersession + warrior-monk refinement), and 22:20 PT (physique + thong supersession)",
-    "physique": "athletic / fit — trained, toned warrior-monk build: defined musculature, strong shoulders, arms and legs",
-    "bust": "H cup, firm; covered by her top, with her exact body shape readable through the skin-tight cloth",
-    "garment_fit": "skin-tight for every element touching her body; cloth tension over the body, matte woven cloth only",
-    "outfit_register": "WARRIOR MONK religious cloth (supersedes the long flowing gown, struck 2026-11-26 22:01 PT): fitted tabard/surplice panels, sash or rope belt, wrapped forearms and legs, prayer-bead/rosary elements, reinforced seams/trim, fighter's silhouette; burgundy + cream scheme preserved; NOT a conventional nun's habit",
-    "legs": "clear signs of garters — visible garter straps/belt",
-    "under_cloth": "micro thong worn under the skin-tight religious cloth, NEVER visible on her bare body — it reads only as a silhouette: its imprint/outline visible through the cloth (Owner ruling 2026-11-26 22:20 PT, superseding the 22:01 PT 'shown at a hem/slit/reveal edge' wording). No exposed thong, no frontal reveal, no open tabard front."
+   ],
+   "canon_amendments": [
+    "Her bust is H cup.",
+    "Outfit elements touching her body are skin-tight (over-layers such as cloaks may drape; the body layer may not)."
+   ]
   },
-  "anchor_state": "round-1 anchors (bust-2 + full-1) remain the admitted identity anchors. Round-2 revision candidates NOT admitted (Owner ruling 2026-11-26 22:01 PT). Round-3 revision candidates NOT admitted (Owner ruling 2026-11-26 22:20 PT). Round-4 revision derives from the admitted pair under the 21:45 amendments (H cup firm; skin-tight), the 22:01 outfit ruling (warrior-monk religious cloth superseding the gown; garters; matte cloth), AND the 22:20 rulings (athletic/fit physique; thong as silhouette through the cloth only, never on bare skin). Chains (b) Umbra and (d) expression ladder remain gated on the Owner's round-4 ruling — not run."
+  {
+   "date": "2026-11-26",
+   "source": "Owner ruling 2026-11-26 22:01 PT (verdict on round-2 candidates; outfit canon), with the Owner's immediate refinement the same minute: the religious register is WARRIOR MONK, not a conventional nun's habit (amended in place before round-3 generation, per the Owner's refinement message).",
+   "round_2_candidates_verdict": "NOT ADMITTED — round-2 candidates (bust-2-r2, full-1-r2, full-1-r2b) are superseded by the round-3 revision under this ruling; retained as candidates of record.",
+   "canon_amendments": [
+    "Her bust is H cup, firm.",
+    "Her breasts are covered by her top, but the top is skin-tight to the point her exact body shape is readable through it.",
+    "OUTFIT SUPERSESSION: the long flowing gown is superseded. Her outfit is religious cloth in a WARRIOR-MONK register — martial structure in the cloth: fitted tabard/surplice panels, sash or rope belt, wrapped forearms and legs, prayer-bead/rosary elements, reinforced seams and trim, a fighter's silhouette under the devotional register. NOT a conventional nun's habit.",
+    "The religious cloth is skin-tight matte cloth (woven, embroidered trim) — cloth tension over the body; never a glossy/latex material register.",
+    "Palette: the admitted anchors' burgundy + cream scheme is preserved within the warrior-monk register.",
+    "Her legs show clear signs of garters — visible garter straps/belt.",
+    "She wears a micro thong under the religious cloth, shown at a hem/slit/reveal edge — the devout outer register against what is beneath. [THONG WORDING SUPERSEDED 2026-11-26 22:20 PT — see the 22:20 ruling entry: silhouette through the cloth only, never visible on bare skin.]"
+   ]
+  },
+  {
+   "date": "2026-11-26",
+   "source": "Owner ruling 2026-11-26 22:20 PT (verdict on round-3 candidates; physique + thong canon), given on the round-3 presentation.",
+   "round_3_candidates_verdict": "NOT ADMITTED — round-3 candidates (bust-2-r3, full-1-r3, bust-2-r3b, full-1-r3b) are superseded by the round-4 revision under this ruling; retained as candidates of record.",
+   "canon_amendments": [
+    "PHYSIQUE: her physique is ATHLETIC / FIT — a trained, toned warrior-monk build (defined musculature, strong shoulders, arms and legs) under the H-cup firm bust.",
+    "THONG SUPERSESSION: the micro thong is NEVER visible on her bare body. It is worn under the skin-tight religious cloth and reads ONLY as a silhouette — its imprint/outline visible through the cloth. No exposed thong, no frontal reveal, no open tabard front. This supersedes the 22:01 PT wording 'shown at a hem/slit/reveal edge'."
+   ]
+  },
+  {
+   "date": "2026-11-26",
+   "source": "Owner ruling 2026-11-26 22:39 PT (heroine rename, taken in the MoonDeep design walk after the round-4 art landed)",
+   "canon_amendments": [
+    "RENAME: the outer identity Odette is now Solenne; the inner identity Odile is now Umbra. Governing and current-state text in this record (character_name, inner_identity_name, written_canon prose, palette_authority, anchor_state) uses the new names.",
+    "Identifiers unchanged: record_id (moondeep/canon/odette-identity), character_id, paired_character_id, this filename, chain filenames and candidate paths keep the old names as stable identifiers — the odile-first clause-slug precedent: identifiers stay, prose updates.",
+    "Dated history unchanged: the ruling entries above and quoted Owner words keep Odette/Odile, as the record of what was ruled at the time."
+   ]
+  },
+  {
+   "date": "2026-11-26",
+   "source": "Owner ruling 2026-11-26 23:01 PT (round-4 verdict: bust-2-r4b selected as the working basis; breast-shape canon)",
+   "selected_working_basis": {
+    "file": "odette-anchor-bust-2-r4b.png",
+    "sha256": "500716feaf3d2ed1091d63dc804cc78c822e8ac04f218730fe6e872089cd03b6",
+    "verdict": "selected-working-basis",
+    "note": "Owner selected bust-2-r4b as the basis for the corrective pass. It remains a CANDIDATE, not an admitted anchor; round-1 bust-2/full-1 remain the identity anchors of record."
+   },
+   "canon_amendments": [
+    "Breast shape: her breasts are rounder and more globular, less pointy.",
+    "Nipple stiffness is visible as a silhouette through the skin-tight cloth — the cloth stays on and covered; the stiffness reads only as an imprint/outline under the fabric, in the same silhouette register as the under-cloth ruling (22:20 PT)."
+   ]
+  }
+ ],
+ "body_and_garment_canon": {
+  "source": "Owner rulings 2026-11-26 21:45 PT (bust, fit), 22:01 PT (outfit supersession + warrior-monk refinement), and 22:20 PT (physique + thong supersession) and 23:01 PT (breast shape: rounder/globular; nipple-stiffness silhouette through cloth)",
+  "physique": "athletic / fit — trained, toned warrior-monk build: defined musculature, strong shoulders, arms and legs",
+  "bust": "H cup, firm; rounder and more globular in shape, less pointy (Owner ruling 2026-11-26 23:01 PT); covered by her top, with her exact body shape readable through the skin-tight cloth; nipple stiffness visible as a silhouette through the cloth (imprint/outline only, cloth stays on and covered)",
+  "garment_fit": "skin-tight for every element touching her body; cloth tension over the body, matte woven cloth only",
+  "outfit_register": "WARRIOR MONK religious cloth (supersedes the long flowing gown, struck 2026-11-26 22:01 PT): fitted tabard/surplice panels, sash or rope belt, wrapped forearms and legs, prayer-bead/rosary elements, reinforced seams/trim, fighter's silhouette; burgundy + cream scheme preserved; NOT a conventional nun's habit",
+  "legs": "clear signs of garters — visible garter straps/belt",
+  "under_cloth": "micro thong worn under the skin-tight religious cloth, NEVER visible on her bare body — it reads only as a silhouette: its imprint/outline visible through the cloth (Owner ruling 2026-11-26 22:20 PT, superseding the 22:01 PT 'shown at a hem/slit/reveal edge' wording). No exposed thong, no frontal reveal, no open tabard front."
+ },
+ "anchor_state": "round-1 anchors (bust-2 + full-1) remain the admitted identity anchors. Round-2 revision candidates NOT admitted (Owner ruling 2026-11-26 22:01 PT). Round-3 revision candidates NOT admitted (Owner ruling 2026-11-26 22:20 PT). Round-4 revision derives from the admitted pair under the 21:45 amendments (H cup firm; skin-tight), the 22:01 outfit ruling (warrior-monk religious cloth superseding the gown; garters; matte cloth), AND the 22:20 rulings (athletic/fit physique; thong as silhouette through the cloth only, never on bare skin). Chains (b) Umbra and (d) expression ladder remain gated on the Owner's round-4 ruling — not run."
 }

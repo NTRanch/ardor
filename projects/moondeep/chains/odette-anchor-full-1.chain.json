@@ -1,0 +1,59 @@
+{
+  "chain_format": "keeper-chain 1.0 (manual-intake form; ARDOR-GAP-1)",
+  "asset_id": "moondeep/odette-anchor-full-1",
+  "record_id": "moondeep/chains/a-odette-anchor/odette-anchor-full-1",
+  "game": "moondeep",
+  "kind": "anchor-candidate",
+  "chain_id": "a-odette-anchor",
+  "canon_references": [
+    {
+      "ref": "moondeep/canon/odette-identity",
+      "sha256": null,
+      "note": "identity record in this tree (canon/odette-identity.json)"
+    },
+    {
+      "ref": "moondeep-art-20261109/images/11-odette-bust.png",
+      "sha256": "4a6e49e23261c6a2eda0ba75b87e243871537da50703ad0a5838331210d728a0",
+      "verdict": "candidate-unruled-identity-reference"
+    },
+    {
+      "ref": "moondeep-art-20261109/images/12-odette-full.png",
+      "sha256": "85fd9a8ab9817a3283b993c54a5ecfb10ede8a680dd3f8614c4486589c38a0ef",
+      "verdict": "candidate-unruled-identity-reference"
+    }
+  ],
+  "prompt_pair": {
+    "positive": "masterpiece, best quality, amazing quality, very aesthetic, 1girl, solo, long hair, purple hair, violet eyes, white feather hair ornament, gold jewelry, cream dress, burgundy dress, long dress, gold trim, ornate embroidery, full body, standing, hand on hip, confident pose, shrine courtyard, warm sunlight, painterly, glossy skin",
+    "negative": "lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry"
+  },
+  "checkpoint": {
+    "name": "waiIllustriousSDXL_v170.safetensors",
+    "sha256": "f116b0c78ff441467b0cdc8f1936e1ed18ea31e9997c7b132b1b8db533f0bd04",
+    "role": "generator of record (D-1525)"
+  },
+  "sampler": {
+    "name": "euler_ancestral",
+    "scheduler": "normal",
+    "steps": 28,
+    "cfg": 6.0,
+    "width": 1024,
+    "height": 1280
+  },
+  "seed": 2026112672,
+  "conditioning_models": [],
+  "generation_route": "torogao-gen seat (127.0.0.1:8192), job job-5, 2026-11-26",
+  "session_record": {
+    "state": "manual-intake",
+    "format": null,
+    "note": "ARDOR-GAP-3: seat emits renders, not torogao-scene-record/1 records"
+  },
+  "finish_operations": [],
+  "final_file": {
+    "file": "odette-anchor-full-1.png",
+    "sha256": "71435a2d1e9da311cce7bc6d721d02f3a2e33fb1549d6e7a028e1376a042200a",
+    "bytes": 1906921
+  },
+  "verdict": "candidate",
+  "ruling_source": "none \u2014 keeper is the Owner's eye on a D-629 verdict pack; agent inspection notes in the staging RECORD.md",
+  "hf_backup": "UPLOAD-PENDING (pass locked at run time) \u2014 target NiceThoughtsRanch/ntranch-game-assets moondeep/ardor-candidates-20261126/"
+}

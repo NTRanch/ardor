@@ -1,0 +1,23 @@
+{
+  "record_id": "moondeep/canon/odette-identity",
+  "character_id": "odette",
+  "paired_character_id": "odile",
+  "identity_lock": "D-1410 (silhouette, palette, face/body proportions locked before detail work)",
+  "written_canon": {
+    "source": "MoonDeep docs/design-conditioning-tracks.md §1 (names ruled 2026-10-26)",
+    "odette": "the proud knight; the white-swan outer self; Odette commands",
+    "odile": "her cursed alter ego; the black-swan inner self; Odile craves; same woman, other light"
+  },
+  "visual_traits_locked": [
+    "long violet hair",
+    "violet eyes",
+    "white feather hair ornament with gold clasp (Odette side: white feathers; Odile side: black feathers)",
+    "violet-gem gold jewelry"
+  ],
+  "candidate_references_unruled": [
+    {"path": "moondeep-art-20261109/images/11-odette-bust.png", "sha256": "4a6e49e23261c6a2eda0ba75b87e243871537da50703ad0a5838331210d728a0", "verdict": "candidate", "note": "identity reference only; palette predates the Hotel Tales bible and leans deep-violet"},
+    {"path": "moondeep-art-20261109/images/12-odette-full.png", "sha256": "85fd9a8ab9817a3283b993c54a5ecfb10ede8a680dd3f8614c4486589c38a0ef", "verdict": "candidate", "note": "identity reference only; same palette caveat"}
+  ],
+  "palette_authority": "art bible §2 registers (Odette cream/burgundy/candle-gold warm; Odile black-plum/deep-violet/teal-glow) — NOT the unruled candidates",
+  "conflict_rule": "written canon governs over unruled candidates until the Owner rules on the candidates"
+}

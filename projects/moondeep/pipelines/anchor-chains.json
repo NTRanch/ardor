@@ -1,0 +1,22 @@
+{
+  "pipeline": "ardor-pipeline-4-art-production",
+  "project_id": "moondeep",
+  "chains": [
+    {"chain_id": "a-odette-anchor", "order": 1, "status": "run-2026-11-26", "subject": "odette",
+     "emission": "bust + full-body anchor candidates, master resolution",
+     "gate": "D-1410 identity lock inspection + art bible §5 style gate; verdict ceiling candidate"},
+    {"chain_id": "b-odile-anchor", "order": 2, "status": "defined-not-run", "subject": "odile",
+     "derives_from": "a-odette-anchor (accepted snapshot only)",
+     "gate": "two-register identity continuity test (bible §5); pair registered as one asset"},
+    {"chain_id": "c-moonwell-plate", "order": 3, "status": "defined-not-run", "subject": "moonwell grotto plate",
+     "emission": "Slint §2.1 layer stack as separate masters; flattened plate refused at intake",
+     "gate": "layer completeness + hashes at intake; style gate bible §5",
+     "gap": "ARDOR-GAP-4: seat emits flattened stills; layering pass (lumen seam / hand) commissioned inside this chain"},
+    {"chain_id": "d-odette-expression-ladder", "order": 4, "status": "defined-blocked-on-a-ruling", "subject": "odette",
+     "emission": "whole-body expression portraits + expression overlay set + state-wash overlay per state",
+     "gate": "whole-body difference visible at judging size; derives only from a RULED anchor"},
+    {"chain_id": "e-ledger-parchment-ui", "order": 5, "status": "defined-not-run", "subject": "contract ledger UI surfaces",
+     "emission": "parchment ledger panel, clause article block (§ citation as visual object), nameplate, seal-space, negotiation sheet, minimal-register bar; text-free raster (no baked text)",
+     "gate": "register correctness + citation legibility at phone size + negative test vs reference UI"}
+  ]
+}

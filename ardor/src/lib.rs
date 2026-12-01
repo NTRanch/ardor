@@ -18,6 +18,7 @@ pub mod pngcodec;
 pub mod portraits;
 pub mod projection;
 pub mod raster;
+pub mod rig;
 pub mod scene_record;
 pub mod server;
 pub mod sheet;

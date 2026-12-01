@@ -9,6 +9,7 @@ use serde_json::{Map, Value, json};
 
 use crate::accounts::{self, AccountOp};
 use crate::channels;
+use crate::checks2d;
 use crate::colour;
 use crate::gate::{self, Op, Refusal};
 use crate::model::{arr, find_by_id, is_valid_id};
@@ -2560,6 +2561,292 @@ fn verdict_pack_build(_store: &mut Store, args: &Value) -> R<Value> {
     crate::verdictpack::build_pack(&request).map_err(|e| ToolFailure::domain("pack_refused", e.0))
 }
 
+// ---------- group 16: 2D scene checks (OpenToonz §2.13) ----------
+
+// Read tools: deterministic validators over 2D artefacts on
+// the server host — a paint document's layer renders (PNGs,
+// the surface paint_fill consumes) and lumen-vector levels.
+// Each returns a verdict plus the census behind it (§2.13:
+// PASS/FAIL + census, fail-closed). The mechanisms live in
+// crate::checks2d. An artefact that cannot be read or parsed
+// is the `check_refused` domain failure — a check that
+// cannot run never reports a pass.
+
+/// An optional 0..=255 integer argument (the paint_fill
+/// barrier parse, shared shape).
+fn opt_u8_param(map: &Map<String, Value>, key: &str, default: u8) -> R<u8> {
+    match map.get(key) {
+        None => Ok(default),
+        Some(v) => match v.as_u64() {
+            Some(n) if n <= 255 => Ok(n as u8),
+            _ => Err(ToolFailure::params(format!(
+                "{key} must be an integer in 0..=255"
+            ))),
+        },
+    }
+}
+
+/// Census point list as [[x, y], ...] (the §2.4 shape).
+fn points_json(points: &[(u32, u32)]) -> Value {
+    Value::Array(points.iter().map(|&(x, y)| json!([x, y])).collect())
+}
+
+/// A bounding box in the §2.4 census shape.
+fn bbox_json(bbox: &checks2d::Bbox) -> Value {
+    json!({
+        "x": bbox.x,
+        "y": bbox.y,
+        "width": bbox.width,
+        "height": bbox.height,
+    })
+}
+
+/// One surveyed region in the §2.4 census shape.
+fn region_json(region: &checks2d::RegionSurvey) -> Value {
+    json!({
+        "size_px": region.size_px,
+        "bbox": bbox_json(&region.bbox),
+        "escape_points": points_json(&region.escape_points),
+        "escape_point_count": region.escape_point_count,
+        "escape_points_truncated": region.escape_points_truncated,
+        "gap_points": points_json(&region.gap_points),
+        "gap_points_truncated": region.gap_points_truncated,
+    })
+}
+
+fn paint_check_gaps(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = strict_object(args, &["line", "points", "barrier_max_luminance"])?;
+    let line_path = req_str(&map, "line")?;
+    let barrier = opt_u8_param(&map, "barrier_max_luminance", 128)?;
+    let png =
+        checks2d::load_png_rgba(&line_path).map_err(|e| ToolFailure::domain("check_refused", e))?;
+    let (width, height) = (png.width, png.height);
+    if let Some(points) = map.get("points") {
+        // Points mode: census each point's region exactly
+        // as paint_fill would survey it.
+        let Some(points) = points.as_array() else {
+            return Err(ToolFailure::params(
+                "points must be a non-empty array of {x, y}",
+            ));
+        };
+        if points.is_empty() {
+            return Err(ToolFailure::params(
+                "points must be a non-empty array of {x, y}",
+            ));
+        }
+        let mut entries: Vec<Value> = Vec::with_capacity(points.len());
+        let mut unclosed_count = 0u64;
+        for point in points {
+            let Some(obj) = point.as_object() else {
+                return Err(ToolFailure::params("each point must be an object {x, y}"));
+            };
+            for key in obj.keys() {
+                if key != "x" && key != "y" {
+                    return Err(ToolFailure::params(format!(
+                        "unknown point argument: {key}"
+                    )));
+                }
+            }
+            let (Some(x), Some(y)) = (
+                obj.get("x").and_then(Value::as_u64),
+                obj.get("y").and_then(Value::as_u64),
+            ) else {
+                return Err(ToolFailure::params(
+                    "each point needs integer x and y in 0..=4294967295",
+                ));
+            };
+            let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else {
+                return Err(ToolFailure::params(
+                    "each point needs integer x and y in 0..=4294967295",
+                ));
+            };
+            let check = checks2d::check_seed(width, height, &png.rgba, barrier, (x, y));
+            if check.status != "enclosed" {
+                unclosed_count += 1;
+            }
+            let entry = match &check.region {
+                Some(region) => {
+                    let mut entry = region_json(region);
+                    entry["seed"] = json!([x, y]);
+                    entry["status"] = json!(check.status);
+                    entry
+                }
+                None => json!({
+                    "seed": [x, y],
+                    "status": check.status,
+                    "size_px": 0,
+                    "bbox": Value::Null,
+                    "escape_points": [],
+                    "escape_point_count": 0,
+                    "escape_points_truncated": false,
+                    "gap_points": [],
+                    "gap_points_truncated": false,
+                }),
+            };
+            entries.push(entry);
+        }
+        return Ok(json!({
+            "line": line_path,
+            "width": width,
+            "height": height,
+            "barrier_max_luminance": barrier,
+            "mode": "points",
+            "verdict": if unclosed_count == 0 { "pass" } else { "fail" },
+            "point_count": entries.len(),
+            "unclosed_count": unclosed_count,
+            "points": entries,
+        }));
+    }
+    // Survey mode: census every region of the line image.
+    // The verdict fails when a region that reaches the edge
+    // carries gap points — it leaked through the line —
+    // while a merely open exterior does not fail on its own.
+    let regions = checks2d::survey_regions(width, height, &png.rgba, barrier);
+    let mut unclosed_count = 0u64;
+    let mut pinched_unclosed_count = 0u64;
+    let mut entries: Vec<Value> = Vec::with_capacity(regions.len());
+    for (index, region) in regions.iter().enumerate() {
+        if region.touches_edge {
+            unclosed_count += 1;
+            if !region.gap_points.is_empty() {
+                pinched_unclosed_count += 1;
+            }
+        }
+        let mut entry = region_json(region);
+        entry["region"] = json!(index);
+        entry["touches_edge"] = json!(region.touches_edge);
+        entries.push(entry);
+    }
+    Ok(json!({
+        "line": line_path,
+        "width": width,
+        "height": height,
+        "barrier_max_luminance": barrier,
+        "mode": "survey",
+        "verdict": if pinched_unclosed_count == 0 { "pass" } else { "fail" },
+        "region_count": regions.len(),
+        "unclosed_count": unclosed_count,
+        "pinched_unclosed_count": pinched_unclosed_count,
+        "regions": entries,
+    }))
+}
+
+fn paint_check_unpainted(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = strict_object(
+        args,
+        &["line", "paint", "barrier_max_luminance", "min_alpha"],
+    )?;
+    let line_path = req_str(&map, "line")?;
+    let paint_path = req_str(&map, "paint")?;
+    let barrier = opt_u8_param(&map, "barrier_max_luminance", 128)?;
+    let min_alpha = opt_u8_param(&map, "min_alpha", 1)?;
+    let line =
+        checks2d::load_png_rgba(&line_path).map_err(|e| ToolFailure::domain("check_refused", e))?;
+    let paint = checks2d::load_png_rgba(&paint_path)
+        .map_err(|e| ToolFailure::domain("check_refused", e))?;
+    if line.width != paint.width || line.height != paint.height {
+        return Err(ToolFailure::domain(
+            "check_refused",
+            format!(
+                "line is {}x{} but paint is {}x{}: dimensions must agree",
+                line.width, line.height, paint.width, paint.height
+            ),
+        ));
+    }
+    let census = checks2d::census_unpainted(
+        line.width,
+        line.height,
+        &line.rgba,
+        &paint.rgba,
+        barrier,
+        min_alpha,
+    );
+    let unpainted_px: u64 = census.regions.iter().map(|r| r.unpainted_px).sum();
+    let entries: Vec<Value> = census
+        .regions
+        .iter()
+        .map(|region| {
+            json!({
+                "region": region.region,
+                "size_px": region.size_px,
+                "bbox": bbox_json(&region.bbox),
+                "unpainted_px": region.unpainted_px,
+                "points": points_json(&region.points),
+                "points_truncated": region.points_truncated,
+            })
+        })
+        .collect();
+    Ok(json!({
+        "line": line_path,
+        "paint": paint_path,
+        "width": line.width,
+        "height": line.height,
+        "barrier_max_luminance": barrier,
+        "min_alpha": min_alpha,
+        "verdict": if census.regions.is_empty() { "pass" } else { "fail" },
+        "enclosed_region_count": census.enclosed_regions,
+        "unpainted_region_count": census.regions.len(),
+        "unpainted_px": unpainted_px,
+        "regions": entries,
+    }))
+}
+
+fn paint_check_alpha(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = strict_object(args, &["image"])?;
+    let image_path = req_str(&map, "image")?;
+    let png = checks2d::load_png_rgba(&image_path)
+        .map_err(|e| ToolFailure::domain("check_refused", e))?;
+    let census = checks2d::census_alpha(png.width, png.height, &png.rgba);
+    let stray = census.partial_alpha_count + census.dirty_transparent_count;
+    Ok(json!({
+        "image": image_path,
+        "width": png.width,
+        "height": png.height,
+        "verdict": if stray == 0 { "pass" } else { "fail" },
+        "partial_alpha_count": census.partial_alpha_count,
+        "partial_alpha_points": points_json(&census.partial_alpha_points),
+        "partial_alpha_truncated": census.partial_alpha_truncated,
+        "dirty_transparent_count": census.dirty_transparent_count,
+        "dirty_transparent_points": points_json(&census.dirty_transparent_points),
+        "dirty_transparent_truncated": census.dirty_transparent_truncated,
+    }))
+}
+
+fn vector_check_styles(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = strict_object(args, &["level"])?;
+    let level_path = req_str(&map, "level")?;
+    let text = std::fs::read_to_string(&level_path).map_err(|e| {
+        ToolFailure::domain("check_refused", format!("cannot read {level_path}: {e}"))
+    })?;
+    let census = checks2d::census_vector_styles(&text)
+        .map_err(|e| ToolFailure::domain("check_refused", e))?;
+    let fail = !census.duplicate_ids.is_empty() || !census.unresolved.is_empty();
+    Ok(json!({
+        "level": level_path,
+        "format": checks2d::VECTOR_LEVEL_FORMAT,
+        "name": census.name,
+        "verdict": if fail { "fail" } else { "pass" },
+        "styles_defined": census.defined_ids.len(),
+        "duplicate_style_ids": census
+            .duplicate_ids
+            .iter()
+            .map(|(id, count)| json!({"id": id, "definitions": count}))
+            .collect::<Vec<Value>>(),
+        "strokes": census.stroke_count,
+        "reference_counts": census
+            .reference_counts
+            .iter()
+            .map(|(id, count)| json!({"style": id, "references": count}))
+            .collect::<Vec<Value>>(),
+        "unresolved": census
+            .unresolved
+            .iter()
+            .map(|(stroke, style)| json!({"stroke": stroke, "style": style}))
+            .collect::<Vec<Value>>(),
+        "unresolved_count": census.unresolved.len(),
+    }))
+}
+
 // ---------- dispatch ----------
 
 /// Route one tool call. Unknown tools are params errors, as in
@@ -2579,6 +2866,11 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "verdict_pack_build" => verdict_pack_build(store, arguments),
         // group 15: paint fill + gap census (OpenToonz §2.4)
         "paint_fill" => paint_fill(store, arguments),
+        // group 16: 2D scene checks (§2.13)
+        "paint_check_gaps" => paint_check_gaps(store, arguments),
+        "paint_check_unpainted" => paint_check_unpainted(store, arguments),
+        "paint_check_alpha" => paint_check_alpha(store, arguments),
+        "vector_check_styles" => vector_check_styles(store, arguments),
         // group 10: channel credentials and sessions
         "credential_status" => credential_status(store, arguments),
         "get_channel_account" => get_channel_account(store, arguments),

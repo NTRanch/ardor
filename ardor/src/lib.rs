@@ -7,6 +7,7 @@ pub mod accounts;
 pub mod canon;
 pub mod chains;
 pub mod channels;
+pub mod checks2d;
 pub mod clipverify;
 pub mod colour;
 pub mod fill;

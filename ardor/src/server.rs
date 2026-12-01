@@ -849,6 +849,66 @@ fn tool_definitions() -> Vec<Tool> {
                 &["line", "points", "out"],
             ),
         ),
+        // group 16: 2D scene checks (OpenToonz §2.13)
+        (
+            "paint_check_gaps",
+            "Gap check over a paint document's line layer (read: PNG on the server host). A pixel is a barrier when alpha >= 128 and integer luminance <= barrier_max_luminance (default 128) — the §2.4 census contract shared with paint_fill; a region is the 4-connected non-barrier set containing a point, unclosed when it reaches the image edge. Without points, the whole image is surveyed: every region is censused (size, bounding box, escape points, and gap points — region pixels pinched between barrier pixels on opposing sides, where a fill passes through the line), and the verdict fails when a region that reaches the edge carries gap points (a leak through the line, as opposed to the merely open exterior). With points, each point's region is censused exactly as paint_fill would survey it (status enclosed / unclosed / seed_on_line / seed_outside) and the verdict fails when any point is not enclosed. Nothing is painted; nothing is written. A line image that cannot be read is refused (check_refused), never passed.",
+            schema(
+                &[
+                    ("line", s()),
+                    (
+                        "points",
+                        json!({
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "x": {"type": "integer", "minimum": 0},
+                                    "y": {"type": "integer", "minimum": 0},
+                                },
+                                "required": ["x", "y"],
+                                "additionalProperties": false,
+                            },
+                        }),
+                    ),
+                    (
+                        "barrier_max_luminance",
+                        json!({"type": "integer", "minimum": 0, "maximum": 255}),
+                    ),
+                ],
+                &["line"],
+            ),
+        ),
+        (
+            "paint_check_unpainted",
+            "Paint check over a paint document's layers (read: line and paint PNGs on the server host). The line image's enclosed regions — 4-connected non-barrier sets that do not reach the image edge, under the §2.4 barrier rule (barrier_max_luminance default 128) — are painting obligations: every pixel inside them whose paint alpha is below min_alpha (default 1, i.e. fully transparent) is censused with its coordinates, per region. The exterior is not an obligation and is never censused; paint under the line is not censused. Line and paint must share dimensions. The verdict fails when any enclosed region holds an unpainted pixel. An image that cannot be read is refused (check_refused), never passed.",
+            schema(
+                &[
+                    ("line", s()),
+                    ("paint", s()),
+                    (
+                        "barrier_max_luminance",
+                        json!({"type": "integer", "minimum": 0, "maximum": 255}),
+                    ),
+                    (
+                        "min_alpha",
+                        json!({"type": "integer", "minimum": 0, "maximum": 255}),
+                    ),
+                ],
+                &["line", "paint"],
+            ),
+        ),
+        (
+            "paint_check_alpha",
+            "Transparency check over an image (read: PNG on the server host). Two stray-alpha kinds, each counted exactly and listed with coordinates: partial alpha (0 < alpha < 255 — neither cleanly transparent nor cleanly opaque) and dirty transparency (alpha 0 with non-zero colour, which bleeds the moment anything composites without premultiplying). The verdict fails when either kind is present. An image that cannot be read is refused (check_refused), never passed.",
+            schema(&[("image", s())], &["image"]),
+        ),
+        (
+            "vector_check_styles",
+            "Style-reference check over a lumen-vector-level/1 document (read: JSON on the server host). Every stroke's style binding is censused against the palette the level defines: duplicate style ids (the format's LVL-202 defect) and every unresolved reference — stroke index and style id — are listed, not just the first (the format loader's LVL-201 refusal stops at one). The verdict fails when either census is non-empty. A document the check cannot read — missing, not JSON, a different format stamp, a misshapen palette or stroke list — is refused (check_refused), never passed.",
+            schema(&[("level", s())], &["level"]),
+        ),
     ];
     specs
         .into_iter()

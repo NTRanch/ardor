@@ -21,7 +21,7 @@ pub const HELP: &[&str] = &[
     "  select <slug>              select the working project",
     "  safety                     refresh safety gates (audit_safety)",
     "  preflight <channel>        publish preflight for a channel",
-    "  workflows                  list workflows",
+    "  workflows                  list workflows (every server tool, grouped)",
     "  run <id> [json-args]       stage (plan) or execute (auto) a workflow",
     "  mode plan|auto             set the requested run mode",
     "  playtest [seed]            run-playtest workflow for the selected project",
@@ -54,10 +54,18 @@ pub fn execute_line<F: ArdorFacade>(app: &mut App<F>, line: &str) -> Vec<String>
         "help" => HELP.iter().map(|s| s.to_string()).collect(),
         "status" => app.refresh_overview(),
         "tools" => tools_lines(app),
-        "projects" => screens::overview_lines(app)
-            .into_iter()
-            .filter(|l| l.contains("—") || l.starts_with("projects"))
-            .collect(),
+        "projects" => {
+            // Refresh first: the cached list is only as fresh
+            // as the last refresh, and a project created in
+            // this session must be selectable in it (the
+            // full-screen loop refreshes on keys; line mode
+            // has no loop, so the command itself refreshes).
+            let _ = app.refresh_overview();
+            screens::overview_lines(app)
+                .into_iter()
+                .filter(|l| l.contains("—") || l.starts_with("projects"))
+                .collect()
+        }
         "select" => app.select_project(rest),
         "safety" => app.refresh_safety(),
         "preflight" => {
@@ -278,6 +286,47 @@ mod tests {
         assert!(out[0].contains("unknown command"), "{out:?}");
         let out = execute_line(&mut app, "");
         assert!(out.is_empty());
+    }
+
+    #[test]
+    fn line_mode_projects_refreshes_before_rendering() {
+        // Regression control for the stale-list defect: the
+        // app starts with an empty cached list (App::new does
+        // not refresh), so `projects` can only name the
+        // scripted projects if the command itself refreshes —
+        // and the refreshed entries must be selectable in the
+        // same session, as a project created mid-session is.
+        let mut app = app();
+        let out = execute_line(&mut app, "projects");
+        assert!(out.iter().any(|l| l.contains("projects (1)")), "{out:?}");
+        let out = execute_line(&mut app, "select demo");
+        assert!(out[0].contains("selected project: demo"), "{out:?}");
+    }
+
+    #[test]
+    fn line_mode_reaches_newly_covered_groups() {
+        // Dual-usability rewrite #3: groups the console could
+        // not name before (channel registry, colour) drive
+        // through the same run path as the original slice.
+        let mut app = app();
+        let _ = execute_line(&mut app, "status");
+        app.facade
+            .script_call("list_channels", Ok(json!({"channels": []})));
+        app.facade.script_call(
+            "colour_sample",
+            Ok(json!({"mode": "sample", "regions": {}})),
+        );
+        let _ = execute_line(&mut app, "mode auto");
+        let out = execute_line(&mut app, "run list-channels");
+        assert!(out[0].contains("list_channels ok"), "{out:?}");
+        let out = execute_line(
+            &mut app,
+            "run colour-sample {\"image\": \"frame.png\", \"regions\": []}",
+        );
+        assert!(out[0].contains("colour_sample ok"), "{out:?}");
+        let called: Vec<&str> = app.facade.calls().iter().map(|(t, _)| t.as_str()).collect();
+        assert!(called.contains(&"list_channels"));
+        assert!(called.contains(&"colour_sample"));
     }
 
     #[test]

@@ -37,7 +37,21 @@ fn live_server_round_trip() {
         .iter()
         .filter_map(|t| t["name"].as_str())
         .collect();
-    assert_eq!(names.len(), 46, "ardor serves 46 tools: {names:?}");
+    // Parity (dual-usability rewrite #3, 2026-12-01): the set
+    // the server serves must equal the set the console's
+    // workflow catalogue names — a tool either surface has
+    // that the other lacks fails here, by name.
+    let mut served: Vec<&str> = names.clone();
+    served.sort_unstable();
+    let mut covered: Vec<&str> = ardor_tui::workflows::catalogue()
+        .iter()
+        .map(|w| w.tool)
+        .collect();
+    covered.sort_unstable();
+    assert_eq!(
+        served, covered,
+        "server tools and console catalogue must agree"
+    );
     assert!(names.contains(&"prepare_handoff"));
 
     facade

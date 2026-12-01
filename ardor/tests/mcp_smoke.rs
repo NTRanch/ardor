@@ -282,7 +282,11 @@ fn full_client_round_trip() {
         .iter()
         .filter_map(|t| t["name"].as_str())
         .collect();
-    assert_eq!(names.len(), 69, "69 tools across the eleven groups: {names:?}");
+    assert_eq!(
+        names.len(),
+        69,
+        "69 tools across the eleven groups: {names:?}"
+    );
     for expected in [
         "create_project",
         "upsert_dialogue",

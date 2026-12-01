@@ -357,7 +357,11 @@ mod tests {
         for (w, h) in [(1u32, 1u32), (14, 10), (3, 2), (7, 5), (29, 31)] {
             let out = resize_lanczos(&src, w, h);
             assert!(
-                out.px.chunks_exact(3).all(|p| p == [133, 66, 200]),
+                out.px
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .all(|p| p == &[133, 66, 200]),
                 "resize to {w}x{h} leaked"
             );
         }

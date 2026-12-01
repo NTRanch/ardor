@@ -2232,9 +2232,7 @@ fn verdict_pack_build(_store: &mut Store, args: &Value) -> R<Value> {
     let mut items = Vec::with_capacity(item_values.len());
     for (i, item) in item_values.iter().enumerate() {
         let Some(obj) = item.as_object() else {
-            return Err(ToolFailure::params(format!(
-                "items[{i}] must be an object"
-            )));
+            return Err(ToolFailure::params(format!("items[{i}] must be an object")));
         };
         for key in obj.keys() {
             if ![
@@ -2342,8 +2340,7 @@ fn verdict_pack_build(_store: &mut Store, args: &Value) -> R<Value> {
         out_dir,
         items,
     };
-    crate::verdictpack::build_pack(&request)
-        .map_err(|e| ToolFailure::domain("pack_refused", e.0))
+    crate::verdictpack::build_pack(&request).map_err(|e| ToolFailure::domain("pack_refused", e.0))
 }
 
 // ---------- dispatch ----------

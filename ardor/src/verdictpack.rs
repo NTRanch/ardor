@@ -14,7 +14,7 @@
 //! verification with a claimed pass. All refusals happen before
 //! anything is written.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 use crate::clipverify;
@@ -97,8 +97,12 @@ fn prepare_frame(
     let path = Path::new(path_str);
     let bytes = std::fs::read(path)
         .map_err(|e| refused(format!("{role} frame {} unreadable: {e}", path.display())))?;
-    let ext = frame_ext(path)
-        .ok_or_else(|| refused(format!("{role} frame {} must be PNG or JPEG", path.display())))?;
+    let ext = frame_ext(path).ok_or_else(|| {
+        refused(format!(
+            "{role} frame {} must be PNG or JPEG",
+            path.display()
+        ))
+    })?;
     let Some(crop) = crop else {
         return Ok(PreparedFrame { bytes, ext });
     };
@@ -115,8 +119,12 @@ fn prepare_frame(
             path.display()
         )));
     }
-    let img = decode_png_rgba(&bytes)
-        .map_err(|e| refused(format!("{role} frame {} cannot decode: {e}", path.display())))?;
+    let img = decode_png_rgba(&bytes).map_err(|e| {
+        refused(format!(
+            "{role} frame {} cannot decode: {e}",
+            path.display()
+        ))
+    })?;
     let x1 = crop
         .x
         .checked_add(crop.w)
@@ -203,67 +211,69 @@ pub fn build_pack(req: &PackRequest) -> Result<Value, PackRefused> {
             )));
         }
         // Verdict source: exactly one of asserted / verified.
-        let (verdict, verify_note, verify_summary, verify_kind) =
-            match (&item.verdict, &item.verify) {
-                (Some(_), Some(_)) => {
+        let (verdict, verify_note, verify_summary, verify_kind) = match (
+            &item.verdict,
+            &item.verify,
+        ) {
+            (Some(_), Some(_)) => {
+                return Err(refused(format!(
+                    "items[{i}] ({}): verdict is derived from the verify block; do not also assert one",
+                    item.name
+                )));
+            }
+            (Some(v), None) => {
+                let v = v.to_lowercase();
+                if v != "pass" && v != "fail" {
                     return Err(refused(format!(
-                        "items[{i}] ({}): verdict is derived from the verify block; do not also assert one",
+                        "items[{i}] ({}): verdict must be \"pass\" or \"fail\"",
                         item.name
                     )));
                 }
-                (Some(v), None) => {
-                    let v = v.to_lowercase();
-                    if v != "pass" && v != "fail" {
-                        return Err(refused(format!(
-                            "items[{i}] ({}): verdict must be \"pass\" or \"fail\"",
-                            item.name
-                        )));
-                    }
-                    (v, None, None, None)
-                }
-                (None, Some(spec)) => {
-                    if spec.paths.is_empty() {
-                        return Err(refused(format!(
-                            "items[{i}] ({}): verify.paths must not be empty",
-                            item.name
-                        )));
-                    }
-                    let outcome = match spec.kind.as_str() {
-                        "freeze" => clipverify::run_freeze(&spec.paths, spec.claim.as_deref()),
-                        "bind" => clipverify::run_bind(&spec.paths),
-                        "corpus" => clipverify::run_corpus(&spec.paths, spec.claim.as_deref()),
-                        other => {
-                            return Err(refused(format!(
-                                "items[{i}] ({}): unknown verify kind \"{other}\" (freeze/bind/corpus)",
-                                item.name
-                            )));
-                        }
-                    };
-                    let ok = outcome["ok"].as_bool().unwrap_or(false);
-                    let summary = outcome["summary"].clone();
-                    let note = format!(
-                        "verify {}: ok={} (passed {}, mismatched {}, skipped {}, unreadable {})",
-                        spec.kind,
-                        ok,
-                        summary["passed"].as_u64().unwrap_or(0),
-                        summary["mismatched"].as_u64().unwrap_or(0),
-                        summary["skipped"].as_u64().unwrap_or(0),
-                        summary["unreadable"].as_u64().unwrap_or(0),
-                    );
-                    (
-                        if ok { "pass" } else { "fail" }.to_string(),
-                        Some(note),
-                        Some(summary),
-                        Some(spec.kind.clone()),
-                    )
-                }
-                (None, None) => {
+                (v, None, None, None)
+            }
+            (None, Some(spec)) => {
+                if spec.paths.is_empty() {
                     return Err(refused(format!(
-                        "items[{i}] ({}): give a verdict or a verify block — an item without a verdict source is not a verdict",
+                        "items[{i}] ({}): verify.paths must not be empty",
                         item.name
                     )));
                 }
-            };
+                let outcome = match spec.kind.as_str() {
+                    "freeze" => clipverify::run_freeze(&spec.paths, spec.claim.as_deref()),
+                    "bind" => clipverify::run_bind(&spec.paths),
+                    "corpus" => clipverify::run_corpus(&spec.paths, spec.claim.as_deref()),
+                    other => {
+                        return Err(refused(format!(
+                            "items[{i}] ({}): unknown verify kind \"{other}\" (freeze/bind/corpus)",
+                            item.name
+                        )));
+                    }
+                };
+                let ok = outcome["ok"].as_bool().unwrap_or(false);
+                let summary = outcome["summary"].clone();
+                let note = format!(
+                    "verify {}: ok={} (passed {}, mismatched {}, skipped {}, unreadable {})",
+                    spec.kind,
+                    ok,
+                    summary["passed"].as_u64().unwrap_or(0),
+                    summary["mismatched"].as_u64().unwrap_or(0),
+                    summary["skipped"].as_u64().unwrap_or(0),
+                    summary["unreadable"].as_u64().unwrap_or(0),
+                );
+                (
+                    if ok { "pass" } else { "fail" }.to_string(),
+                    Some(note),
+                    Some(summary),
+                    Some(spec.kind.clone()),
+                )
+            }
+            (None, None) => {
+                return Err(refused(format!(
+                    "items[{i}] ({}): give a verdict or a verify block — an item without a verdict source is not a verdict",
+                    item.name
+                )));
+            }
+        };
 
         let frame = prepare_frame(&item.frame, &item.crop, "item")?;
         let frame_name = format!("item-{n:02}-frame.{}", frame.ext);

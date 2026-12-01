@@ -70,6 +70,17 @@ fn strict_object(args: &Value, allowed: &[&str]) -> R<Map<String, Value>> {
     Ok(object.clone())
 }
 
+/// The argument object, cloned. Key validation has already
+/// happened in `dispatch`, against the tool's contract in
+/// `contracts` -- the same schema the server advertises -- so
+/// handlers only extract typed values from the object.
+fn args_object(args: &Value) -> R<Map<String, Value>> {
+    match args.as_object() {
+        Some(object) => Ok(object.clone()),
+        None => Err(ToolFailure::params("arguments must be a JSON object")),
+    }
+}
+
 fn req_str(map: &Map<String, Value>, key: &str) -> R<String> {
     match map.get(key).and_then(Value::as_str) {
         Some(s) if !s.is_empty() => Ok(s.to_string()),
@@ -163,18 +174,7 @@ fn gated_account_write(store: &Store, op: AccountOp) -> R<Value> {
 // ---------- group 1: project scaffolding ----------
 
 fn create_project(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(
-        args,
-        &[
-            "name",
-            "slug",
-            "engine",
-            "rating",
-            "age_gate",
-            "content_tags",
-            "channel_targets",
-        ],
-    )?;
+    let map = args_object(args)?;
     let name = req_str(&map, "name")?;
     let slug = match opt_str(&map, "slug") {
         Some(s) => {
@@ -244,14 +244,14 @@ fn create_project(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn get_genesis_state(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_, state) = load_project(store, &map)?;
     store.verify_seed(&state)?;
     Ok(crate::genesis::get_state(&state))
 }
 
 fn record_default_ruling(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "rulings", "ruling_ref"])?;
+    let map = args_object(args)?;
     let (_, mut state) = load_project(store, &map)?;
     let rulings = serde_json::from_value(map.get("rulings").cloned().unwrap_or(Value::Null))
         .map_err(|_| {
@@ -272,7 +272,7 @@ fn record_default_ruling(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn record_clearance_sheet(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "sheet", "ruling_ref", "adopt"])?;
+    let map = args_object(args)?;
     let (_, mut state) = load_project(store, &map)?;
     let sheet =
         serde_json::from_value(map.get("sheet").cloned().unwrap_or(Value::Null)).map_err(|_| {
@@ -297,7 +297,7 @@ fn record_clearance_sheet(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn record_denylist(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "terms", "ruling_ref"])?;
+    let map = args_object(args)?;
     let (_, mut state) = load_project(store, &map)?;
     let terms = serde_json::from_value(map.get("terms").cloned().unwrap_or(Value::Null))
         .map_err(|_| ToolFailure::params("terms must be an array of strings"))?;
@@ -319,7 +319,7 @@ fn slugify(name: &str) -> String {
 }
 
 fn get_project(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (slug, state) = load_project(store, &map)?;
     let count = |doc: &str, key: &str| arr(state.doc(doc), key).len();
     Ok(json!({
@@ -344,7 +344,7 @@ fn get_project(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_projects(store: &mut Store, args: &Value) -> R<Value> {
-    let _ = strict_object(args, &[])?;
+    let _ = args_object(args)?;
     let mut projects = Vec::new();
     for slug in store.list_projects() {
         if let Ok(state) = store.load(&slug) {
@@ -360,18 +360,7 @@ fn list_projects(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn update_project_meta(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(
-        args,
-        &[
-            "project",
-            "name",
-            "engine",
-            "rating",
-            "age_gate",
-            "content_tags",
-            "start_node",
-        ],
-    )?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     if let Some(r) = opt_str(&map, "rating")
         && !["adult", "mature", "all_ages"].contains(&r.as_str())
@@ -409,7 +398,7 @@ fn update_project_meta(store: &mut Store, args: &Value) -> R<Value> {
 // ---------- group 2: cast and canon ----------
 
 fn upsert_character(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "character", "amendment"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let character = req_obj(&map, "character")?;
     req_payload_id(&character, "character")?;
@@ -431,7 +420,7 @@ fn upsert_character(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn get_character(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "character"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let id = req_id(&map, "character")?;
     match find_by_id(state.doc("cast"), "characters", &id) {
@@ -444,7 +433,7 @@ fn get_character(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_characters(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(json!({
         "project": state.slug,
@@ -454,7 +443,7 @@ fn list_characters(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn add_canon_rule(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "rule"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let rule = req_obj(&map, "rule")?;
     req_payload_id(&rule, "canon rule")?;
@@ -485,13 +474,13 @@ fn add_canon_rule(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_canon(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(json!({"project": state.slug, "rules": state.doc("canon")["rules"]}))
 }
 
 fn check_canon(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "proposal"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let proposal = req_obj(&map, "proposal")?;
     let accounts = store.load_accounts()?;
@@ -528,7 +517,7 @@ fn check_canon(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn declare_canon_table(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "table", "amendment"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let table = req_obj(&map, "table")?;
     crate::canon::validate_table(&table).map_err(ToolFailure::params)?;
@@ -547,7 +536,7 @@ fn declare_canon_table(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn declare_cast_pair(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "pair"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let pair = req_obj(&map, "pair")?;
     crate::canon::validate_pair(&pair).map_err(ToolFailure::params)?;
@@ -560,7 +549,7 @@ fn declare_cast_pair(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn run_canon_census(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     gated_write(store, &mut state, Op::RecordCanonCensus)?;
     let run = arr(state.doc("census"), "runs").last().cloned();
@@ -570,7 +559,7 @@ fn run_canon_census(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn get_canon_census(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(crate::canon::get_state(&state))
 }
@@ -578,7 +567,7 @@ fn get_canon_census(store: &mut Store, args: &Value) -> R<Value> {
 // ---------- group 3: scenes and systems ----------
 
 fn declare_flag(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "flag"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let flag = req_obj(&map, "flag")?;
     let name = flag.get("name").and_then(Value::as_str).unwrap_or("");
@@ -598,7 +587,7 @@ fn declare_flag(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn upsert_node(store: &mut Store, args: &Value, dialogue: bool) -> R<Value> {
-    let map = strict_object(args, &["project", "node"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let mut node = req_obj(&map, "node")?;
     req_payload_id(&node, "node")?;
@@ -625,7 +614,7 @@ fn upsert_node(store: &mut Store, args: &Value, dialogue: bool) -> R<Value> {
 }
 
 fn get_node(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "node"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let id = req_id(&map, "node")?;
     match find_by_id(state.doc("graph"), "nodes", &id) {
@@ -638,7 +627,7 @@ fn get_node(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_nodes(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "kind"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let kind = opt_str(&map, "kind");
     let nodes: Vec<Value> = arr(state.doc("graph"), "nodes")
@@ -650,7 +639,7 @@ fn list_nodes(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn upsert_system(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "system"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let system = req_obj(&map, "system")?;
     req_payload_id(&system, "system")?;
@@ -681,7 +670,7 @@ fn upsert_system(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_systems(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(json!({
         "project": state.slug,
@@ -692,7 +681,7 @@ fn list_systems(store: &mut Store, args: &Value) -> R<Value> {
 // ---------- group 4: reaction profiles (dialogue lives in group 3) ----------
 
 fn set_reaction_profile(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "character", "profile"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let character_id = req_id(&map, "character")?;
     let profile = req_obj(&map, "profile")?;
@@ -709,7 +698,7 @@ fn set_reaction_profile(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn preview_reaction(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "character", "context"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let id = req_id(&map, "character")?;
     let context = req_obj(&map, "context")?;
@@ -737,7 +726,7 @@ fn preview_reaction(store: &mut Store, args: &Value) -> R<Value> {
 // ---------- group 5: story, plot, levels ----------
 
 fn upsert_arc(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "arc"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let arc = req_obj(&map, "arc")?;
     req_payload_id(&arc, "arc")?;
@@ -748,7 +737,7 @@ fn upsert_arc(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn validate_story(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let graph = state.doc("graph");
     let mut issues: Vec<Value> = Vec::new();
@@ -821,7 +810,7 @@ fn validate_story(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn upsert_level(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "level"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let level = req_obj(&map, "level")?;
     req_payload_id(&level, "level")?;
@@ -838,7 +827,7 @@ fn upsert_level(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_levels(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(json!({
         "project": state.slug,
@@ -847,7 +836,7 @@ fn list_levels(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn generate_playtest_tool(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "seed", "max_steps"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     if state
         .meta()
@@ -871,7 +860,7 @@ fn generate_playtest_tool(store: &mut Store, args: &Value) -> R<Value> {
 // ---------- group 6: content and safety systems ----------
 
 fn get_safety(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(json!({
         "project": state.slug,
@@ -884,7 +873,7 @@ fn get_safety(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn set_safety_surface(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "surface", "config"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let surface = req_enum(&map, "surface", &gate::SAFETY_SURFACES)?;
     let config = req_obj(&map, "config")?;
@@ -897,7 +886,7 @@ fn set_safety_surface(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn audit_safety(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(json!({
         "project": state.slug,
@@ -908,7 +897,7 @@ fn audit_safety(store: &mut Store, args: &Value) -> R<Value> {
 // ---------- group 7: asset routing and provenance ----------
 
 fn register_asset(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "asset"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let asset = req_obj(&map, "asset")?;
     req_payload_id(&asset, "asset")?;
@@ -941,7 +930,7 @@ fn register_asset(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_assets(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(json!({
         "project": state.slug,
@@ -951,7 +940,7 @@ fn list_assets(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn record_asset_handoff(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "asset", "target"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let asset_id = req_id(&map, "asset")?;
     let target = req_str(&map, "target")?;
@@ -977,7 +966,7 @@ fn record_asset_handoff(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn register_chain(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "chain"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let chain = req_obj(&map, "chain")?;
     crate::chains::validate_chain(&chain).map_err(ToolFailure::params)?;
@@ -994,13 +983,13 @@ fn register_chain(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_chains(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(crate::chains::list_state(&state))
 }
 
 fn get_chain(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "chain"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let id = req_id(&map, "chain")?;
     crate::chains::get_state(&state, &id).ok_or_else(|| {
@@ -1009,7 +998,7 @@ fn get_chain(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn run_chain_validation(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "chain"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let id = req_id(&map, "chain")?;
     gated_write(
@@ -1032,7 +1021,7 @@ fn run_chain_validation(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn intake_session_record(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "chain", "record", "conditioning"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let id = req_id(&map, "chain")?;
     let record = req_obj(&map, "record")?;
@@ -1057,7 +1046,7 @@ fn intake_session_record(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn activate_chain(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "chain", "custody_refusals"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let id = req_id(&map, "chain")?;
     let mut custody_refusals: Vec<String> = Vec::new();
@@ -1105,7 +1094,7 @@ fn activate_chain(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn record_custody_refusal(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "chain", "refusal"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let id = req_id(&map, "chain")?;
     let refusal = req_str(&map, "refusal")?;
@@ -1128,7 +1117,7 @@ fn record_custody_refusal(store: &mut Store, args: &Value) -> R<Value> {
 // ---------- group 7b: portrait-lock registry ----------
 
 fn register_portrait(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "portrait"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let portrait = req_obj(&map, "portrait")?;
     let id = req_payload_id(&portrait, "portrait")?;
@@ -1267,10 +1256,7 @@ fn register_portrait(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn lock_portrait(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(
-        args,
-        &["project", "character", "portrait", "path", "ruling"],
-    )?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let character = req_id(&map, "character")?;
     // The ruling is required by the gate, not by params shape: a
@@ -1321,7 +1307,7 @@ fn lock_portrait(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn get_portrait_lock(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "character", "path"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     match (opt_str(&map, "character"), opt_str(&map, "path")) {
         (Some(character), None) => {
@@ -1343,13 +1329,13 @@ fn get_portrait_lock(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_portrait_locks(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(crate::portraits::list_view(&state))
 }
 
 fn list_portrait_history(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "character"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let character = req_id(&map, "character")?;
     if !crate::portraits::character_exists(&state, &character)
@@ -1366,7 +1352,7 @@ fn list_portrait_history(store: &mut Store, args: &Value) -> R<Value> {
 // ---------- group 8: playtest and QA ----------
 
 fn run_playtest(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "seed", "max_steps"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let seed = map.get("seed").and_then(Value::as_u64).unwrap_or(1);
     let max_steps = map
@@ -1394,7 +1380,7 @@ fn run_playtest(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn verify_replay(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "run"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let run_id = req_str(&map, "run")?;
     let Some(run) = arr(state.doc("qa"), "runs")
@@ -1429,7 +1415,7 @@ fn verify_replay(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn add_screenshot_spec(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "spec"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let spec = req_obj(&map, "spec")?;
     req_payload_id(&spec, "screenshot spec")?;
@@ -1444,7 +1430,7 @@ fn add_screenshot_spec(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn record_defect(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "defect"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let defect = req_obj(&map, "defect")?;
     req_payload_id(&defect, "defect")?;
@@ -1465,7 +1451,7 @@ fn record_defect(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_defects(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "status"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let status = opt_str(&map, "status");
     let defects: Vec<Value> = arr(state.doc("qa"), "defects")
@@ -1483,7 +1469,7 @@ fn list_defects(store: &mut Store, args: &Value) -> R<Value> {
 // ---------- group 9: channel registry + release handoff ----------
 
 fn list_channels(_store: &mut Store, args: &Value) -> R<Value> {
-    let _ = strict_object(args, &[])?;
+    let _ = args_object(args)?;
     let registry = channels::registry_json();
     let verified = channels::CHANNELS
         .iter()
@@ -1508,7 +1494,7 @@ fn list_channels(_store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn get_channel(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["channel"])?;
+    let map = args_object(args)?;
     let id = req_id(&map, "channel")?;
     match channels::find_channel(&id) {
         Some(c) => Ok(channels::channel_json(c)),
@@ -1520,7 +1506,7 @@ fn get_channel(_store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn prepare_handoff(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "channel", "artifacts"])?;
+    let map = args_object(args)?;
     let (_slug, mut state) = load_project(store, &map)?;
     let channel = req_id(&map, "channel")?;
     let Some(artifacts) = map.get("artifacts").and_then(Value::as_array) else {
@@ -1556,7 +1542,7 @@ fn prepare_handoff(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_handoffs(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     Ok(json!({
         "project": state.slug,
@@ -1567,7 +1553,7 @@ fn list_handoffs(store: &mut Store, args: &Value) -> R<Value> {
 // ---------- group 10: channel credentials and sessions ----------
 
 fn register_channel_account(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["record"])?;
+    let map = args_object(args)?;
     let record = req_obj(&map, "record")?;
     for key in ["channel", "account", "credential_kind", "store_ref"] {
         if record.get(key).is_none() {
@@ -1586,7 +1572,7 @@ fn register_channel_account(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn list_channel_accounts(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["channel", "now"])?;
+    let map = args_object(args)?;
     let accounts = store.load_accounts()?;
     let channel = opt_str(&map, "channel");
     let now = opt_str(&map, "now");
@@ -1601,7 +1587,7 @@ fn list_channel_accounts(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn get_channel_account(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["channel", "now"])?;
+    let map = args_object(args)?;
     let channel_id = req_id(&map, "channel")?;
     let now = opt_str(&map, "now");
     let Some(channel) = channels::find_channel(&channel_id) else {
@@ -1624,10 +1610,7 @@ fn get_channel_account(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn record_auth_verification(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(
-        args,
-        &["account_id", "result", "method", "verified_at", "detail"],
-    )?;
+    let map = args_object(args)?;
     let account_id = req_str(&map, "account_id")?;
     let result = req_enum(&map, "result", &["verified", "failed"])?;
     let method = req_str(&map, "method")?;
@@ -1650,7 +1633,7 @@ fn record_auth_verification(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn credential_status(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["channel", "now"])?;
+    let map = args_object(args)?;
     let accounts = store.load_accounts()?;
     let channel = opt_str(&map, "channel");
     let now = opt_str(&map, "now");
@@ -1694,7 +1677,7 @@ fn credential_status(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn probe_channel_auth(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["channel"])?;
+    let map = args_object(args)?;
     let channel_id = req_id(&map, "channel")?;
     let Some(channel) = channels::find_channel(&channel_id) else {
         return Err(ToolFailure::domain(
@@ -1720,7 +1703,7 @@ fn probe_channel_auth(store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn publish_preflight(store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["project", "channel", "now"])?;
+    let map = args_object(args)?;
     let (_slug, state) = load_project(store, &map)?;
     let channel = req_id(&map, "channel")?;
     let now = opt_str(&map, "now");
@@ -2017,20 +2000,7 @@ fn resolve_geometry(map: &Map<String, Value>) -> R<colour::Geometry> {
 }
 
 fn colour_sample(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(
-        args,
-        &[
-            "image",
-            "regions",
-            "iris_centres",
-            "preset",
-            "character",
-            "patch_set",
-            "iris_set",
-            "config",
-            "iris_rule",
-        ],
-    )?;
+    let map = args_object(args)?;
     let image = req_str(&map, "image")?;
     let geom = resolve_geometry(&map)?;
     let iris_rule = parse_iris_rule(&map)?;
@@ -2039,22 +2009,7 @@ fn colour_sample(_store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn colour_drift(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(
-        args,
-        &[
-            "base",
-            "candidate",
-            "regions",
-            "iris_centres",
-            "preset",
-            "character",
-            "patch_set",
-            "iris_set",
-            "config",
-            "iris_rule",
-            "thresholds",
-        ],
-    )?;
+    let map = args_object(args)?;
     let base = req_str(&map, "base")?;
     let candidate = req_str(&map, "candidate")?;
     let geom = resolve_geometry(&map)?;
@@ -2075,18 +2030,7 @@ fn colour_drift(_store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn pupil_screen(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(
-        args,
-        &[
-            "image",
-            "pupil_centres",
-            "preset",
-            "character",
-            "pupil_set",
-            "config",
-            "rule",
-        ],
-    )?;
+    let map = args_object(args)?;
     let image = req_str(&map, "image")?;
     let geom = resolve_geometry(&map)?;
     if geom.pupil_centres.is_empty() {
@@ -2134,23 +2078,7 @@ fn req_paths(map: &Map<String, Value>) -> R<Vec<String>> {
 }
 
 fn sheet_build(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(
-        args,
-        &[
-            "mode",
-            "panels",
-            "out",
-            "dir",
-            "preset",
-            "cols",
-            "scale",
-            "pad",
-            "gap",
-            "band",
-            "font_size",
-            "sidecar",
-        ],
-    )?;
+    let map = args_object(args)?;
     let mode = req_enum(&map, "mode", &["row", "cast"])?;
     let out = req_str(&map, "out")?;
     let preset_name = opt_str(&map, "preset").unwrap_or_else(|| "moondeep".to_string());
@@ -2230,17 +2158,7 @@ fn parse_rgba(value: &Value, what: &str) -> R<[u8; 4]> {
 }
 
 fn paint_fill(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(
-        args,
-        &[
-            "line",
-            "base",
-            "points",
-            "palette",
-            "out",
-            "barrier_max_luminance",
-        ],
-    )?;
+    let map = args_object(args)?;
     let line_path = req_str(&map, "line")?;
     let out_path = req_str(&map, "out")?;
     let barrier = match map.get("barrier_max_luminance") {
@@ -2419,27 +2337,27 @@ fn paint_fill(_store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn clip_verify_freeze(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["paths", "claim"])?;
+    let map = args_object(args)?;
     let paths = req_paths(&map)?;
     let claim = opt_str(&map, "claim");
     Ok(crate::clipverify::run_freeze(&paths, claim.as_deref()))
 }
 
 fn clip_verify_bind(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["paths"])?;
+    let map = args_object(args)?;
     let paths = req_paths(&map)?;
     Ok(crate::clipverify::run_bind(&paths))
 }
 
 fn clip_verify_corpus(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["paths", "claim"])?;
+    let map = args_object(args)?;
     let paths = req_paths(&map)?;
     let claim = opt_str(&map, "claim");
     Ok(crate::clipverify::run_corpus(&paths, claim.as_deref()))
 }
 
 fn verdict_pack_build(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["title", "should", "stakes", "out_dir", "items"])?;
+    let map = args_object(args)?;
     let title = req_str(&map, "title")?;
     let should = req_str(&map, "should")?;
     let stakes = req_str(&map, "stakes")?;
@@ -2615,7 +2533,7 @@ fn region_json(region: &checks2d::RegionSurvey) -> Value {
 }
 
 fn paint_check_gaps(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["line", "points", "barrier_max_luminance"])?;
+    let map = args_object(args)?;
     let line_path = req_str(&map, "line")?;
     let barrier = opt_u8_param(&map, "barrier_max_luminance", 128)?;
     let png =
@@ -2732,10 +2650,7 @@ fn paint_check_gaps(_store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn paint_check_unpainted(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(
-        args,
-        &["line", "paint", "barrier_max_luminance", "min_alpha"],
-    )?;
+    let map = args_object(args)?;
     let line_path = req_str(&map, "line")?;
     let paint_path = req_str(&map, "paint")?;
     let barrier = opt_u8_param(&map, "barrier_max_luminance", 128)?;
@@ -2792,7 +2707,7 @@ fn paint_check_unpainted(_store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn paint_check_alpha(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["image"])?;
+    let map = args_object(args)?;
     let image_path = req_str(&map, "image")?;
     let png = checks2d::load_png_rgba(&image_path)
         .map_err(|e| ToolFailure::domain("check_refused", e))?;
@@ -2813,7 +2728,7 @@ fn paint_check_alpha(_store: &mut Store, args: &Value) -> R<Value> {
 }
 
 fn vector_check_styles(_store: &mut Store, args: &Value) -> R<Value> {
-    let map = strict_object(args, &["level"])?;
+    let map = args_object(args)?;
     let level_path = req_str(&map, "level")?;
     let text = std::fs::read_to_string(&level_path).map_err(|e| {
         ToolFailure::domain("check_refused", format!("cannot read {level_path}: {e}"))
@@ -2852,6 +2767,18 @@ fn vector_check_styles(_store: &mut Store, args: &Value) -> R<Value> {
 /// Route one tool call. Unknown tools are params errors, as in
 /// the fleet pattern.
 pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
+    // Contract gate: the tool must exist in the single contract
+    // table (`contracts`), and the call's argument keys must fit
+    // the contract's schema -- the same table the server
+    // advertises in tools/list. Handlers no longer re-check
+    // keys; they read the object via `args_object`.
+    if name.is_empty() {
+        return Err(ToolFailure::params("tools/call requires a tool name"));
+    }
+    let Some(contract) = crate::contracts::by_name(name) else {
+        return Err(ToolFailure::params(format!("unknown tool: {name}")));
+    };
+    strict_object(arguments, &contract.allowed())?;
     match name {
         // group 11: colour measurement (M-2)
         "colour_drift" => colour_drift(store, arguments),

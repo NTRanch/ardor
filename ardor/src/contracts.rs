@@ -1,0 +1,930 @@
+//! Tool contracts: the single source of truth for the ardor
+//! tool surface.
+//!
+//! Each entry carries a tool's name, description, and JSON
+//! schema (hand-written raw schemas, no schemars). Two consumers
+//! derive from this one table:
+//!
+//! - `server::tool_definitions` projects the table into the
+//!   advertised MCP surface (`tools/list`);
+//! - `tools::dispatch` validates every call's argument keys
+//!   against the same schema before routing to the handler.
+//!
+//! Before this table existed, the schemas were hand-written in
+//! server.rs while each handler hand-wrote its own accepted-key
+//! list for `strict_object` -- parity between the advertised and
+//! enforced surfaces was maintained by hand. Handlers now read
+//! the pre-validated argument object (`args_object` in tools.rs)
+//! and keep only their typed extraction (`req_str`, `req_obj`,
+//! ...): required-ness and value shapes stay per-handler, the
+//! key set lives here alone. The parity gate is
+//! tests/contract_parity.rs.
+
+use serde_json::{Map, Value, json};
+
+/// One tool's contract: name, human description, input schema.
+pub struct ToolContract {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub schema: Map<String, Value>,
+}
+
+impl ToolContract {
+    /// The argument keys this tool accepts: the schema's
+    /// property names. Dispatch refuses any other key.
+    pub fn allowed(&self) -> Vec<&str> {
+        self.schema
+            .get("properties")
+            .and_then(Value::as_object)
+            .map(|props| props.keys().map(String::as_str).collect())
+            .unwrap_or_default()
+    }
+}
+
+/// The contract table, built once.
+pub fn contracts() -> &'static [ToolContract] {
+    static CONTRACTS: std::sync::OnceLock<Vec<ToolContract>> = std::sync::OnceLock::new();
+    CONTRACTS.get_or_init(build_contracts)
+}
+
+/// Look one contract up by tool name.
+pub fn by_name(name: &str) -> Option<&'static ToolContract> {
+    contracts().iter().find(|c| c.name == name)
+}
+
+fn s() -> Value {
+    json!({"type": "string"})
+}
+
+fn s_max(max_len: usize) -> Value {
+    json!({"type": "string", "maxLength": max_len})
+}
+
+fn o() -> Value {
+    json!({"type": "object"})
+}
+
+fn a() -> Value {
+    json!({"type": "array"})
+}
+
+fn i64() -> Value {
+    json!({"type": "integer", "minimum": 0})
+}
+
+fn en(values: &[&str]) -> Value {
+    json!({"type": "string", "enum": values})
+}
+
+/// Build one schema object from (name, schema) pairs + required.
+fn schema(props: &[(&str, Value)], required: &[&str]) -> serde_json::Map<String, Value> {
+    let mut map = serde_json::Map::new();
+    map.insert("type".to_string(), json!("object"));
+    let mut properties = serde_json::Map::new();
+    for (name, prop) in props {
+        properties.insert((*name).to_string(), prop.clone());
+    }
+    map.insert("properties".to_string(), Value::Object(properties));
+    if !required.is_empty() {
+        map.insert(
+            "required".to_string(),
+            Value::Array(required.iter().map(|r| json!(r)).collect()),
+        );
+    }
+    map.insert("additionalProperties".to_string(), json!(false));
+    map
+}
+
+fn build_contracts() -> Vec<ToolContract> {
+    // Each schema needs its own copy of the common project prop.
+    let project = || ("project", s_max(64));
+    // Colour tools (group 11): patch-region and centre-list props.
+    let region_list = || {
+        (
+            "regions",
+            json!({"type":"array","maxItems":64,"items":{"type":"object","properties":{"name":{"type":"string"},"at":{"type":"array","items":{"type":"integer"},"minItems":2,"maxItems":2},"size":{"type":"integer","minimum":1,"maximum":1024}},"required":["name","at"],"additionalProperties":false}}),
+        )
+    };
+    let centre_list = |name: &'static str| {
+        (
+            name,
+            json!({"type":"array","maxItems":64,"items":{"type":"array","items":{"type":"integer"},"minItems":2,"maxItems":2}}),
+        )
+    };
+    let specs: Vec<(&str, &str, serde_json::Map<String, Value>)> = vec![
+        // group 1: project scaffolding
+        (
+            "get_genesis_state",
+            "Read the versioned genesis sheet, ledger, seed manifest, census and conformance runs without writing.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "record_default_ruling",
+            "Record an Owner block or individual ruling. Items start inherited. Confirmed preserves the profile value; re-ruled changes it. Append-only ledger.",
+            schema(
+                &[
+                    project(),
+                    (
+                        "rulings",
+                        json!({"type":"array","minItems":1,"maxItems":7,"items":crate::genesis::schema_definition("ruling")}),
+                    ),
+                    ("ruling_ref", s()),
+                ],
+                &["project", "rulings", "ruling_ref"],
+            ),
+        ),
+        (
+            "record_clearance_sheet",
+            "Record skill-produced clearance evidence, with exact leg coverage and evidence grades. Adoption requires an Owner ruling accepting any notes; collisions refuse adoption.",
+            schema(
+                &[
+                    project(),
+                    ("sheet", crate::genesis::schema_definition("clearance")),
+                    ("ruling_ref", s()),
+                    ("adopt", json!({"type":"boolean"})),
+                ],
+                &["project", "sheet", "ruling_ref"],
+            ),
+        ),
+        (
+            "record_denylist",
+            "Replace the project's denylist (studio names, real persons, real projects) as genesis state: one ledger entry per change, Owner ruling reference required. The canon census sweeps shippable text against it.",
+            schema(
+                &[
+                    project(),
+                    (
+                        "terms",
+                        json!({"type":"array","maxItems":1024,"items":{"type":"string","minLength":1,"maxLength":4000}}),
+                    ),
+                    ("ruling_ref", s()),
+                ],
+                &["project", "terms", "ruling_ref"],
+            ),
+        ),
+        (
+            "create_project",
+            "Scaffold a new project (name, engine, rating, age gate) with its safety surfaces seeded enabled and ungated. Adult-rated projects require an age gate — the gate refuses otherwise.",
+            schema(
+                &[
+                    ("name", s_max(200)),
+                    ("slug", s_max(64)),
+                    ("engine", s_max(80)),
+                    ("rating", en(&["adult", "mature", "all_ages"])),
+                    ("age_gate", s_max(500)),
+                    ("content_tags", a()),
+                    ("channel_targets", a()),
+                ],
+                &["name"],
+            ),
+        ),
+        (
+            "get_project",
+            "Project summary: metadata, per-document counts, and whether the safety audit passes.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "list_projects",
+            "Every project in the server home, with name, engine and rating.",
+            schema(&[], &[]),
+        ),
+        (
+            "update_project_meta",
+            "Patch project metadata (name, engine, rating, age_gate, content_tags, start_node) through the gate: an adult rating still requires an age gate, and start_node must exist.",
+            schema(
+                &[
+                    project(),
+                    ("name", s_max(200)),
+                    ("engine", s_max(80)),
+                    ("rating", en(&["adult", "mature", "all_ages"])),
+                    ("age_gate", s_max(500)),
+                    ("content_tags", a()),
+                    ("start_node", s()),
+                ],
+                &["project"],
+            ),
+        ),
+        // group 2: cast and canon
+        (
+            "upsert_character",
+            "Create or update a cast member through the canon gate: locked fields and stated facts refuse the write unless an amendment with a reason is attached (amendments are recorded in the cast history).",
+            schema(
+                &[project(), ("character", o()), ("amendment", o())],
+                &["project", "character"],
+            ),
+        ),
+        (
+            "get_character",
+            "One cast member's full record, including version and reaction profile.",
+            schema(
+                &[project(), ("character", s_max(64))],
+                &["project", "character"],
+            ),
+        ),
+        (
+            "list_characters",
+            "The full cast plus the amendment history.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "add_canon_rule",
+            "Add a canon rule: kind lock (fields frozen for a character), fact (a field's canonical value), or note. Rules must reference existing characters.",
+            schema(&[project(), ("rule", o())], &["project", "rule"]),
+        ),
+        (
+            "list_canon",
+            "All canon rules for a project.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "check_canon",
+            "Dry-run a proposed character/scene/dialogue/level write against the gate and report the verdict — allowed, or refused with the gate's code — without writing anything.",
+            schema(&[project(), ("proposal", o())], &["project", "proposal"]),
+        ),
+        (
+            "declare_canon_table",
+            "Declare a canon table as data (canon-census 1.0): typed columns, one row per fact with a ruling reference, optional frozen cells, a declared row total, and whether every character must appear. Changing or unfreezing a frozen cell requires an amendment with a reason.",
+            schema(
+                &[project(), ("table", o()), ("amendment", o())],
+                &["project", "table"],
+            ),
+        ),
+        (
+            "declare_cast_pair",
+            "Declare a foreign cast for differentiation: members with descriptor fields, a source reference, and optionally the Owner's overlap threshold (per-mille) with its ruling. Names may never match; overlap is reported for the Owner to rule.",
+            schema(&[project(), ("pair", o())], &["project", "pair"]),
+        ),
+        (
+            "run_canon_census",
+            "Run canon-census 1.0 over current canon and record the run (input state hash, census artifact hash, verdict, refusal codes). Counts, orphans, differentiation, denylist sweep of shippable text. Never touches safety surfaces.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "get_canon_census",
+            "Read the census of current canon and whether it is verified now (canon_unverified, census_stale, or the latest run's refusal) without writing.",
+            schema(&[project()], &["project"]),
+        ),
+        // group 3: scenes and systems
+        (
+            "declare_flag",
+            "Declare a named flag (story, relationship, progression or system). Dialogue prerequisites and level gates may only reference declared flags.",
+            schema(&[project(), ("flag", o())], &["project", "flag"]),
+        ),
+        (
+            "upsert_scene",
+            "Create or update a scene node (next, choices, triggers, cues). Referenced nodes and flags must exist or be declared; safety surfaces may never appear as progression gates.",
+            schema(&[project(), ("node", o())], &["project", "node"]),
+        ),
+        (
+            "upsert_dialogue",
+            "Create or update a dialogue node: participants, lines, kink-legitimate actions with affirmative consent state and coverage, intensity 0-10, choices, prerequisites, continuity effects, and animation/voice/sound/haptic cues — all gate-checked.",
+            schema(&[project(), ("node", o())], &["project", "node"]),
+        ),
+        (
+            "get_node",
+            "One graph node's full record.",
+            schema(&[project(), ("node", s_max(64))], &["project", "node"]),
+        ),
+        (
+            "list_nodes",
+            "Graph nodes, optionally filtered by kind (scene or dialogue).",
+            schema(
+                &[project(), ("kind", en(&["scene", "dialogue"]))],
+                &["project"],
+            ),
+        ),
+        (
+            "upsert_system",
+            "Create or update a game system (schedule, economy, state_machine, minigame, progression). A system id may not collide with a safety surface.",
+            schema(&[project(), ("system", o())], &["project", "system"]),
+        ),
+        (
+            "list_systems",
+            "All declared systems.",
+            schema(&[project()], &["project"]),
+        ),
+        // group 4: reaction profiles
+        (
+            "set_reaction_profile",
+            "Set a character's reaction profile: base_receptivity, sensitivity, conditioning, stamina (each 0-100), optional per-action modifiers and notes. Previews and playtests key on this.",
+            schema(
+                &[project(), ("character", s_max(64)), ("profile", o())],
+                &["project", "character", "profile"],
+            ),
+        ),
+        (
+            "preview_reaction",
+            "Deterministically preview a character's reaction under a context (relationship, arousal, fatigue, scene_history, prior_choices, action): score 0-100 and band (guarded/warming/engaged/ardent).",
+            schema(
+                &[project(), ("character", s_max(64)), ("context", o())],
+                &["project", "character", "context"],
+            ),
+        ),
+        // group 5: story, plot, levels
+        (
+            "upsert_arc",
+            "Create or update a story arc with beats referencing graph nodes; mark ending arcs with ending=true.",
+            schema(&[project(), ("arc", o())], &["project", "arc"]),
+        ),
+        (
+            "validate_story",
+            "Read-only story audit: beats referencing unknown nodes, nodes unreachable from the start node, declared endings.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "upsert_level",
+            "Create or update a level: node placements, minigame placements (must reference declared minigame systems), and progression gates whose target node exists and whose condition flag is declared. Safety surfaces can never be gate targets.",
+            schema(&[project(), ("level", o())], &["project", "level"]),
+        ),
+        (
+            "list_levels",
+            "All levels.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "generate_playtest",
+            "Generate a deterministic playthrough of the authored graph under a seed (default seed 1) without recording it. The run hash is the replay contract.",
+            schema(
+                &[project(), ("seed", i64()), ("max_steps", i64())],
+                &["project"],
+            ),
+        ),
+        // group 6: content and safety systems
+        (
+            "get_safety",
+            "The project's safety document: rating, age gate, content tags, all five surfaces, and the audit result.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "set_safety_surface",
+            "Configure one safety surface (stop, safeword, accessibility, aftercare, purge): presentation, wording, behaviour. Enabled and ungated are managed invariants — the gate refuses any attempt to disable a surface or progression-gate it.",
+            schema(
+                &[
+                    project(),
+                    (
+                        "surface",
+                        en(&["stop", "safeword", "accessibility", "aftercare", "purge"]),
+                    ),
+                    ("config", o()),
+                ],
+                &["project", "surface", "config"],
+            ),
+        ),
+        (
+            "audit_safety",
+            "Run the safety audit alone: every surface present, enabled and ungated, plus the age-gate check for adult ratings.",
+            schema(&[project()], &["project"]),
+        ),
+        // group 7: asset routing and provenance
+        (
+            "register_asset",
+            "Register an asset record: id, kind, SHA-256 content hash, provenance (source required), lane stamp (origin_lane ntranch|qompassai and content_label sfw|nsfw, both required from birth — unlabelled assets are refused), and route_to naming its specialist owner (lumen, torori, ache, neemu, local, unassigned). Records only — Ardor never processes the asset.",
+            schema(&[project(), ("asset", o())], &["project", "asset"]),
+        ),
+        (
+            "list_assets",
+            "All asset records and asset handoffs.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "record_asset_handoff",
+            "Record that an asset was handed to a specialist (lumen, torori, ache, neemu, slipway) or a registry channel. The asset must be registered first.",
+            schema(
+                &[project(), ("asset", s_max(64)), ("target", s_max(64))],
+                &["project", "asset", "target"],
+            ),
+        ),
+        (
+            "register_chain",
+            "Register (or update) a keeper chain (keeper-chain 1.0) for a registered asset: the ART-BIBLE field set generalized to Ardor — canon references with hashes, the verbatim prompt pair, model checkpoint + sampler parameters, conditioning entries, seed, ordered finish operations, final-file SHA-256, and the verdict with its ruling reference. New chains register in manual-intake form (session_record state absent-unverified). The asset must exist, of the same kind; a named record_id must be a cast character.",
+            schema(&[project(), ("chain", o())], &["project", "chain"]),
+        ),
+        (
+            "list_chains",
+            "All keeper chains for a project, with the keeper-chain run count.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "get_chain",
+            "One keeper chain: its stored record, the current completeness validation, and its keeper-chain run records (validation and activation).",
+            schema(&[project(), ("chain", s_max(64))], &["project", "chain"]),
+        ),
+        (
+            "run_chain_validation",
+            "Run the keeper-chain 1.0 validator over a stored chain and record the run (section 7 conformance): completeness findings, keeper state, refusal codes. Pure reporting — a refused validation is recorded, never hidden.",
+            schema(&[project(), ("chain", s_max(64))], &["project", "chain"]),
+        ),
+        (
+            "intake_session_record",
+            "Intake a torogao-scene-record/1 session record (JSON wire form) plus the conditioning record Ardor holds for that generation request. The chain's session-record field moves to present-unverified and the record is held by its SHA-256. No Torogao code is linked or consulted; activation is the check.",
+            schema(
+                &[
+                    project(),
+                    ("chain", s_max(64)),
+                    ("record", o()),
+                    ("conditioning", o()),
+                ],
+                &["project", "chain", "record", "conditioning"],
+            ),
+        ),
+        (
+            "activate_chain",
+            "Activate a keeper chain (Amendment A1: Ardor-side). The keeper-chain 1.0 validator runs its four legs over what Ardor holds: (a) the session record validates whole against the published torogao-scene-record/1 schema, (b) the recipe's conditioning hash equals the hash derived from the conditioning record on file — never a transcribed value, (c) the chain's final-file hash equals the registered asset's hash, (d) the custody map is well-formed. Pass: the chain is active, its session-record field reads verified with the record's SHA-256, and a conformance run record exists. Any leg failing is a typed refusal and the chain stays in manual-intake form. custody_refusals, when supplied, are recorded verbatim in the chain.",
+            schema(
+                &[project(), ("chain", s_max(64)), ("custody_refusals", a())],
+                &["project", "chain"],
+            ),
+        ),
+        (
+            "record_custody_refusal",
+            "Record a custody refusal Torogao has issued against a chain's asset, verbatim, in the chain. Ardor records the refusal; no Ardor verb overrides a custody freeze.",
+            schema(
+                &[project(), ("chain", s_max(64)), ("refusal", s())],
+                &["project", "chain", "refusal"],
+            ),
+        ),
+        // group 7b: portrait-lock registry
+        (
+            "register_portrait",
+            "Register a portrait frame in the project's portrait-lock registry (portrait-registry/1). The frame's SHA-256 is recomputed from its bytes on disk — never taken from the caller — an asset record is born with its lane stamp, and the lock-state entry records character, set, status (candidate, working-set or defective), supersedes links, ruling and note. The character must be a cast member. Locked is not a registration status: see lock_portrait.",
+            schema(&[project(), ("portrait", o())], &["project", "portrait"]),
+        ),
+        (
+            "lock_portrait",
+            "Lock a registered portrait as a character's frame of record, by portrait id or by path. The gate requires the Owner ruling that sets the lock (a ruling object with date and quote) — a lock without one is refused — and refuses defective or already-superseded frames. The character's standing locked/working-set frames are superseded by the locked one.",
+            schema(
+                &[
+                    project(),
+                    ("character", s_max(64)),
+                    ("portrait", s_max(64)),
+                    ("path", s()),
+                    ("ruling", o()),
+                ],
+                &["project", "character"],
+            ),
+        ),
+        (
+            "get_portrait_lock",
+            "One character's portrait-lock state: her current frame (locked if one stands, else working-set) and every registered frame, each pin re-verified against the file on disk. Given a path instead, the registry's verdict for that frame: current, superseded (naming the successor), defective, or unknown; a byte-identical copy at another path resolves by content.",
+            schema(
+                &[project(), ("character", s_max(64)), ("path", s())],
+                &["project"],
+            ),
+        ),
+        (
+            "list_portrait_locks",
+            "The portrait-lock manifest: every cast member's current frame (locked if one stands, else working-set) with SHA-256 pins re-verified against the files on disk, plus registry counts by status and the set vocabulary.",
+            schema(&[project()], &["project"]),
+        ),
+        (
+            "list_portrait_history",
+            "A character's full portrait registry: every registered frame in registration order with its supersession links, rulings, notes, and pins re-verified against the files on disk.",
+            schema(
+                &[project(), ("character", s_max(64))],
+                &["project", "character"],
+            ),
+        ),
+        // group 8: playtest and QA
+        (
+            "run_playtest",
+            "Generate a playthrough under a seed AND record the run (hash, step count, stop reason) in the project's QA document for later replay verification.",
+            schema(
+                &[project(), ("seed", i64()), ("max_steps", i64())],
+                &["project"],
+            ),
+        ),
+        (
+            "verify_replay",
+            "Regenerate a recorded run from its seed and compare hashes: proof the authored graph still replays byte-identically.",
+            schema(&[project(), ("run", s_max(64))], &["project", "run"]),
+        ),
+        (
+            "add_screenshot_spec",
+            "Record a screenshot specification (id, node, viewport, notes) for store/listing capture. The node must exist.",
+            schema(&[project(), ("spec", o())], &["project", "spec"]),
+        ),
+        (
+            "record_defect",
+            "Record a QA defect (id, title, severity low/medium/high/critical, optional node and detail).",
+            schema(&[project(), ("defect", o())], &["project", "defect"]),
+        ),
+        (
+            "list_defects",
+            "Defect records, optionally filtered by status (open matches records with no status yet).",
+            schema(&[project(), ("status", s_max(32))], &["project"]),
+        ),
+        // group 9: channel registry + release handoff
+        (
+            "list_channels",
+            "The channel-target registry: every English-language adult distribution channel with platforms, content policy, automation class, artifact requirements, handoff executor, auth kind, and live-verification status.",
+            schema(&[], &[]),
+        ),
+        (
+            "get_channel",
+            "One channel's full registry record, including its credential/auth record.",
+            schema(&[("channel", s_max(64))], &["channel"]),
+        ),
+        (
+            "prepare_handoff",
+            "Prepare a release handoff record for a channel. The gate refuses when: the channel is unknown or flagged, artifacts are missing or lack SHA-256 digests, no verified channel account exists (group 10), or the safety audit fails. Ardor prepares the record; the channel's executor performs the release.",
+            schema(
+                &[project(), ("channel", s_max(64)), ("artifacts", a())],
+                &["project", "channel", "artifacts"],
+            ),
+        ),
+        (
+            "list_handoffs",
+            "All prepared release handoffs for a project.",
+            schema(&[project()], &["project"]),
+        ),
+        // group 10: channel credentials and sessions
+        (
+            "register_channel_account",
+            "Register a channel account as a credential REFERENCE: channel, account identity, the channel's real credential kind, and store_ref naming where the value lives (primo pass path or Secure Vault entry). Values are refused — anything shaped like a raw secret, or under a secret-named field, fails the gate.",
+            schema(&[("record", o())], &["record"]),
+        ),
+        (
+            "list_channel_accounts",
+            "All channel account records (references and status only), optionally filtered by channel. Pass now (ISO timestamp) to evaluate expiry.",
+            schema(&[("channel", s_max(64)), ("now", s_max(40))], &[]),
+        ),
+        (
+            "get_channel_account",
+            "A channel's registry + auth record together with its account records and statuses.",
+            schema(&[("channel", s_max(64)), ("now", s_max(40))], &["channel"]),
+        ),
+        (
+            "record_auth_verification",
+            "Record a verification attestation for an account: result (verified/failed), method, verified_at (ISO timestamp), optional detail. The probe itself runs on the value holder's side; Ardor records the outcome, never the value.",
+            schema(
+                &[
+                    ("account_id", s_max(160)),
+                    ("result", en(&["verified", "failed"])),
+                    ("method", s_max(200)),
+                    ("verified_at", s_max(40)),
+                    ("detail", s_max(500)),
+                ],
+                &["account_id", "result", "method", "verified_at"],
+            ),
+        ),
+        (
+            "credential_status",
+            "Per-channel credential rollup over the whole registry: auth kind, best status (verified/unverified/expired/missing), and the account records. Pass now (ISO timestamp) to evaluate expiry and rotation.",
+            schema(&[("channel", s_max(64)), ("now", s_max(40))], &[]),
+        ),
+        (
+            "probe_channel_auth",
+            "Describe a channel's verification probe (e.g. itch.io key validation, Patreon token validation) and its current attested status. Ardor holds no value, so the probe executes on the estate-store side; this tool returns the specification, not a value.",
+            schema(&[("channel", s_max(64))], &["channel"]),
+        ),
+        (
+            "publish_preflight",
+            "The publish preflight for a project + channel: channel known and verified, safety audit green, auth registered, verified, and (when now is supplied) unexpired — each as a named check.",
+            schema(
+                &[project(), ("channel", s_max(64)), ("now", s_max(40))],
+                &["project", "channel"],
+            ),
+        ),
+        // group 11: colour measurement (M-2)
+        (
+            "colour_sample",
+            "Measure one frame's colour (read-only): background corner RGB, per-region patch HSV (mean per-pixel HSV, the judged-picks method), and iris annulus readings (circular-median hue, median saturation, median R-B — the separation axis is saturation/blue-share, not hue). Geometry is per-game config: inline regions/iris_centres, a config presets document, or a built-in preset (moondeep) + character + set names (patch_set default judged, iris_set default c1). Numbers replicate the ardor-colour CLI so cross-set tables compare.",
+            schema(
+                &[
+                    ("image", s()),
+                    region_list(),
+                    centre_list("iris_centres"),
+                    ("preset", s()),
+                    ("character", s()),
+                    ("patch_set", s()),
+                    ("iris_set", s()),
+                    ("config", o()),
+                    ("iris_rule", o()),
+                ],
+                &["image"],
+            ),
+        ),
+        (
+            "colour_drift",
+            "Signed colour drift between a judged base frame and a candidate (read-only): per-region d_hue wrapped to [-180, 180), d_sat, d_val, and iris drift with amber_ward (hue moved toward the 35-degree candle-amber pole), each flagged against thresholds — {warn_hue_deg, warn_sat, warn_val}: a number to set, null to disable; defaults are the 2026-11-27 screen values (hue 15, sat 0.25, val off). Same geometry config as colour_sample.",
+            schema(
+                &[
+                    ("base", s()),
+                    ("candidate", s()),
+                    region_list(),
+                    centre_list("iris_centres"),
+                    ("preset", s()),
+                    ("character", s()),
+                    ("patch_set", s()),
+                    ("iris_set", s()),
+                    ("config", o()),
+                    ("iris_rule", o()),
+                    ("thresholds", o()),
+                ],
+                &["base", "candidate"],
+            ),
+        ),
+        (
+            "pupil_screen",
+            "The glowing-pupil screen (read-only): per-eye pupil-disc median V and dark-core fraction (share of disc pixels with V <= dark_v_max). Verdict GLOWING iff every eye's dark fraction <= dark_fraction_max AND the mean median-V >= mean_median_val_min; rule overrides the calibrated defaults (disc_radius 8, dark_v_max 0.25, dark_fraction_max 0.01, mean_median_val_min 0.66). Centres inline via pupil_centres or via preset/config + character (+ pupil_set, default c1). A screen, not a verdict — the Owner's eye decides.",
+            schema(
+                &[
+                    ("image", s()),
+                    centre_list("pupil_centres"),
+                    ("preset", s()),
+                    ("character", s()),
+                    ("pupil_set", s()),
+                    ("config", o()),
+                    ("rule", o()),
+                ],
+                &["image"],
+            ),
+        ),
+        // group 12: sheet building + clip verification (media files)
+        (
+            "sheet_build",
+            "Build a contact sheet from panel stills: every panel sits under a caption band naming it and its Rule-9 class (fixture/construction/finished/candidate...). Modes: row (one native-resolution strip) and cast (grid upscaled by the preset's cast scale). Layout constants come from a named per-game preset (default moondeep). Writes a PNG master plus the preset's chat and phone JPEG derivatives (moondeep: 4800px q90 and 2600px q90), and returns their paths, dimensions and sha256; sidecar=true also writes the kit-compatible provenance JSON. Refusals (empty class/label, missing panel, oversized spec) happen before anything is written.",
+            schema(
+                &[
+                    ("mode", en(&["row", "cast"])),
+                    (
+                        "panels",
+                        json!({
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 64,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "path": s(),
+                                    "class": s(),
+                                    "label": s(),
+                                },
+                                "required": ["path", "class", "label"],
+                                "additionalProperties": false,
+                            },
+                        }),
+                    ),
+                    ("out", s()),
+                    ("dir", s()),
+                    ("preset", s()),
+                    ("cols", i64()),
+                    ("scale", i64()),
+                    ("pad", i64()),
+                    ("gap", i64()),
+                    ("band", i64()),
+                    ("font_size", i64()),
+                    ("sidecar", json!({"type": "boolean"})),
+                ],
+                &["mode", "panels", "out"],
+            ),
+        ),
+        (
+            "clip_verify_freeze",
+            "Recompute frozen clips' freeze hashes and compare with the recorded freeze.sha256. The canonical form is torogao-format's h0 canonicalisation (spec of record): the raw clip text with the whole \"freeze\":{...} member removed (preceding comma, or trailing comma when freeze is the first member) and at most one trailing newline stripped. Files are named directly or discovered by walking directories for .json. Pass claim to also check the recomputed hash against an expected value. Per-file pass/mismatch/no_freeze/unreadable plus a summary and ok.",
+            schema(
+                &[
+                    (
+                        "paths",
+                        json!({"type": "array", "minItems": 1, "items": s()}),
+                    ),
+                    ("claim", s()),
+                ],
+                &["paths"],
+            ),
+        ),
+        (
+            "clip_verify_bind",
+            "Verify bind reports (bind_report.json, named directly or discovered by walking directories): each report's twin frames and loop-closure frames are pixel-diffed and compared against the gates.json claims for the clip (gates.json is searched in the report's directory, its parent, and its grandparent). Unclaimed pairs, missing frames, and reports with no checkable pairs are reported as skipped/unclaimed, never as passes.",
+            schema(
+                &[(
+                    "paths",
+                    json!({"type": "array", "minItems": 1, "items": s()}),
+                )],
+                &["paths"],
+            ),
+        ),
+        (
+            "clip_verify_corpus",
+            "Run the full clip corpus sweep over files or directories: the freeze check over every .json found plus the bind check over every bind_report.json, with a combined summary and ok. This is the corpus gate a tranche must reproduce (e.g. 33/33 freeze, 64/64 bind).",
+            schema(
+                &[
+                    (
+                        "paths",
+                        json!({"type": "array", "minItems": 1, "items": s()}),
+                    ),
+                    ("claim", s()),
+                ],
+                &["paths"],
+            ),
+        ),
+        // group 13: rig measurement instruments (M-6)
+        (
+            "rig_bend_battery",
+            "A10.1 bend battery + Step 0 measures on an exported GLB rig, run under the official Blender build. The skeletal instrument is primary; the centroid instrument is reported, never gated (L-01). Flexion is reported anatomically with rest included angles stated (L-02). A direction column (evaluated joint world positions, rest and posed) ships with the magnitudes, and the hinge poses are gated on the sagittal plane, which a mis-axed bone cannot satisfy (L-29). Every primary measure is read by name; a pose whose primary is unreadable fails loudly (L-60). Read-only; mode=measure skips the battery poses.",
+            schema(
+                &[
+                    ("artefact", s()),
+                    ("mode", en(&["full", "measure"])),
+                    ("frames_dir", s()),
+                    ("blender", s()),
+                    ("timeout_s", i64()),
+                ],
+                &["artefact"],
+            ),
+        ),
+        (
+            "rig_zone_census",
+            "Face-zone and structural census of a rig artefact (.glb or .blend), with an optional pair for the A10.2 one-body proof. Zones derive from the artefact's own rings, never from a morph's name (L-34/L-40, Rule 10). On a .blend the zone truth is read from the artefact's own shape-key deltas by exact ring-slot membership (L-41); the GLB zone census replicates the builder's position frame and is citable for shipped/uncured artefacts. Colour differences compare raw bytes per vertex (L-25). A spec (build record) is required for zone readings. Read-only.",
+            schema(
+                &[
+                    ("artefact", s()),
+                    ("pair", s()),
+                    ("spec", s()),
+                    ("blender", s()),
+                    ("timeout_s", i64()),
+                ],
+                &["artefact"],
+            ),
+        ),
+        (
+            "rig_measure_bands",
+            "Torso band circumferences at the artefact's true section rows on a GLB: the battery's band_circ replicated exactly (same torso population, window and ellipse) with band centres at row_z x the build record's z_scale. Requires z_scale (argument) or a spec carrying one; it refuses rather than recover a scale from height, which is biased and misplaces the bands (L-27). Default rows are the Fleet-A bust/waist/hip sections; every row ships neighbouring-window population probes so an empty band reads as an instrument miss with evidence (L-44). Read-only.",
+            schema(
+                &[
+                    ("artefact", s()),
+                    ("z_scale", json!({"type": "number", "exclusiveMinimum": 0})),
+                    ("spec", s()),
+                    ("rows", a()),
+                    ("blender", s()),
+                    ("timeout_s", i64()),
+                ],
+                &["artefact"],
+            ),
+        ),
+        // group 14: verdict-pack assembly (M-7)
+        (
+            "verdict_pack_build",
+            "Assemble a verdict pack (D-629 format) into out_dir: PACK.md carrying the SHOULD-be-seen statement, the one-sentence stakes line, and one section per item — verdict, measured basis, the item frame under its Rule-9 class caption, and an honest FAIL exemplar beside a failing item where one exists (never fabricated; a failing item without one says so) — plus a machine-readable verdict.json. An item verdict is either asserted (verdict) or derived from a clip_verify run (verify: freeze/bind/corpus over paths, optional claim); asserting a verdict beside a verify block is refused, as are an empty should/stakes/basis, a missing frame, and an out-of-bounds crop (crop is PNG frames only). All refusals happen before anything is written.",
+            schema(
+                &[
+                    ("title", s_max(200)),
+                    ("should", s_max(4000)),
+                    ("stakes", s_max(500)),
+                    ("out_dir", s_max(1000)),
+                    (
+                        "items",
+                        json!({
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 64,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "name": s(),
+                                    "frame": s(),
+                                    "frame_class": s(),
+                                    "basis": s(),
+                                    "verdict": en(&["pass", "fail"]),
+                                    "fail_frame": s(),
+                                    "verify": {
+                                        "type": "object",
+                                        "properties": {
+                                            "kind": en(&["freeze", "bind", "corpus"]),
+                                            "paths": {"type": "array", "minItems": 1, "items": s()},
+                                            "claim": s(),
+                                        },
+                                        "required": ["kind", "paths"],
+                                        "additionalProperties": false,
+                                    },
+                                    "crop": {
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {"type": "integer", "minimum": 0},
+                                            "y": {"type": "integer", "minimum": 0},
+                                            "w": {"type": "integer", "minimum": 1},
+                                            "h": {"type": "integer", "minimum": 1},
+                                        },
+                                        "required": ["x", "y", "w", "h"],
+                                        "additionalProperties": false,
+                                    },
+                                },
+                                "required": ["name", "frame", "frame_class", "basis"],
+                                "additionalProperties": false,
+                            },
+                        }),
+                    ),
+                ],
+                &["title", "should", "stakes", "out_dir", "items"],
+            ),
+        ),
+        // group 15: paint fill + gap census (OpenToonz §2.4)
+        (
+            "paint_fill",
+            "Flood-fill line art with a gap census (write: one output PNG). A pixel of the line image is a barrier when alpha >= 128 and integer luminance <= barrier_max_luminance (default 128). Each point's region is the 4-connected non-barrier set containing it: enclosed regions are painted (in point order) onto the base image (or a transparent canvas), the line art is composited over, and the result is written to out — deterministically, byte-identical for identical inputs. A region that reaches the image edge is NEVER painted; its census entry reports status unclosed with the exact escape points and the gap points (region pixels pinched between barrier pixels on opposing sides — where the fill passed through the line). A point may name a palette style instead of a direct color; a style the palette does not carry is reported as unresolved_style, never defaulted. The result carries the per-point census and the output's sha256.",
+            schema(
+                &[
+                    ("line", s()),
+                    ("base", s()),
+                    (
+                        "points",
+                        json!({
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "x": {"type": "integer", "minimum": 0},
+                                    "y": {"type": "integer", "minimum": 0},
+                                    "style": s(),
+                                    "color": {
+                                        "type": "array",
+                                        "items": {"type": "integer", "minimum": 0, "maximum": 255},
+                                        "minItems": 3,
+                                        "maxItems": 4,
+                                    },
+                                },
+                                "required": ["x", "y"],
+                                "additionalProperties": false,
+                            },
+                        }),
+                    ),
+                    ("palette", o()),
+                    ("out", s()),
+                    (
+                        "barrier_max_luminance",
+                        json!({"type": "integer", "minimum": 0, "maximum": 255}),
+                    ),
+                ],
+                &["line", "points", "out"],
+            ),
+        ),
+        // group 16: 2D scene checks (OpenToonz §2.13)
+        (
+            "paint_check_gaps",
+            "Gap check over a paint document's line layer (read: PNG on the server host). A pixel is a barrier when alpha >= 128 and integer luminance <= barrier_max_luminance (default 128) — the §2.4 census contract shared with paint_fill; a region is the 4-connected non-barrier set containing a point, unclosed when it reaches the image edge. Without points, the whole image is surveyed: every region is censused (size, bounding box, escape points, and gap points — region pixels pinched between barrier pixels on opposing sides, where a fill passes through the line), and the verdict fails when a region that reaches the edge carries gap points (a leak through the line, as opposed to the merely open exterior). With points, each point's region is censused exactly as paint_fill would survey it (status enclosed / unclosed / seed_on_line / seed_outside) and the verdict fails when any point is not enclosed. Nothing is painted; nothing is written. A line image that cannot be read is refused (check_refused), never passed.",
+            schema(
+                &[
+                    ("line", s()),
+                    (
+                        "points",
+                        json!({
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "x": {"type": "integer", "minimum": 0},
+                                    "y": {"type": "integer", "minimum": 0},
+                                },
+                                "required": ["x", "y"],
+                                "additionalProperties": false,
+                            },
+                        }),
+                    ),
+                    (
+                        "barrier_max_luminance",
+                        json!({"type": "integer", "minimum": 0, "maximum": 255}),
+                    ),
+                ],
+                &["line"],
+            ),
+        ),
+        (
+            "paint_check_unpainted",
+            "Paint check over a paint document's layers (read: line and paint PNGs on the server host). The line image's enclosed regions — 4-connected non-barrier sets that do not reach the image edge, under the §2.4 barrier rule (barrier_max_luminance default 128) — are painting obligations: every pixel inside them whose paint alpha is below min_alpha (default 1, i.e. fully transparent) is censused with its coordinates, per region. The exterior is not an obligation and is never censused; paint under the line is not censused. Line and paint must share dimensions. The verdict fails when any enclosed region holds an unpainted pixel. An image that cannot be read is refused (check_refused), never passed.",
+            schema(
+                &[
+                    ("line", s()),
+                    ("paint", s()),
+                    (
+                        "barrier_max_luminance",
+                        json!({"type": "integer", "minimum": 0, "maximum": 255}),
+                    ),
+                    (
+                        "min_alpha",
+                        json!({"type": "integer", "minimum": 0, "maximum": 255}),
+                    ),
+                ],
+                &["line", "paint"],
+            ),
+        ),
+        (
+            "paint_check_alpha",
+            "Transparency check over an image (read: PNG on the server host). Two stray-alpha kinds, each counted exactly and listed with coordinates: partial alpha (0 < alpha < 255 — neither cleanly transparent nor cleanly opaque) and dirty transparency (alpha 0 with non-zero colour, which bleeds the moment anything composites without premultiplying). The verdict fails when either kind is present. An image that cannot be read is refused (check_refused), never passed.",
+            schema(&[("image", s())], &["image"]),
+        ),
+        (
+            "vector_check_styles",
+            "Style-reference check over a lumen-vector-level/1 document (read: JSON on the server host). Every stroke's style binding is censused against the palette the level defines: duplicate style ids (the format's LVL-202 defect) and every unresolved reference — stroke index and style id — are listed, not just the first (the format loader's LVL-201 refusal stops at one). The verdict fails when either census is non-empty. A document the check cannot read — missing, not JSON, a different format stamp, a misshapen palette or stroke list — is refused (check_refused), never passed.",
+            schema(&[("level", s())], &["level"]),
+        ),
+    ];
+    specs
+        .into_iter()
+        .map(|(name, description, schema)| ToolContract {
+            name,
+            description,
+            schema,
+        })
+        .collect()
+}

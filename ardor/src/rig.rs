@@ -93,18 +93,18 @@ const CENSUS_CONTRACT: &[&str] = &[
     "L-37: structural identity is judged on accessor bytes; renders are judged on pixels, never file md5.",
 ];
 
-// ---------- argument helpers (tools.rs keeps its own private set) ----------
+// ---------- argument helpers ----------
+//
+// Key validation happens in tools::dispatch, against the
+// tool's contract in `contracts` -- the same schema the server
+// advertises -- so these handlers only extract typed values
+// from the pre-validated object.
 
-fn strict_object(args: &Value, allowed: &[&str]) -> R<Map<String, Value>> {
-    let Some(object) = args.as_object() else {
-        return Err(ToolFailure::params("arguments must be a JSON object"));
-    };
-    for key in object.keys() {
-        if !allowed.contains(&key.as_str()) {
-            return Err(ToolFailure::params(format!("unknown argument: {key}")));
-        }
+fn args_object(args: &Value) -> R<Map<String, Value>> {
+    match args.as_object() {
+        Some(object) => Ok(object.clone()),
+        None => Err(ToolFailure::params("arguments must be a JSON object")),
     }
-    Ok(object.clone())
 }
 
 fn req_str(map: &Map<String, Value>, key: &str) -> R<String> {
@@ -367,10 +367,7 @@ fn contract(lines: &[&str]) -> Value {
 // ---------- rig_bend_battery ----------
 
 pub fn rig_bend_battery(arguments: &Value) -> R<Value> {
-    let map = strict_object(
-        arguments,
-        &["artefact", "mode", "frames_dir", "blender", "timeout_s"],
-    )?;
+    let map = args_object(arguments)?;
     let artefact = req_artefact(&map, "artefact", &["glb"])?;
     let mode = opt_str(&map, "mode").unwrap_or_else(|| "full".to_string());
     if mode != "full" && mode != "measure" {
@@ -701,17 +698,7 @@ fn resolve_rows(map: &Map<String, Value>) -> R<Vec<(String, f64)>> {
 }
 
 pub fn rig_measure_bands(arguments: &Value) -> R<Value> {
-    let map = strict_object(
-        arguments,
-        &[
-            "artefact",
-            "z_scale",
-            "spec",
-            "rows",
-            "blender",
-            "timeout_s",
-        ],
-    )?;
+    let map = args_object(arguments)?;
     let artefact = req_artefact(&map, "artefact", &["glb"])?;
     let (z_scale, z_scale_source) = resolve_z_scale(&map)?;
     let rows = resolve_rows(&map)?;
@@ -765,10 +752,7 @@ pub fn rig_measure_bands(arguments: &Value) -> R<Value> {
 // ---------- rig_zone_census ----------
 
 pub fn rig_zone_census(arguments: &Value) -> R<Value> {
-    let map = strict_object(
-        arguments,
-        &["artefact", "pair", "spec", "blender", "timeout_s"],
-    )?;
+    let map = args_object(arguments)?;
     let artefact = req_artefact(&map, "artefact", &["glb", "blend"])?;
     let pair = opt_artefact(&map, "pair", &["glb", "blend"])?;
     let spec = opt_str(&map, "spec");

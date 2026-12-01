@@ -123,9 +123,10 @@ fn opt_str(map: &Map<String, Value>, key: &str) -> Option<String> {
 fn opt_f64(map: &Map<String, Value>, key: &str) -> R<Option<f64>> {
     match map.get(key) {
         None | Some(Value::Null) => Ok(None),
-        Some(v) => v.as_f64().map(Some).ok_or_else(|| {
-            ToolFailure::params(format!("argument {key} must be a number"))
-        }),
+        Some(v) => v
+            .as_f64()
+            .map(Some)
+            .ok_or_else(|| ToolFailure::params(format!("argument {key} must be a number"))),
     }
 }
 
@@ -187,10 +188,8 @@ struct Scratch(PathBuf);
 impl Scratch {
     fn new(tool: &str) -> R<Scratch> {
         let seq = SCRATCH_SEQ.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "ardor-rig-{tool}-{}-{seq}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("ardor-rig-{tool}-{}-{seq}", std::process::id()));
         fs::create_dir_all(&dir).map_err(|e| {
             ToolFailure::domain("scratch_failed", format!("cannot create scratch dir: {e}"))
         })?;
@@ -232,10 +231,7 @@ fn run_capture(scratch: &Scratch, mut cmd: Command, timeout: u64, what: &str) ->
         .stderr(Stdio::from(err_file))
         .spawn()
         .map_err(|e| {
-            ToolFailure::domain(
-                "instrument_failed",
-                format!("cannot start {what}: {e}"),
-            )
+            ToolFailure::domain("instrument_failed", format!("cannot start {what}: {e}"))
         })?;
     let start = Instant::now();
     loop {
@@ -431,11 +427,7 @@ fn vec3(value: &Value) -> Option<[f64; 3]> {
     if a.len() != 3 {
         return None;
     }
-    Some([
-        a[0].as_f64()?,
-        a[1].as_f64()?,
-        a[2].as_f64()?,
-    ])
+    Some([a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?])
 }
 
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -468,14 +460,18 @@ fn joint_pos(joints: &Value, when: &str, pose: Option<&str>, name: &str) -> Opti
 /// hinge poses must keep their distal segment in the sagittal plane
 /// (L-29 direction column — a mis-axed bone fails here even when
 /// its magnitude happens to read correctly).
+/// One battery pose: (pose, primary key, hinge (prox a, prox b,
+/// distal b), segment (a, b)).
+type PoseSpec<'a> = (
+    &'a str,
+    &'a str,
+    Option<(&'a str, &'a str, &'a str)>,
+    Option<(&'a str, &'a str)>,
+);
+
 pub fn battery_gate(instrument: &Value) -> Value {
     // (pose, primary key, hinge (prox a, prox b, distal b), segment (a, b))
-    let poses: [(
-        &str,
-        &str,
-        Option<(&str, &str, &str)>,
-        Option<(&str, &str)>,
-    ); 5] = [
+    let poses: [PoseSpec; 5] = [
         (
             "elbow_flexion",
             "achieved_skeletal_deg",
@@ -489,11 +485,7 @@ pub fn battery_gate(instrument: &Value) -> Value {
         (
             "knee_flexion",
             "achieved_skeletal_deg",
-            Some((
-                "mixamorig:Hips",
-                "mixamorig:LeftLeg",
-                "mixamorig:LeftFoot",
-            )),
+            Some(("mixamorig:Hips", "mixamorig:LeftLeg", "mixamorig:LeftFoot")),
             None,
         ),
         (
@@ -646,10 +638,12 @@ fn resolve_z_scale(map: &Map<String, Value>) -> R<(f64, String)> {
                 format!("spec {spec_raw} is not valid JSON: {e}"),
             )
         })?;
-        if let Some(zs) = spec.get("z_scale").and_then(Value::as_f64) {
-            if zs > 0.0 {
-                return Ok((zs, format!("spec:{spec_raw}")));
-            }
+        if let Some(zs) = spec
+            .get("z_scale")
+            .and_then(Value::as_f64)
+            .filter(|zs| *zs > 0.0)
+        {
+            return Ok((zs, format!("spec:{spec_raw}")));
         }
         return Err(ToolFailure::domain(
             "z_scale_unrecorded",
@@ -682,7 +676,9 @@ fn resolve_rows(map: &Map<String, Value>) -> R<Vec<(String, f64)>> {
     let mut rows: Vec<(String, f64)> = Vec::new();
     for item in items {
         let Some(obj) = item.as_object() else {
-            return Err(ToolFailure::params("each row must be an object {name, row_z}"));
+            return Err(ToolFailure::params(
+                "each row must be an object {name, row_z}",
+            ));
         };
         let name = obj
             .get("name")
@@ -707,7 +703,14 @@ fn resolve_rows(map: &Map<String, Value>) -> R<Vec<(String, f64)>> {
 pub fn rig_measure_bands(arguments: &Value) -> R<Value> {
     let map = strict_object(
         arguments,
-        &["artefact", "z_scale", "spec", "rows", "blender", "timeout_s"],
+        &[
+            "artefact",
+            "z_scale",
+            "spec",
+            "rows",
+            "blender",
+            "timeout_s",
+        ],
     )?;
     let artefact = req_artefact(&map, "artefact", &["glb"])?;
     let (z_scale, z_scale_source) = resolve_z_scale(&map)?;
@@ -747,7 +750,11 @@ pub fn rig_measure_bands(arguments: &Value) -> R<Value> {
         "rows": instrument.get("rows").cloned().unwrap_or(Value::Null),
         "contract": contract(BANDS_CONTRACT),
     });
-    for name in ["bust_circ_at_row_m", "waist_circ_at_row_m", "hip_circ_at_row_m"] {
+    for name in [
+        "bust_circ_at_row_m",
+        "waist_circ_at_row_m",
+        "hip_circ_at_row_m",
+    ] {
         if let Some(v) = instrument.get(name) {
             payload[name] = v.clone();
         }
@@ -765,13 +772,11 @@ pub fn rig_zone_census(arguments: &Value) -> R<Value> {
     let artefact = req_artefact(&map, "artefact", &["glb", "blend"])?;
     let pair = opt_artefact(&map, "pair", &["glb", "blend"])?;
     let spec = opt_str(&map, "spec");
-    if let Some(spec_raw) = &spec {
-        if !Path::new(spec_raw).is_file() {
-            return Err(ToolFailure::domain(
-                "spec_unreadable",
-                format!("spec is not an existing file: {spec_raw}"),
-            ));
-        }
+    if let Some(spec_raw) = spec.as_deref().filter(|raw| !Path::new(raw).is_file()) {
+        return Err(ToolFailure::domain(
+            "spec_unreadable",
+            format!("spec is not an existing file: {spec_raw}"),
+        ));
     }
     let ext = artefact
         .extension()
@@ -833,10 +838,7 @@ pub fn rig_zone_census(arguments: &Value) -> R<Value> {
         }
         if let Some(spec_raw) = &spec {
             let zscript = scratch.write("rig_census_zones.py", CENSUS_ZONES_PY)?;
-            let args = vec![
-                artefact.to_string_lossy().into_owned(),
-                spec_raw.clone(),
-            ];
+            let args = vec![artefact.to_string_lossy().into_owned(), spec_raw.clone()];
             let stdout = run_python(&scratch, &zscript, &args, timeout, "GLB zone census")?;
             let zones: Value = serde_json::from_str(&stdout).map_err(|e| {
                 ToolFailure::domain(
@@ -870,9 +872,9 @@ pub fn rig_zone_census(arguments: &Value) -> R<Value> {
         run_blender(&scratch, &blender, &cscript, &args, timeout, "blend census")?;
         let census = read_json_output(&scratch, "census_blend.json", "blend census")?;
         payload["blend_census"] = census.clone();
-        if pair.is_some() {
+        if let Some(pair_path) = &pair {
             let a_key = artefact.to_string_lossy().into_owned();
-            let b_key = pair.as_ref().unwrap().to_string_lossy().into_owned();
+            let b_key = pair_path.to_string_lossy().into_owned();
             let (Some(a), Some(b)) = (census.get(&a_key), census.get(&b_key)) else {
                 return Err(ToolFailure::domain(
                     "instrument_failed",
@@ -894,7 +896,14 @@ pub fn rig_zone_census(arguments: &Value) -> R<Value> {
                 spec_raw.clone(),
                 zout.to_string_lossy().into_owned(),
             ];
-            run_blender(&scratch, &blender, &zscript, &args, timeout, "blend zone truth")?;
+            run_blender(
+                &scratch,
+                &blender,
+                &zscript,
+                &args,
+                timeout,
+                "blend zone truth",
+            )?;
             payload["zone_truth"] =
                 read_json_output(&scratch, "zone_truth.json", "blend zone truth")?;
             if let Some(pair_path) = &pair {
@@ -904,7 +913,14 @@ pub fn rig_zone_census(arguments: &Value) -> R<Value> {
                     spec_raw.clone(),
                     zout_b.to_string_lossy().into_owned(),
                 ];
-                run_blender(&scratch, &blender, &zscript, &args, timeout, "blend zone truth (pair)")?;
+                run_blender(
+                    &scratch,
+                    &blender,
+                    &zscript,
+                    &args,
+                    timeout,
+                    "blend zone truth (pair)",
+                )?;
                 payload["zone_truth_pair"] =
                     read_json_output(&scratch, "zone_truth_b.json", "blend zone truth (pair)")?;
             }
@@ -1048,7 +1064,10 @@ mod tests {
     #[test]
     fn gate_fails_when_a_pose_is_missing_entirely() {
         let mut inst = record_instrument();
-        inst["battery"].as_object_mut().unwrap().remove("hip_flexion");
+        inst["battery"]
+            .as_object_mut()
+            .unwrap()
+            .remove("hip_flexion");
         let gate = battery_gate(&inst);
         assert_eq!(gate["verdict"], "fail");
         assert_eq!(gate["failed_poses"], json!(["hip_flexion"]));

@@ -3,7 +3,7 @@
   "name": "io.github.NTRanch/ardor",
   "title": "Ardor",
   "description": "NTRanch maker MCP: authoring, safety gates, playtest QA and release handoffs for adult games/apps.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "websiteUrl": "https://github.com/NTRanch/ardor",
   "repository": {
     "url": "https://github.com/NTRanch/ardor",
@@ -13,7 +13,7 @@
     {
       "registryType": "cargo",
       "identifier": "ardor",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "transport": {
         "type": "stdio"
       }
@@ -28,7 +28,7 @@
       },
       "io.github.NTRanch/ardor": {
         "agentCard": ".well-known/agent-card.json",
-        "versionNote": "Server version of record is 1.1.0: the ardor crate in this repo is 1.1.0 and 1.1.0 is the published crates.io release. The packages entry references the cargo registry release; the earlier v1.0.0 mcpb bundle is superseded."
+        "versionNote": "Server version of record is 1.2.0: the ardor crate in this repo is 1.2.0 and 1.2.0 is the published crates.io release. The packages entry references the cargo registry release; the earlier v1.0.0 mcpb bundle is superseded."
       }
     }
   }

@@ -1,6 +1,6 @@
 # Changelog — Ardor
 
-## Unreleased
+## 1.2.0 — 2026-11-30
 
 - **Portrait-lock registry (M-1)** — five tools generalize the
   MoonDeep portrait-lock registry CLI into the server, per game:
@@ -13,8 +13,7 @@
   The MoonDeep registry (139 entries) is migrated as the first
   dataset under `tools/ardor-registry/moondeep/`, verified
   139/139 through the tools. Surface: 66 tools in ten groups.
-  No version bump: 1.1.0 remains the published crates.io release
-  until the next publish.
+  Published as 1.2.0 on 2026-11-30 (release run 20261130).
 - Group 12 — sheet building and clip verification (media file tools,
   M-3/M-4 of the game-lessons-to-MCP mapping; the surface grows
   61 → 65 tools): `sheet_build` generalizes the ardor-sheet kit —

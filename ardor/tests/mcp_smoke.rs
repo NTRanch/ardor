@@ -274,7 +274,7 @@ fn full_client_round_trip() {
     let mut client = Client::spawn(&home);
     client.discover();
 
-    // The catalog is the full eleven-group surface.
+    // The catalog is the full twelve-group surface.
     let list = client.call("tools/list", json!({}));
     let names: Vec<&str> = list["result"]["tools"]
         .as_array()
@@ -284,8 +284,8 @@ fn full_client_round_trip() {
         .collect();
     assert_eq!(
         names.len(),
-        76,
-        "76 tools across the thirteen groups: {names:?}"
+        77,
+        "77 tools across the fourteen groups: {names:?}"
     );
     for expected in [
         "create_project",
@@ -310,6 +310,7 @@ fn full_client_round_trip() {
         "clip_verify_freeze",
         "clip_verify_bind",
         "clip_verify_corpus",
+        "verdict_pack_build",
     ] {
         assert!(names.contains(&expected), "missing tool {expected}");
     }

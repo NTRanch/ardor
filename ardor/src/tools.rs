@@ -2220,6 +2220,132 @@ fn clip_verify_corpus(_store: &mut Store, args: &Value) -> R<Value> {
     Ok(crate::clipverify::run_corpus(&paths, claim.as_deref()))
 }
 
+fn verdict_pack_build(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = strict_object(args, &["title", "should", "stakes", "out_dir", "items"])?;
+    let title = req_str(&map, "title")?;
+    let should = req_str(&map, "should")?;
+    let stakes = req_str(&map, "stakes")?;
+    let out_dir = req_str(&map, "out_dir")?;
+    let Some(item_values) = map.get("items").and_then(Value::as_array) else {
+        return Err(ToolFailure::params("missing or non-array argument: items"));
+    };
+    let mut items = Vec::with_capacity(item_values.len());
+    for (i, item) in item_values.iter().enumerate() {
+        let Some(obj) = item.as_object() else {
+            return Err(ToolFailure::params(format!(
+                "items[{i}] must be an object"
+            )));
+        };
+        for key in obj.keys() {
+            if ![
+                "name",
+                "frame",
+                "frame_class",
+                "basis",
+                "verdict",
+                "verify",
+                "fail_frame",
+                "crop",
+            ]
+            .contains(&key.as_str())
+            {
+                return Err(ToolFailure::params(format!(
+                    "items[{i}]: unknown key: {key}"
+                )));
+            }
+        }
+        let get = |k: &str| obj.get(k).and_then(Value::as_str).map(str::to_string);
+        let verify = match obj.get("verify") {
+            None | Some(Value::Null) => None,
+            Some(v) => {
+                let Some(vo) = v.as_object() else {
+                    return Err(ToolFailure::params(format!(
+                        "items[{i}].verify must be an object"
+                    )));
+                };
+                for key in vo.keys() {
+                    if !["kind", "paths", "claim"].contains(&key.as_str()) {
+                        return Err(ToolFailure::params(format!(
+                            "items[{i}].verify: unknown key: {key}"
+                        )));
+                    }
+                }
+                let kind = vo
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        ToolFailure::params(format!("items[{i}].verify.kind is required"))
+                    })?
+                    .to_string();
+                let Some(path_values) = vo.get("paths").and_then(Value::as_array) else {
+                    return Err(ToolFailure::params(format!(
+                        "items[{i}].verify.paths must be an array"
+                    )));
+                };
+                let mut paths = Vec::with_capacity(path_values.len());
+                for p in path_values {
+                    let Some(s) = p.as_str() else {
+                        return Err(ToolFailure::params(format!(
+                            "items[{i}].verify.paths must be strings"
+                        )));
+                    };
+                    paths.push(s.to_string());
+                }
+                Some(crate::verdictpack::VerifySpec {
+                    kind,
+                    paths,
+                    claim: vo.get("claim").and_then(Value::as_str).map(str::to_string),
+                })
+            }
+        };
+        let crop = match obj.get("crop") {
+            None | Some(Value::Null) => None,
+            Some(v) => {
+                let Some(co) = v.as_object() else {
+                    return Err(ToolFailure::params(format!(
+                        "items[{i}].crop must be an object"
+                    )));
+                };
+                let num = |k: &str| -> R<u32> {
+                    co.get(k)
+                        .and_then(Value::as_u64)
+                        .and_then(|n| u32::try_from(n).ok())
+                        .ok_or_else(|| {
+                            ToolFailure::params(format!(
+                                "items[{i}].crop.{k} must be a non-negative integer"
+                            ))
+                        })
+                };
+                Some(crate::verdictpack::Crop {
+                    x: num("x")?,
+                    y: num("y")?,
+                    w: num("w")?,
+                    h: num("h")?,
+                })
+            }
+        };
+        items.push(crate::verdictpack::PackItem {
+            name: get("name").unwrap_or_default(),
+            frame: get("frame").unwrap_or_default(),
+            frame_class: get("frame_class").unwrap_or_default(),
+            basis: get("basis").unwrap_or_default(),
+            verdict: get("verdict"),
+            verify,
+            fail_frame: get("fail_frame"),
+            crop,
+        });
+    }
+    let request = crate::verdictpack::PackRequest {
+        title,
+        should,
+        stakes,
+        out_dir,
+        items,
+    };
+    crate::verdictpack::build_pack(&request)
+        .map_err(|e| ToolFailure::domain("pack_refused", e.0))
+}
+
 // ---------- dispatch ----------
 
 /// Route one tool call. Unknown tools are params errors, as in
@@ -2235,6 +2361,8 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "clip_verify_corpus" => clip_verify_corpus(store, arguments),
         "clip_verify_freeze" => clip_verify_freeze(store, arguments),
         "sheet_build" => sheet_build(store, arguments),
+        // group 12: verdict packs (composes group 11)
+        "verdict_pack_build" => verdict_pack_build(store, arguments),
         // group 10: channel credentials and sessions
         "credential_status" => credential_status(store, arguments),
         "get_channel_account" => get_channel_account(store, arguments),

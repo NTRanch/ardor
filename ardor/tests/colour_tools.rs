@@ -42,13 +42,6 @@ fn ok(r: Result<Value, ToolFailure>) -> Value {
     }
 }
 
-fn err(r: Result<Value, ToolFailure>) -> ToolFailure {
-    match r {
-        Ok(v) => panic!("tool unexpectedly succeeded: {v}"),
-        Err(e) => e,
-    }
-}
-
 // ---------- validation ----------
 
 #[test]

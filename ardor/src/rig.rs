@@ -284,10 +284,10 @@ fn resolve_blender(arg: &Option<String>) -> (String, &'static str) {
     if let Some(bin) = arg {
         return (bin.clone(), "argument");
     }
-    if let Ok(bin) = std::env::var("ARDOR_BLENDER") {
-        if !bin.is_empty() {
-            return (bin, "env:ARDOR_BLENDER");
-        }
+    if let Ok(bin) = std::env::var("ARDOR_BLENDER")
+        && !bin.is_empty()
+    {
+        return (bin, "env:ARDOR_BLENDER");
     }
     if let Some(home) = std::env::var_os("HOME") {
         let cache = Path::new(&home).join(".cache/azoth/blender-official");

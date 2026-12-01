@@ -9,6 +9,7 @@ pub mod chains;
 pub mod channels;
 pub mod clipverify;
 pub mod colour;
+pub mod fill;
 pub mod gate;
 pub mod genesis;
 pub mod guard;

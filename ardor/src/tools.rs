@@ -2200,6 +2200,223 @@ fn sheet_build(_store: &mut Store, args: &Value) -> R<Value> {
     crate::sheet::build_sheet(&request).map_err(|e| ToolFailure::domain("sheet_refused", e.0))
 }
 
+/// Parse an `[r, g, b]` / `[r, g, b, a]` channel array
+/// (alpha defaults to 255).
+fn parse_rgba(value: &Value, what: &str) -> R<[u8; 4]> {
+    let Some(parts) = value.as_array() else {
+        return Err(ToolFailure::params(format!(
+            "{what} must be [r, g, b] or [r, g, b, a]"
+        )));
+    };
+    if parts.len() != 3 && parts.len() != 4 {
+        return Err(ToolFailure::params(format!(
+            "{what} must be [r, g, b] or [r, g, b, a]"
+        )));
+    }
+    let mut rgba = [0u8; 4];
+    rgba[3] = 255;
+    for (i, part) in parts.iter().enumerate() {
+        match part.as_u64() {
+            Some(n) if n <= 255 => rgba[i] = n as u8,
+            _ => {
+                return Err(ToolFailure::params(format!(
+                    "{what} channels must be integers in 0..=255"
+                )));
+            }
+        }
+    }
+    Ok(rgba)
+}
+
+fn paint_fill(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = strict_object(
+        args,
+        &[
+            "line",
+            "base",
+            "points",
+            "palette",
+            "out",
+            "barrier_max_luminance",
+        ],
+    )?;
+    let line_path = req_str(&map, "line")?;
+    let out_path = req_str(&map, "out")?;
+    let barrier = match map.get("barrier_max_luminance") {
+        None => 128u8,
+        Some(v) => match v.as_u64() {
+            Some(n) if n <= 255 => n as u8,
+            _ => {
+                return Err(ToolFailure::params(
+                    "barrier_max_luminance must be an integer in 0..=255",
+                ));
+            }
+        },
+    };
+    let mut palette: std::collections::BTreeMap<String, [u8; 4]> =
+        std::collections::BTreeMap::new();
+    if let Some(p) = map.get("palette") {
+        let Some(obj) = p.as_object() else {
+            return Err(ToolFailure::params(
+                "palette must be an object mapping style names to [r, g, b] or [r, g, b, a]",
+            ));
+        };
+        for (name, value) in obj {
+            palette.insert(
+                name.clone(),
+                parse_rgba(value, &format!("palette style {name}"))?,
+            );
+        }
+    }
+    let Some(points) = map.get("points").and_then(Value::as_array) else {
+        return Err(ToolFailure::params(
+            "points must be a non-empty array of {x, y, style|color}",
+        ));
+    };
+    if points.is_empty() {
+        return Err(ToolFailure::params(
+            "points must be a non-empty array of {x, y, style|color}",
+        ));
+    }
+    let mut seeds: Vec<crate::fill::FillSeed> = Vec::with_capacity(points.len());
+    for (i, point) in points.iter().enumerate() {
+        let Some(obj) = point.as_object() else {
+            return Err(ToolFailure::params(format!(
+                "points[{i}] must be an object"
+            )));
+        };
+        for key in obj.keys() {
+            if !["x", "y", "style", "color"].contains(&key.as_str()) {
+                return Err(ToolFailure::params(format!(
+                    "points[{i}]: unknown argument: {key}"
+                )));
+            }
+        }
+        let coord = |key: &str| -> R<u32> {
+            match obj.get(key).and_then(Value::as_u64) {
+                Some(n) if n <= u64::from(u32::MAX) => Ok(n as u32),
+                _ => Err(ToolFailure::params(format!(
+                    "points[{i}].{key} must be a non-negative integer"
+                ))),
+            }
+        };
+        let style = match obj.get("style") {
+            None => None,
+            Some(v) => match v.as_str() {
+                Some(s) if !s.is_empty() => Some(s.to_string()),
+                _ => {
+                    return Err(ToolFailure::params(format!(
+                        "points[{i}].style must be a non-empty string"
+                    )));
+                }
+            },
+        };
+        let color = match obj.get("color") {
+            None => None,
+            Some(v) => Some(parse_rgba(v, &format!("points[{i}].color"))?),
+        };
+        if style.is_some() == color.is_some() {
+            return Err(ToolFailure::params(format!(
+                "points[{i}] must carry exactly one of style / color"
+            )));
+        }
+        seeds.push(crate::fill::FillSeed {
+            x: coord("x")?,
+            y: coord("y")?,
+            style,
+            color,
+        });
+    }
+    let line_bytes = std::fs::read(&line_path).map_err(|e| {
+        ToolFailure::domain(
+            "fill_refused",
+            format!("cannot read line image {line_path}: {e}"),
+        )
+    })?;
+    let line = crate::pngcodec::decode_png_rgba(&line_bytes).map_err(|e| {
+        ToolFailure::domain(
+            "fill_refused",
+            format!("cannot decode line image {line_path}: {e}"),
+        )
+    })?;
+    let base = match opt_str(&map, "base") {
+        None => None,
+        Some(base_path) => {
+            let bytes = std::fs::read(&base_path).map_err(|e| {
+                ToolFailure::domain(
+                    "fill_refused",
+                    format!("cannot read base image {base_path}: {e}"),
+                )
+            })?;
+            let decoded = crate::pngcodec::decode_png_rgba(&bytes).map_err(|e| {
+                ToolFailure::domain(
+                    "fill_refused",
+                    format!("cannot decode base image {base_path}: {e}"),
+                )
+            })?;
+            if decoded.width != line.width || decoded.height != line.height {
+                return Err(ToolFailure::domain(
+                    "fill_refused",
+                    format!(
+                        "base image {base_path} is {}x{} but the line image is {}x{}",
+                        decoded.width, decoded.height, line.width, line.height
+                    ),
+                ));
+            }
+            Some(decoded)
+        }
+    };
+    let (canvas, outcomes) = crate::fill::fill_image(
+        line.width,
+        line.height,
+        &line.rgba,
+        base.as_ref().map(|b| b.rgba.as_slice()),
+        &seeds,
+        &palette,
+        barrier,
+    );
+    let png = crate::pngcodec::encode_png_rgba(line.width, line.height, &canvas);
+    std::fs::write(&out_path, &png).map_err(|e| {
+        ToolFailure::domain(
+            "fill_refused",
+            format!("cannot write output {out_path}: {e}"),
+        )
+    })?;
+    use sha2::Digest;
+    let out_sha256 = format!("{:x}", sha2::Sha256::digest(&png));
+    let fills: Vec<Value> = outcomes
+        .iter()
+        .map(|o| {
+            json!({
+                "seed": {"x": o.seed.0, "y": o.seed.1},
+                "style": o.style,
+                "color": o.color.map(|c| json!(c)),
+                "status": o.status.as_str(),
+                "filled_px": o.filled_px,
+                "bbox": o.bbox.map(|b| json!({"x": b.x, "y": b.y, "width": b.width, "height": b.height})),
+                "gap_points": o.gap_points.iter().map(|&(x, y)| json!([x, y])).collect::<Vec<_>>(),
+                "gap_points_truncated": o.gap_points_truncated,
+                "escape_points": o.escape_points.iter().map(|&(x, y)| json!([x, y])).collect::<Vec<_>>(),
+                "escape_point_count": o.escape_point_count,
+                "escape_points_truncated": o.escape_points_truncated,
+            })
+        })
+        .collect();
+    let count =
+        |status: crate::fill::SeedStatus| outcomes.iter().filter(|o| o.status == status).count();
+    Ok(json!({
+        "out": out_path,
+        "out_sha256": out_sha256,
+        "width": line.width,
+        "height": line.height,
+        "barrier_max_luminance": barrier,
+        "fills": fills,
+        "filled_count": count(crate::fill::SeedStatus::Filled),
+        "unclosed_count": count(crate::fill::SeedStatus::Unclosed),
+        "unresolved_count": count(crate::fill::SeedStatus::UnresolvedStyle),
+    }))
+}
+
 fn clip_verify_freeze(_store: &mut Store, args: &Value) -> R<Value> {
     let map = strict_object(args, &["paths", "claim"])?;
     let paths = req_paths(&map)?;
@@ -2360,6 +2577,8 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "sheet_build" => sheet_build(store, arguments),
         // group 12: verdict packs (composes group 11)
         "verdict_pack_build" => verdict_pack_build(store, arguments),
+        // group 15: paint fill + gap census (OpenToonz §2.4)
+        "paint_fill" => paint_fill(store, arguments),
         // group 10: channel credentials and sessions
         "credential_status" => credential_status(store, arguments),
         "get_channel_account" => get_channel_account(store, arguments),

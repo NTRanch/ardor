@@ -808,6 +808,47 @@ fn tool_definitions() -> Vec<Tool> {
                 &["title", "should", "stakes", "out_dir", "items"],
             ),
         ),
+        // group 15: paint fill + gap census (OpenToonz §2.4)
+        (
+            "paint_fill",
+            "Flood-fill line art with a gap census (write: one output PNG). A pixel of the line image is a barrier when alpha >= 128 and integer luminance <= barrier_max_luminance (default 128). Each point's region is the 4-connected non-barrier set containing it: enclosed regions are painted (in point order) onto the base image (or a transparent canvas), the line art is composited over, and the result is written to out — deterministically, byte-identical for identical inputs. A region that reaches the image edge is NEVER painted; its census entry reports status unclosed with the exact escape points and the gap points (region pixels pinched between barrier pixels on opposing sides — where the fill passed through the line). A point may name a palette style instead of a direct color; a style the palette does not carry is reported as unresolved_style, never defaulted. The result carries the per-point census and the output's sha256.",
+            schema(
+                &[
+                    ("line", s()),
+                    ("base", s()),
+                    (
+                        "points",
+                        json!({
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "x": {"type": "integer", "minimum": 0},
+                                    "y": {"type": "integer", "minimum": 0},
+                                    "style": s(),
+                                    "color": {
+                                        "type": "array",
+                                        "items": {"type": "integer", "minimum": 0, "maximum": 255},
+                                        "minItems": 3,
+                                        "maxItems": 4,
+                                    },
+                                },
+                                "required": ["x", "y"],
+                                "additionalProperties": false,
+                            },
+                        }),
+                    ),
+                    ("palette", o()),
+                    ("out", s()),
+                    (
+                        "barrier_max_luminance",
+                        json!({"type": "integer", "minimum": 0, "maximum": 255}),
+                    ),
+                ],
+                &["line", "points", "out"],
+            ),
+        ),
     ];
     specs
         .into_iter()

@@ -631,7 +631,7 @@ mod tests {
             ]
         });
         assert_eq!(
-            field(current_entry(&state.doc("portraits"), "sol").unwrap(), "id"),
+            field(current_entry(state.doc("portraits"), "sol").unwrap(), "id"),
             Some("b"),
             "a superseded locked frame never wins over the standing lock"
         );

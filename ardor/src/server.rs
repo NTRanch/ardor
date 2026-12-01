@@ -599,6 +599,61 @@ fn tool_definitions() -> Vec<Tool> {
                 &["paths"],
             ),
         ),
+        (
+            "verdict_pack_build",
+            "Assemble a verdict pack (D-629 format) into out_dir: PACK.md carrying the SHOULD-be-seen statement, the one-sentence stakes line, and one section per item — verdict, measured basis, the item frame under its Rule-9 class caption, and an honest FAIL exemplar beside a failing item where one exists (never fabricated; a failing item without one says so) — plus a machine-readable verdict.json. An item verdict is either asserted (verdict) or derived from a clip_verify run (verify: freeze/bind/corpus over paths, optional claim); asserting a verdict beside a verify block is refused, as are an empty should/stakes/basis, a missing frame, and an out-of-bounds crop (crop is PNG frames only). All refusals happen before anything is written.",
+            schema(
+                &[
+                    ("title", s_max(200)),
+                    ("should", s_max(4000)),
+                    ("stakes", s_max(500)),
+                    ("out_dir", s_max(1000)),
+                    (
+                        "items",
+                        json!({
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 64,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "name": s(),
+                                    "frame": s(),
+                                    "frame_class": s(),
+                                    "basis": s(),
+                                    "verdict": en(&["pass", "fail"]),
+                                    "fail_frame": s(),
+                                    "verify": {
+                                        "type": "object",
+                                        "properties": {
+                                            "kind": en(&["freeze", "bind", "corpus"]),
+                                            "paths": {"type": "array", "minItems": 1, "items": s()},
+                                            "claim": s(),
+                                        },
+                                        "required": ["kind", "paths"],
+                                        "additionalProperties": false,
+                                    },
+                                    "crop": {
+                                        "type": "object",
+                                        "properties": {
+                                            "x": {"type": "integer", "minimum": 0},
+                                            "y": {"type": "integer", "minimum": 0},
+                                            "w": {"type": "integer", "minimum": 1},
+                                            "h": {"type": "integer", "minimum": 1},
+                                        },
+                                        "required": ["x", "y", "w", "h"],
+                                        "additionalProperties": false,
+                                    },
+                                },
+                                "required": ["name", "frame", "frame_class", "basis"],
+                                "additionalProperties": false,
+                            },
+                        }),
+                    ),
+                ],
+                &["title", "should", "stakes", "out_dir", "items"],
+            ),
+        ),
     ];
     specs
         .into_iter()

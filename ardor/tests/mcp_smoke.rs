@@ -284,8 +284,8 @@ fn full_client_round_trip() {
         .collect();
     assert_eq!(
         names.len(),
-        69,
-        "69 tools across the eleven groups: {names:?}"
+        73,
+        "73 tools across the twelve groups: {names:?}"
     );
     for expected in [
         "create_project",
@@ -306,6 +306,10 @@ fn full_client_round_trip() {
         "intake_session_record",
         "activate_chain",
         "record_custody_refusal",
+        "sheet_build",
+        "clip_verify_freeze",
+        "clip_verify_bind",
+        "clip_verify_corpus",
     ] {
         assert!(names.contains(&expected), "missing tool {expected}");
     }

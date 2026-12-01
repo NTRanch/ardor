@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""ardor-colour — the estate's ONE colour/drift measurement tool for
-MoonDeep portrait work. Consolidates the four samplers written by hand
+"""ardor-colour — the original colour/drift measurement tool for
+MoonDeep portrait work, and since 2026-12-01 the CROSS-CHECK
+instrument: the colour/drift measurement OF RECORD is the Rust tool
+set in the ardor MCP server (colour_sample / colour_drift /
+pupil_screen, ardor/src/colour.rs) — Owner ruling 2026-12-01
+(dual-usability rewrite #7). This CLI's numbers check the record;
+they never decide. Consolidates the four samplers written by hand
 on 2026-11-27 (candle carry's 48x48-patch method; C1 full-colour lane's
 iris-mode sampler.py + measure*.py; judged-picks lane's drift_sampler.py;
 fresh lane's measure.py) into a single instrument with a stable schema,
-so drift numbers are comparable across sets — the portrait lock is a
-cross-set comparison and needs one ruler.
+so its readings stay comparable with the record across sets — the
+portrait lock is a cross-set comparison and its ruler is the Rust set.
 
 USAGE
   ardor-colour sample  GIRL IMAGE [--patches SET] [--iris SET]

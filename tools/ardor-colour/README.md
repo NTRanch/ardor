@@ -1,7 +1,14 @@
 # ardor-colour
 
-The estate's one colour/drift measurement tool for MoonDeep portrait
-work. Consolidates the four colour samplers written by hand on
+The original colour/drift measurement tool for MoonDeep portrait
+work — since 2026-12-01 the cross-check instrument, not the ruler.
+The colour/drift measurement **of record** is the Rust tool set in
+the ardor MCP server (`colour_sample` / `colour_drift` /
+`pupil_screen`, `ardor/src/colour.rs`), per the Owner's 2026-12-01
+ruling (dual-usability rewrite #7; crosswalk and agreement evidence:
+`ARDOR-COLOUR-RULER-RECORD.md` in
+`~/workspace/dual-usability-rewrites-20261201/`). This CLI's numbers
+check the record; they never decide. Consolidates the four colour samplers written by hand on
 2026-11-27 (the judged-picks candle carry's 48×48-patch method, the
 C1 full-colour lane's iris-mode `sampler.py` + `measure*.py`, the
 judged-picks full-colour lane's `drift_sampler.py`, and the fresh-c2

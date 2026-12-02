@@ -135,6 +135,16 @@ const PIN: &str = r#"{
    "image"
   ]
  },
+ "conversion_plan": {
+  "properties": [
+   "inventory",
+   "recipes"
+  ],
+  "required": [
+   "inventory",
+   "recipes"
+  ]
+ },
  "create_project": {
   "properties": [
    "age_gate",
@@ -185,6 +195,17 @@ const PIN: &str = r#"{
   "required": [
    "flag",
    "project"
+  ]
+ },
+ "exploration_economy_plan": {
+  "properties": [
+   "areas",
+   "artifacts",
+   "currency",
+   "tools"
+  ],
+  "required": [
+   "tools"
   ]
  },
  "generate_playtest": {
@@ -420,6 +441,20 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "minigame_autoclear": {
+  "properties": [
+   "best_record",
+   "cap",
+   "manual_plays",
+   "minigame",
+   "rate"
+  ],
+  "required": [
+   "best_record",
+   "manual_plays",
+   "minigame"
+  ]
+ },
  "paint_check_alpha": {
   "properties": [
    "image"
@@ -463,6 +498,18 @@ const PIN: &str = r#"{
    "line",
    "out",
    "points"
+  ]
+ },
+ "photo_score_submission": {
+  "properties": [
+   "catalogue_species",
+   "min_score",
+   "shot",
+   "submitted_species"
+  ],
+  "required": [
+   "catalogue_species",
+   "shot"
   ]
  },
  "prepare_handoff": {
@@ -520,6 +567,18 @@ const PIN: &str = r#"{
   ],
   "required": [
    "image"
+  ]
+ },
+ "race_run_sequence": {
+  "properties": [
+   "bet",
+   "inputs",
+   "rivals",
+   "segments"
+  ],
+  "required": [
+   "inputs",
+   "segments"
   ]
  },
  "record_asset_handoff": {

@@ -2822,6 +2822,13 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
     };
     strict_object(arguments, &contract.allowed())?;
     match name {
+        // group 18: game-system pattern evaluators (AGW P3-3) —
+        // read-only, pure, no decide() gate, no store state.
+        "photo_score_submission" => crate::systems::photo_score_submission(arguments),
+        "exploration_economy_plan" => crate::systems::exploration_economy_plan(arguments),
+        "race_run_sequence" => crate::systems::race_run_sequence(arguments),
+        "conversion_plan" => crate::systems::conversion_plan(arguments),
+        "minigame_autoclear" => crate::systems::minigame_autoclear(arguments),
         // group 17: VN / investigation authoring (AGW P3-2)
         "vn_branch_flowchart" => vn_branch_flowchart(store, arguments),
         "vn_case_mode" => vn_case_mode(store, arguments),

@@ -1002,6 +1002,67 @@ fn build_contracts() -> Vec<ToolContract> {
                 &["phrases", "use"],
             ),
         ),
+        // group 18: game-system pattern evaluators (AGW P3-3,
+        // origin_lane agw-review-20261201). Read-only pure
+        // evaluators: the whole game configuration is arguments.
+        (
+            "photo_score_submission",
+            "Photography scoring + encyclopaedia submission loop (read-only, SFW mechanism): score one shot (sharpness, subject fraction, distance, natural behaviour; occlusion -25) against min_score (default 60), judge suitability, and fold a suitable shot into the catalogue, returning exact completion counts. A shot of a species outside the catalogue is refused (unknown_species).",
+            schema(
+                &[
+                    ("shot", o()),
+                    ("catalogue_species", a()),
+                    ("submitted_species", a()),
+                    ("min_score", i64()),
+                ],
+                &["shot", "catalogue_species"],
+            ),
+        ),
+        (
+            "exploration_economy_plan",
+            "Exploration-economy gating loop (read-only, SFW mechanism): sell the artifact haul, then deterministically craft traversal tools (ascending id order, prerequisites first) while funds last, and report which areas unlock, which stay locked, and exactly which tools each locked area is missing.",
+            schema(
+                &[
+                    ("currency", i64()),
+                    ("artifacts", a()),
+                    ("tools", a()),
+                    ("areas", a()),
+                ],
+                &["tools"],
+            ),
+        ),
+        (
+            "race_run_sequence",
+            "Race as a timed choice sequence (read-only): per segment a correct decision inside its window scores 50 and a shift scores up to 50 by distance from the ideal shift point within tolerance; standings and winner are computed against rival scores, and an optional bet (stake, odds_bp) pays out only when the backed entrant wins.",
+            schema(
+                &[
+                    ("segments", a()),
+                    ("inputs", a()),
+                    ("rivals", a()),
+                    ("bet", o()),
+                ],
+                &["segments", "inputs"],
+            ),
+        ),
+        (
+            "conversion_plan",
+            "Two-phase resource conversion (read-only): apply conversion recipes in authored order against the phase-1 inventory (e.g. combat loot); each recipe runs as many full times as its inputs allow, consumes them, and adds outputs that may feed later recipes. Returns per-recipe runs, remaining inventory, and revenue.",
+            schema(&[("inventory", o()), ("recipes", a())], &["inventory", "recipes"]),
+        ),
+        (
+            "minigame_autoclear",
+            "Minigame auto-clear at best record (read-only anti-grind rule): after at least one manual completion, auto-clear pays best_record * rate (optionally capped); with no manual completion it is unavailable and pays 0. The payout basis is the best record only — a later worse run never lowers it.",
+            schema(
+                &[
+                    ("minigame", s_max(64)),
+                    ("manual_plays", i64()),
+                    ("best_record", i64()),
+                    ("rate", i64()),
+                    ("cap", i64()),
+                ],
+                &["minigame", "manual_plays", "best_record"],
+            ),
+        ),
     ];
     specs
         .into_iter()

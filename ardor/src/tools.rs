@@ -15,6 +15,7 @@ use crate::gate::{self, Op, Refusal};
 use crate::model::{arr, find_by_id, is_valid_id};
 use crate::playtest;
 use crate::store::{ProjectState, Store, StoreError};
+use crate::vn;
 
 /// A tool failure: params failures become protocol errors;
 /// domain failures become `isError` content with a stable code.
@@ -2762,6 +2763,47 @@ fn vector_check_styles(_store: &mut Store, args: &Value) -> R<Value> {
     }))
 }
 
+// ---------- group 17: VN / investigation authoring (AGW P3-2) ----------
+// Pure tools: no store state, no decide() gate. Malformed or
+// self-contradictory input is a `vn_refused` domain failure;
+// defects in well-formed data ride back as a fail verdict.
+
+fn vn_wrap(r: Result<Value, String>) -> R<Value> {
+    r.map_err(|e| ToolFailure::domain("vn_refused", e))
+}
+
+fn vn_chapter_summary(_store: &mut Store, args: &Value) -> R<Value> {
+    vn_wrap(vn::chapter_summary(args))
+}
+
+fn vn_episode_entry(_store: &mut Store, args: &Value) -> R<Value> {
+    vn_wrap(vn::episode_entry(args))
+}
+
+fn vn_branch_flowchart(_store: &mut Store, args: &Value) -> R<Value> {
+    vn_wrap(vn::branch_flowchart(args))
+}
+
+fn vn_case_mode(_store: &mut Store, args: &Value) -> R<Value> {
+    vn_wrap(vn::case_mode(args))
+}
+
+fn vn_evidence_present(_store: &mut Store, args: &Value) -> R<Value> {
+    vn_wrap(vn::evidence_present(args))
+}
+
+fn vn_deduction_assemble(_store: &mut Store, args: &Value) -> R<Value> {
+    vn_wrap(vn::deduction_assemble(args))
+}
+
+fn vn_relationship_define(_store: &mut Store, args: &Value) -> R<Value> {
+    vn_wrap(vn::relationship_define(args))
+}
+
+fn vn_key_phrase_use(_store: &mut Store, args: &Value) -> R<Value> {
+    vn_wrap(vn::key_phrase_use(args))
+}
+
 // ---------- dispatch ----------
 
 /// Route one tool call. Unknown tools are params errors, as in
@@ -2780,6 +2822,15 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
     };
     strict_object(arguments, &contract.allowed())?;
     match name {
+        // group 17: VN / investigation authoring (AGW P3-2)
+        "vn_branch_flowchart" => vn_branch_flowchart(store, arguments),
+        "vn_case_mode" => vn_case_mode(store, arguments),
+        "vn_chapter_summary" => vn_chapter_summary(store, arguments),
+        "vn_deduction_assemble" => vn_deduction_assemble(store, arguments),
+        "vn_episode_entry" => vn_episode_entry(store, arguments),
+        "vn_evidence_present" => vn_evidence_present(store, arguments),
+        "vn_key_phrase_use" => vn_key_phrase_use(store, arguments),
+        "vn_relationship_define" => vn_relationship_define(store, arguments),
         // group 11: colour measurement (M-2)
         "colour_drift" => colour_drift(store, arguments),
         "colour_sample" => colour_sample(store, arguments),

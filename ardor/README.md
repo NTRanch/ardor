@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The ten tool groups (49 tools)
+## The seventeen tool groups (90 tools)
 
 1. **Project scaffolding** — create/inspect projects with the studio
    conventions in place. Adult-rated projects require a non-empty age
@@ -69,6 +69,15 @@ explicit arguments, never on protocol-session affinity.
    the safety audit must pass and a verified channel account must
    exist. Ardor prepares records; executors (butler for itch.io,
    slipway for Android channels, manual elsewhere) perform releases.
+17. **VN and investigation authoring** — generalized VN/investigation
+   mechanisms (AGW phase-3): chapter-end decision summaries,
+   episode-entry starts with route-state defaults, branching
+   flowcharts with missed-branch display and chapter replay, dual
+   Story/Detective solve modes, evidence-presentation interrogation
+   with threshold gating, tripartite clue-linking deduction
+   assembly, relationship-definition framing, and key-phrase
+   inventory. Pure and deterministic; malformed input is refused
+   (`vn_refused`), defects in authored data return a fail verdict.
 10. **Channel credentials and sessions** — credential **references
     and status, never values**. Records hold the channel, account
     identity, credential kind, where the value lives (a `pass` path

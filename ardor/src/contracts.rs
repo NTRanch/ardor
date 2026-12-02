@@ -918,6 +918,90 @@ fn build_contracts() -> Vec<ToolContract> {
             "Style-reference check over a lumen-vector-level/1 document (read: JSON on the server host). Every stroke's style binding is censused against the palette the level defines: duplicate style ids (the format's LVL-202 defect) and every unresolved reference — stroke index and style id — are listed, not just the first (the format loader's LVL-201 refusal stops at one). The verdict fails when either census is non-empty. A document the check cannot read — missing, not JSON, a different format stamp, a misshapen palette or stroke list — is refused (check_refused), never passed.",
             schema(&[("level", s())], &["level"]),
         ),
+        // group 17: VN / investigation authoring (AGW P3-2)
+        (
+            "vn_chapter_summary",
+            "Chapter-end decision summary (read-only): build one chapter's player-facing recap from the choices recorded for it — choice ids, prompts, and taken branches in authored order. The verdict fails naming duplicate choice ids, a choice belonging to a different chapter, and any choice with no taken branch recorded.",
+            schema(
+                &[("chapter", s()), ("choices", a())],
+                &["chapter", "choices"],
+            ),
+        ),
+        (
+            "vn_episode_entry",
+            "Episode-entry start (read-only): compute the start state for entering a serially published VN at target_episode — route-state entry_defaults merged in episode order from every episode up to the target, with the applied and skipped episodes listed. Episode orders must be contiguous from 1 and ids unique, or the call is refused: a gap would silently lose a missing episode's defaults.",
+            schema(
+                &[("episodes", a()), ("target_episode", s()), ("route", s())],
+                &["episodes", "target_episode"],
+            ),
+        ),
+        (
+            "vn_branch_flowchart",
+            "Branching flowchart census (read-only): over an authored node graph and the nodes a player has visited, list the missed branches (edges from visited into unvisited nodes, optionally filtered to one chapter) and the chapters holding them, as the chapter-replay list. The verdict fails naming edges to undeclared nodes, visited ids that are not nodes, duplicate nodes, and a chapter filter that matches nothing.",
+            schema(
+                &[("nodes", a()), ("visited", a()), ("chapter", s())],
+                &["nodes"],
+            ),
+        ),
+        (
+            "vn_case_mode",
+            "Dual solve modes over the same case data (read-only). Story mode returns the authored solution walk (every required fact in order). Detective mode scores the player's deductions against the case: the verdict fails naming every required fact not deduced and every deduced fact the case does not contain.",
+            schema(
+                &[
+                    ("mode", en(&["story", "detective"])),
+                    ("case", o()),
+                    ("deductions", a()),
+                ],
+                &["mode", "case"],
+            ),
+        ),
+        (
+            "vn_evidence_present",
+            "Evidence-presentation interrogation (read-only): present one clue object to one character — the clue carries its scene unlock and that character's reaction. Interrogation is threshold-gated: with pressure below threshold the verdict is blocked and nothing is extracted. Unknown evidence, or a character the clue holds no reaction for, is refused.",
+            schema(
+                &[
+                    ("evidence", a()),
+                    ("present", o()),
+                    ("pressure", i64()),
+                    ("threshold", i64()),
+                ],
+                &["evidence", "present", "pressure", "threshold"],
+            ),
+        ),
+        (
+            "vn_deduction_assemble",
+            "Assembled-deduction finale over tripartite clue links (read-only): nodes are typed person/event/place, each link between two nodes renders as a reconstruction vignette, and the player's proof (an ordered list of node ids asserted as proven) is checked — every proof node must be linked at least once and the proof must cover every required kind. The verdict fails naming undeclared link targets, self-links, unlinked proof nodes, and missing required kinds.",
+            schema(
+                &[
+                    ("nodes", a()),
+                    ("links", a()),
+                    ("proof", a()),
+                    ("required_kinds", a()),
+                ],
+                &["nodes", "proof"],
+            ),
+        ),
+        (
+            "vn_relationship_define",
+            "Relationship-definition parameter (read-only): generate scene framing from the relationship the player declared up front. Scene templates use {label}, {address}, and {reference} placeholders filled from the declared terms; a template using a term the declaration does not supply, or any placeholder left unresolved, fails by name — framing is never silently half-generated.",
+            schema(
+                &[("relationship", o()), ("scenes", a())],
+                &["relationship", "scenes"],
+            ),
+        ),
+        (
+            "vn_key_phrase_use",
+            "Key-phrase inventory (read-only): spend one overheard key phrase from the player's inventory to open its character-specific line. Phrases are consumable — a phrase already spent, not held, or not keyed to the named character fails by name, and the remaining inventory rides back either way. Unknown phrase ids are refused.",
+            schema(
+                &[
+                    ("phrases", a()),
+                    ("inventory", a()),
+                    ("spent", a()),
+                    ("use", o()),
+                ],
+                &["phrases", "use"],
+            ),
+        ),
     ];
     specs
         .into_iter()

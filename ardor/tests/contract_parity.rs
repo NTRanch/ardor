@@ -872,6 +872,96 @@ const PIN: &str = r#"{
    "project",
    "run"
   ]
+ },
+ "vn_branch_flowchart": {
+  "properties": [
+   "chapter",
+   "nodes",
+   "visited"
+  ],
+  "required": [
+   "nodes"
+  ]
+ },
+ "vn_case_mode": {
+  "properties": [
+   "case",
+   "deductions",
+   "mode"
+  ],
+  "required": [
+   "case",
+   "mode"
+  ]
+ },
+ "vn_chapter_summary": {
+  "properties": [
+   "chapter",
+   "choices"
+  ],
+  "required": [
+   "chapter",
+   "choices"
+  ]
+ },
+ "vn_deduction_assemble": {
+  "properties": [
+   "links",
+   "nodes",
+   "proof",
+   "required_kinds"
+  ],
+  "required": [
+   "nodes",
+   "proof"
+  ]
+ },
+ "vn_episode_entry": {
+  "properties": [
+   "episodes",
+   "route",
+   "target_episode"
+  ],
+  "required": [
+   "episodes",
+   "target_episode"
+  ]
+ },
+ "vn_evidence_present": {
+  "properties": [
+   "evidence",
+   "present",
+   "pressure",
+   "threshold"
+  ],
+  "required": [
+   "evidence",
+   "present",
+   "pressure",
+   "threshold"
+  ]
+ },
+ "vn_key_phrase_use": {
+  "properties": [
+   "inventory",
+   "phrases",
+   "spent",
+   "use"
+  ],
+  "required": [
+   "phrases",
+   "use"
+  ]
+ },
+ "vn_relationship_define": {
+  "properties": [
+   "relationship",
+   "scenes"
+  ],
+  "required": [
+   "relationship",
+   "scenes"
+  ]
  }
 }"#;
 

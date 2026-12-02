@@ -17,6 +17,7 @@ categories = ["command-line-utilities", "development-tools", "games"]
 rmcp = { version = "=3.8.0", default-features = false, features = ["server"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+cinematic-core = { path = "crates/cinematic-core" }
 sha2 = "0.10"
 # Image decoding (PNG/JPEG) for the colour measurement tools (M-2).
 image = "0.25"
@@ -33,5 +34,5 @@ zune-jpeg = "0.5"
 all = "warn"
 
 [workspace]
-members = ["ardor-tui"]
+members = ["ardor-tui", "crates/cinematic-core"]
 resolver = "2"

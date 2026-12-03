@@ -197,6 +197,61 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "editor_session_describe": {
+  "properties": [
+   "project_dir"
+  ],
+  "required": [
+   "project_dir"
+  ]
+ },
+ "editor_session_execute": {
+  "properties": [
+   "commands",
+   "dry_run",
+   "project_dir",
+   "ruling_ref"
+  ],
+  "required": [
+   "commands",
+   "project_dir"
+  ]
+ },
+ "editor_session_query": {
+  "properties": [
+   "args",
+   "op",
+   "project_dir"
+  ],
+  "required": [
+   "op",
+   "project_dir"
+  ]
+ },
+ "editor_session_redo": {
+  "properties": [
+   "project_dir"
+  ],
+  "required": [
+   "project_dir"
+  ]
+ },
+ "editor_session_stack": {
+  "properties": [
+   "project_dir"
+  ],
+  "required": [
+   "project_dir"
+  ]
+ },
+ "editor_session_undo": {
+  "properties": [
+   "project_dir"
+  ],
+  "required": [
+   "project_dir"
+  ]
+ },
  "exploration_economy_plan": {
   "properties": [
    "areas",

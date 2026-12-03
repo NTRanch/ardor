@@ -24,6 +24,7 @@ pub mod raster;
 pub mod rig;
 pub mod scene_record;
 pub mod server;
+pub mod session;
 pub mod sheet;
 pub mod store;
 pub mod systems;

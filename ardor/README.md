@@ -23,7 +23,15 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The seventeen tool groups (90 tools)
+## The nineteen tool groups (95 tools)
+
+The census of record is the contract table in
+`src/contracts.rs`: one table drives both the advertised
+`tools/list` surface and dispatch validation, and the
+`contract_parity` test pins the two together. The counts
+above are derived from that table — re-derive them with
+`tools/check_tool_census.py` (repo root) rather than
+updating them by hand.
 
 1. **Project scaffolding** — create/inspect projects with the studio
    conventions in place. Adult-rated projects require a non-empty age
@@ -57,6 +65,12 @@ explicit arguments, never on protocol-session affinity.
    sprite-to-3D, torori for audio, ache for haptics, neemu for
    screened corpus work); Ardor records handoffs, it does not
    re-implement domains.
+7b. **Portrait-lock registry** — register portrait frames
+   by SHA-256, lock a character's frame of record through
+   the gate, and read lock state, the lock manifest, and
+   full portrait history (`register_portrait`,
+   `lock_portrait`, `get_portrait_lock`,
+   `list_portrait_locks`, `list_portrait_history`).
 8. **Playtest and QA** — scripted playthrough definitions,
    deterministic replay/hash verification (SplitMix64 walk, SHA-256
    over the canonical run record), screenshot specifications, and
@@ -87,6 +101,46 @@ explicit arguments, never on protocol-session affinity.
     channels are refused by kind (`auth_kind_mismatch`); publish
     preflight refuses handoffs whose channel auth is missing or
     unverified.
+
+11. **Colour measurement** — read-only patch-region HSV
+   sampling of frames, signed colour drift between a judged
+   base frame and a candidate, and the glowing-pupil screen
+   (`colour_sample`, `colour_drift`, `pupil_screen`).
+12. **Sheet building and clip verification** — contact
+   sheets from panel stills with Rule-9 caption bands, and
+   clip verification: freeze-hash recomputation, bind-report
+   verification, and the full clip corpus sweep
+   (`sheet_build`, `clip_verify_freeze`, `clip_verify_bind`,
+   `clip_verify_corpus`).
+13. **Rig measurement instruments** — the A10.1 bend
+   battery with Step 0 measures, face-zone and structural
+   census, and torso band circumferences at true section
+   rows (`rig_bend_battery`, `rig_zone_census`,
+   `rig_measure_bands`).
+14. **Verdict-pack assembly** — PACK.md in the D-629
+   format: the SHOULD-be-seen statement, the one-sentence
+   stakes line, and per-item frames with decision regions
+   (`verdict_pack_build`).
+15. **Paint fill and gap census** — flood-fill of line art
+   where a line pixel is a barrier by alpha/brightness rule;
+   enclosed regions are filled and gaps counted exactly
+   (`paint_fill`).
+16. **2D scene checks** — read-only checks over paint
+   documents and images: line-layer gaps, unpainted regions,
+   stray alpha, and style-reference checks over
+   lumen-vector-level/1 documents (`paint_check_gaps`,
+   `paint_check_unpainted`, `paint_check_alpha`,
+   `vector_check_styles`).
+18. **Game-system patterns** — read-only generalized
+   game-system pattern evaluators (AGW phase-3):
+   photography scoring with encyclopaedia submission, the
+   exploration-economy gating loop, a race resolved as a
+   timed choice sequence with a betting side-economy,
+   two-phase resource conversion, and the minigame
+   auto-clear-at-best-record anti-grind rule
+   (`photo_score_submission`, `exploration_economy_plan`,
+   `race_run_sequence`, `conversion_plan`,
+   `minigame_autoclear`).
 
 ## The write gate
 

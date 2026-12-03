@@ -1,8 +1,8 @@
 [package]
 name = "ardor-tui"
-# Tracks the ardor workspace version (0.2.0, dev register —
+# Tracks the ardor workspace version (0.3.0, dev register —
 # two-register versioning, version-legitimacy audit 2026-12-01).
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Ardor maker console: ratatui TUI + line mode over the ardor MCP server (fleet TUI pattern, D-1562)."

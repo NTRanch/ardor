@@ -178,6 +178,17 @@ pub enum Op {
     UpsertSystem {
         system: Value,
     },
+    UpsertConversationGraph {
+        graph_id: String,
+        channel: String,
+        document: Value,
+    },
+    RegisterSceneCommand {
+        command: Value,
+    },
+    DeclareConditionalDialogue {
+        dialogue: Value,
+    },
 }
 
 /// Which documents an approved operation changes (for the store's
@@ -211,9 +222,12 @@ fn changed_docs(op: &Op) -> Vec<&'static str> {
             "story",
             "systems",
         ],
-        Op::DeclareFlag { .. } | Op::UpsertDialogue { .. } | Op::UpsertScene { .. } => {
-            vec!["graph"]
-        }
+        Op::DeclareFlag { .. }
+        | Op::UpsertDialogue { .. }
+        | Op::UpsertScene { .. }
+        | Op::UpsertConversationGraph { .. }
+        | Op::RegisterSceneCommand { .. }
+        | Op::DeclareConditionalDialogue { .. } => vec!["graph"],
         Op::PrepareHandoff { .. } => vec!["releases"],
         Op::RecordAssetHandoff { .. } | Op::RegisterAsset { .. } => vec!["assets"],
         Op::RegisterPortrait { .. } => vec!["assets", "portraits"],
@@ -516,6 +530,82 @@ pub fn decide(state: &ProjectState, accounts: &Value, op: &Op) -> Result<(), Ref
                 return Err(refuse_safety_gating(&surface));
             }
             check_prerequisites(state, system)
+        }
+        Op::UpsertConversationGraph {
+            channel, document, ..
+        } => {
+            // The bundled spec validator judges the document
+            // before any write: same CG-* codes, same pinned
+            // order as the spec's reference validator; the first
+            // refusal is the refusal.
+            if let Some(first) = crate::convgraph::validate(document).into_iter().next() {
+                return Err(Refusal::new(first.code, first.detail));
+            }
+            let doc_channel = str_field(document, "channel").unwrap_or("");
+            if doc_channel != channel {
+                return Err(Refusal::new(
+                    "channel_mismatch",
+                    format!(
+                        "channel argument '{channel}' does not agree with the document's channel '{doc_channel}'"
+                    ),
+                ));
+            }
+            Ok(())
+        }
+        Op::RegisterSceneCommand { command } => {
+            let id = str_field(command, "id").unwrap_or("");
+            if let Some(existing) = find_by_id(state.doc("graph"), "scene_commands", id)
+                && crate::model::canonical(existing) != crate::model::canonical(command)
+            {
+                return Err(Refusal::new(
+                    "scene_command_conflict",
+                    format!(
+                        "scene command '{id}' is already registered with a different shape;                          re-registering the identical command is a no-op, a changed shape is refused"
+                    ),
+                ));
+            }
+            Ok(())
+        }
+        Op::DeclareConditionalDialogue { dialogue } => {
+            let character = str_field(dialogue, "character").unwrap_or("");
+            if !character_exists(state, character) {
+                return Err(Refusal::new(
+                    "unknown_character",
+                    format!("conditional dialogue for unknown character '{character}'"),
+                ));
+            }
+            let declared: Vec<&str> = arr(dialogue, "state_kinds")
+                .iter()
+                .filter_map(Value::as_str)
+                .collect();
+            for entry in arr(dialogue, "entries") {
+                let kind = str_field(entry, "state_kind").unwrap_or("");
+                if !declared.contains(&kind) {
+                    return Err(Refusal::new(
+                        "undeclared_state_kind",
+                        format!(
+                            "entry names state kind '{kind}', which is not in this declaration's declared state_kinds"
+                        ),
+                    ));
+                }
+                if let Some(rc) = entry.get("repeat_count").and_then(Value::as_i64)
+                    && rc < -1
+                {
+                    return Err(Refusal::new(
+                        "repeat_count_out_of_range",
+                        format!("repeat_count must be >= -1 (-1 = repeatable), got {rc}"),
+                    ));
+                }
+                if let Some(p) = entry.get("probability").and_then(Value::as_f64)
+                    && !(p > 0.0 && p <= 1.0)
+                {
+                    return Err(Refusal::new(
+                        "probability_out_of_range",
+                        format!("probability must be in (0, 1], got {p}"),
+                    ));
+                }
+            }
+            Ok(())
         }
         Op::SetReactionProfile {
             character_id,
@@ -1017,6 +1107,35 @@ pub fn apply(state: &mut ProjectState, op: Op) -> Vec<&'static str> {
             match crate::model::find_by_id_mut(doc, "systems", &id) {
                 Some(slot) => *slot = system,
                 None => crate::model::arr_mut(doc, "systems").push(system),
+            }
+        }
+        Op::UpsertConversationGraph {
+            graph_id,
+            channel,
+            document,
+        } => {
+            let entry = json!({"id": graph_id, "channel": channel, "document": document});
+            let id = entry["id"].as_str().unwrap_or("").to_string();
+            let doc = state.doc_mut("graph");
+            match crate::model::find_by_id_mut(doc, "conversation_graphs", &id) {
+                Some(slot) => *slot = entry,
+                None => crate::model::arr_mut(doc, "conversation_graphs").push(entry),
+            }
+        }
+        Op::RegisterSceneCommand { command } => {
+            let id = str_field(&command, "id").unwrap_or("").to_string();
+            let doc = state.doc_mut("graph");
+            match crate::model::find_by_id_mut(doc, "scene_commands", &id) {
+                Some(slot) => *slot = command,
+                None => crate::model::arr_mut(doc, "scene_commands").push(command),
+            }
+        }
+        Op::DeclareConditionalDialogue { dialogue } => {
+            let id = str_field(&dialogue, "id").unwrap_or("").to_string();
+            let doc = state.doc_mut("graph");
+            match crate::model::find_by_id_mut(doc, "conditional_dialogues", &id) {
+                Some(slot) => *slot = dialogue,
+                None => crate::model::arr_mut(doc, "conditional_dialogues").push(dialogue),
             }
         }
         Op::SetReactionProfile {

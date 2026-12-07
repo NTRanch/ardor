@@ -302,6 +302,37 @@ fn build_contracts() -> Vec<ToolContract> {
             "All declared systems.",
             schema(&[project()], &["project"]),
         ),
+        (
+            "upsert_conversation_graph",
+            "Create or replace one conversation-graph/1 document (shared-core spec conversation-graph/1.0): validated by the bundled spec validator (CG-* codes, spec order) before any write; the channel argument must agree with the document's channel. Stored in canonical serialisation; re-upserting the byte-identical document is a no-op.",
+            schema(
+                &[
+                    project(),
+                    ("graph_id", s_max(64)),
+                    ("channel", en(&["face_to_face", "texting"])),
+                    ("graph", o()),
+                ],
+                &["project", "graph_id", "channel", "graph"],
+            ),
+        ),
+        (
+            "validate_conversation_graph",
+            "Read-only conformance check of a conversation-graph/1 document: pass graph_id to validate the stored graph, or graph to validate a candidate without storing. Returns valid plus refusals [{code, detail}] in spec validator order.",
+            schema(
+                &[project(), ("graph_id", s_max(64)), ("graph", o())],
+                &["project"],
+            ),
+        ),
+        (
+            "register_scene_command",
+            "Register one scene command (id, description, args_shape as data) in the project's scene-command registry — the registry conversation-graph invocations name. Re-registering the identical command is a no-op; the same id with a different shape is refused (scene_command_conflict).",
+            schema(&[project(), ("command", o())], &["project", "command"]),
+        ),
+        (
+            "declare_conditional_dialogue",
+            "Declare one conditional dialogue set: a character, the declared state-kind set (config, carried with the record), and entries keyed by state kind with optional life_band and skill, a repeat_count (-1 = repeatable) and a trigger probability in (0, 1]. An entry naming an undeclared state kind is refused (undeclared_state_kind).",
+            schema(&[project(), ("dialogue", o())], &["project", "dialogue"]),
+        ),
         // group 4: reaction profiles
         (
             "set_reaction_profile",

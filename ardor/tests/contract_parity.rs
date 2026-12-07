@@ -187,6 +187,16 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "declare_conditional_dialogue": {
+  "properties": [
+   "dialogue",
+   "project"
+  ],
+  "required": [
+   "dialogue",
+   "project"
+  ]
+ },
  "declare_flag": {
   "properties": [
    "flag",
@@ -705,6 +715,16 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "register_scene_command": {
+  "properties": [
+   "command",
+   "project"
+  ],
+  "required": [
+   "command",
+   "project"
+  ]
+ },
  "rig_bend_battery": {
   "properties": [
    "artefact",
@@ -850,6 +870,20 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "upsert_conversation_graph": {
+  "properties": [
+   "channel",
+   "graph",
+   "graph_id",
+   "project"
+  ],
+  "required": [
+   "channel",
+   "graph",
+   "graph_id",
+   "project"
+  ]
+ },
  "upsert_dialogue": {
   "properties": [
    "node",
@@ -888,6 +922,16 @@ const PIN: &str = r#"{
   "required": [
    "project",
    "system"
+  ]
+ },
+ "validate_conversation_graph": {
+  "properties": [
+   "graph",
+   "graph_id",
+   "project"
+  ],
+  "required": [
+   "project"
   ]
  },
  "validate_story": {

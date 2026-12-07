@@ -679,6 +679,164 @@ fn list_systems(store: &mut Store, args: &Value) -> R<Value> {
     }))
 }
 
+fn upsert_conversation_graph(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let graph_id = req_id(&map, "graph_id")?;
+    let channel = req_enum(&map, "channel", &crate::convgraph::CHANNELS)?;
+    let document = req_obj(&map, "graph")?;
+    // A re-upsert whose canonical form equals the stored
+    // document's is a no-op success (reported, not hidden).
+    let canonical = crate::convgraph::canonical_dumps(&document);
+    let noop = find_by_id(state.doc("graph"), "conversation_graphs", &graph_id)
+        .and_then(|e| e.get("document"))
+        .is_some_and(|d| crate::convgraph::canonical_dumps(d) == canonical);
+    gated_write(
+        store,
+        &mut state,
+        Op::UpsertConversationGraph {
+            graph_id: graph_id.clone(),
+            channel: channel.clone(),
+            document,
+        },
+    )?;
+    Ok(json!({
+        "project": state.slug,
+        "graph_id": graph_id,
+        "channel": channel,
+        "stored": true,
+        "noop": noop,
+    }))
+}
+
+fn validate_conversation_graph(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, state) = load_project(store, &map)?;
+    let candidate = map.get("graph").filter(|v| v.is_object()).cloned();
+    let graph_id = opt_str(&map, "graph_id");
+    if candidate.is_some() && graph_id.is_some() {
+        return Err(ToolFailure::params(
+            "pass either graph_id (validate the stored graph) or graph (validate a candidate), not both",
+        ));
+    }
+    let document = match (candidate, graph_id) {
+        (Some(g), None) => g,
+        (None, Some(id)) => {
+            let Some(entry) = find_by_id(state.doc("graph"), "conversation_graphs", &id) else {
+                return Err(ToolFailure::domain(
+                    "unknown_conversation_graph",
+                    format!("no conversation graph '{id}' is stored in this project"),
+                ));
+            };
+            entry.get("document").cloned().unwrap_or(Value::Null)
+        }
+        _ => {
+            return Err(ToolFailure::params(
+                "validate_conversation_graph requires graph_id or graph",
+            ));
+        }
+    };
+    let refusals: Vec<Value> = crate::convgraph::validate(&document)
+        .iter()
+        .map(|r| json!({"code": r.code, "detail": r.detail}))
+        .collect();
+    Ok(json!({
+        "project": state.slug,
+        "valid": refusals.is_empty(),
+        "refusals": refusals,
+    }))
+}
+
+fn register_scene_command(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let command = req_obj(&map, "command")?;
+    let id = req_payload_id(&command, "scene command")?;
+    if command
+        .get("description")
+        .and_then(Value::as_str)
+        .is_none_or(|d| d.is_empty())
+    {
+        return Err(ToolFailure::params(
+            "scene command requires a non-empty 'description'",
+        ));
+    }
+    if !command.get("args_shape").is_some_and(Value::is_object) {
+        return Err(ToolFailure::params(
+            "scene command requires an 'args_shape' object (the argument shape, as data)",
+        ));
+    }
+    let noop = find_by_id(state.doc("graph"), "scene_commands", &id)
+        .is_some_and(|existing| {
+            crate::model::canonical(existing) == crate::model::canonical(&command)
+        });
+    gated_write(
+        store,
+        &mut state,
+        Op::RegisterSceneCommand {
+            command: command.clone(),
+        },
+    )?;
+    let stored = find_by_id(state.doc("graph"), "scene_commands", &id).cloned();
+    Ok(json!({"project": state.slug, "command": stored, "noop": noop}))
+}
+
+fn declare_conditional_dialogue(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let dialogue = req_obj(&map, "dialogue")?;
+    let id = req_payload_id(&dialogue, "conditional dialogue")?;
+    if dialogue
+        .get("character")
+        .and_then(Value::as_str)
+        .is_none_or(|c| c.is_empty())
+    {
+        return Err(ToolFailure::params(
+            "conditional dialogue requires a 'character' id",
+        ));
+    }
+    let kinds = dialogue.get("state_kinds").and_then(Value::as_array);
+    match kinds {
+        Some(list)
+            if !list.is_empty()
+                && list.iter().all(|k| k.as_str().is_some_and(|s| !s.is_empty()))
+                && {
+                    let mut seen = std::collections::HashSet::new();
+                    list.iter().all(|k| seen.insert(k.as_str().unwrap_or("")))
+                } => {}
+        _ => {
+            return Err(ToolFailure::params(
+                "conditional dialogue requires 'state_kinds': a non-empty array of unique non-empty strings (the declared set is config and travels with the record)",
+            ));
+        }
+    }
+    let Some(entries) = dialogue.get("entries").and_then(Value::as_array) else {
+        return Err(ToolFailure::params(
+            "conditional dialogue requires an 'entries' array",
+        ));
+    };
+    for entry in entries {
+        if !entry.is_object()
+            || entry.get("state_kind").and_then(Value::as_str).is_none()
+            || entry.get("repeat_count").and_then(Value::as_i64).is_none()
+            || entry.get("probability").and_then(Value::as_f64).is_none()
+        {
+            return Err(ToolFailure::params(
+                "each entry requires state_kind (string), repeat_count (integer) and probability (number)",
+            ));
+        }
+    }
+    gated_write(
+        store,
+        &mut state,
+        Op::DeclareConditionalDialogue {
+            dialogue: dialogue.clone(),
+        },
+    )?;
+    let stored = find_by_id(state.doc("graph"), "conditional_dialogues", &id).cloned();
+    Ok(json!({"project": state.slug, "dialogue": stored}))
+}
+
 // ---------- group 4: reaction profiles (dialogue lives in group 3) ----------
 
 fn set_reaction_profile(store: &mut Store, args: &Value) -> R<Value> {
@@ -2905,13 +3063,17 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "preview_reaction" => preview_reaction(store, arguments),
         "set_reaction_profile" => set_reaction_profile(store, arguments),
         // group 3: scenes and systems
+        "declare_conditional_dialogue" => declare_conditional_dialogue(store, arguments),
         "declare_flag" => declare_flag(store, arguments),
         "get_node" => get_node(store, arguments),
         "list_nodes" => list_nodes(store, arguments),
         "list_systems" => list_systems(store, arguments),
+        "register_scene_command" => register_scene_command(store, arguments),
+        "upsert_conversation_graph" => upsert_conversation_graph(store, arguments),
         "upsert_dialogue" => upsert_node(store, arguments, true),
         "upsert_scene" => upsert_node(store, arguments, false),
         "upsert_system" => upsert_system(store, arguments),
+        "validate_conversation_graph" => validate_conversation_graph(store, arguments),
         // group 2: cast and canon
         "add_canon_rule" => add_canon_rule(store, arguments),
         "check_canon" => check_canon(store, arguments),

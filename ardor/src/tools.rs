@@ -979,6 +979,155 @@ fn declare_stage_gate(store: &mut Store, args: &Value) -> R<Value> {
     gated_form(store, args, "stage_gate", "stage_gate")
 }
 
+// ---------- typed-form faces (Lane F) ----------
+
+/// One typed-form face write, shared by the seventeen Lane F
+/// forms: structural validation (params) in `faces::validate`,
+/// then the gate's semantic decision, then apply + save through
+/// `gated_write` — a refusal leaves state byte-identical. The
+/// stored record is read back from the form's own document
+/// (systems, story, or cast, per `faces::doc_name`).
+fn typed_face(store: &mut Store, args: &Value, kind: &str, payload_key: &str) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let payload = req_obj(&map, payload_key)?;
+    crate::faces::validate(kind, &payload).map_err(ToolFailure::params)?;
+    let id = payload["id"].as_str().unwrap_or("").to_string();
+    let op = match kind {
+        "difficulty_table" => Op::DeclareDifficultyTable {
+            difficulty_table: payload.clone(),
+        },
+        "skill_table" => Op::DeclareSkillTable {
+            skill_table: payload.clone(),
+        },
+        "combo_table" => Op::DeclareComboTable {
+            combo_table: payload.clone(),
+        },
+        "effect_table" => Op::DeclareEffectTable {
+            effect_table: payload.clone(),
+        },
+        "battle_table" => Op::DeclareBattleTable {
+            battle_table: payload.clone(),
+        },
+        "buff_table" => Op::DeclareBuffTable {
+            buff_table: payload.clone(),
+        },
+        "enemy_table" => Op::DeclareEnemyTable {
+            enemy_table: payload.clone(),
+        },
+        "client_generator" => Op::DeclareClientGenerator {
+            client_generator: payload.clone(),
+        },
+        "settlement" => Op::DeclareSettlement {
+            settlement: payload.clone(),
+        },
+        "scene_table" => Op::DeclareSceneTable {
+            scene_table: payload.clone(),
+        },
+        "deduction_board" => Op::DeclareDeductionBoard {
+            deduction_board: payload.clone(),
+        },
+        "gauge_game" => Op::DeclareGaugeGame {
+            gauge_game: payload.clone(),
+        },
+        "timeline" => Op::DeclareTimeline {
+            timeline: payload.clone(),
+        },
+        "skill_tree" => Op::DeclareSkillTree {
+            skill_tree: payload.clone(),
+        },
+        "quest" => Op::UpsertQuest {
+            quest: payload.clone(),
+        },
+        "stage_sequence" => Op::DeclareStageSequence {
+            stage_sequence: payload.clone(),
+        },
+        "reaction_item" => Op::BindReactionItem {
+            reaction_item: payload.clone(),
+        },
+        _ => unreachable!("unknown typed-face kind"),
+    };
+    gated_write(store, &mut state, op)?;
+    let stored = find_by_id(
+        state.doc(crate::faces::doc_name(kind)),
+        crate::faces::array_name(kind),
+        &id,
+    )
+    .cloned();
+    let mut out = Map::new();
+    out.insert("project".to_string(), json!(state.slug));
+    out.insert(kind.to_string(), json!(stored));
+    Ok(Value::Object(out))
+}
+
+fn declare_difficulty_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "difficulty_table", "difficulty_table")
+}
+
+fn declare_skill_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "skill_table", "skill_table")
+}
+
+fn declare_combo_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "combo_table", "combo_table")
+}
+
+fn declare_effect_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "effect_table", "effect_table")
+}
+
+fn declare_battle_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "battle_table", "battle_table")
+}
+
+fn declare_buff_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "buff_table", "buff_table")
+}
+
+fn declare_enemy_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "enemy_table", "enemy_table")
+}
+
+fn declare_client_generator(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "client_generator", "client_generator")
+}
+
+fn declare_settlement(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "settlement", "settlement")
+}
+
+fn declare_scene_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "scene_table", "scene_table")
+}
+
+fn declare_deduction_board(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "deduction_board", "deduction_board")
+}
+
+fn declare_gauge_game(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "gauge_game", "gauge_game")
+}
+
+fn declare_timeline(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "timeline", "timeline")
+}
+
+fn declare_skill_tree(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "skill_tree", "skill_tree")
+}
+
+fn upsert_quest(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "quest", "quest")
+}
+
+fn declare_stage_sequence(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "stage_sequence", "stage_sequence")
+}
+
+fn bind_reaction_item(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "reaction_item", "reaction_item")
+}
+
 // ---------- group 4: reaction profiles (dialogue lives in group 3) ----------
 
 fn set_reaction_profile(store: &mut Store, args: &Value) -> R<Value> {
@@ -1204,13 +1353,82 @@ fn register_asset(store: &mut Store, args: &Value) -> R<Value> {
     req_payload_id(&asset, "asset")?;
     let kind = asset.get("kind").and_then(Value::as_str).unwrap_or("");
     if ![
-        "sprite", "model3d", "audio", "haptic", "text", "build", "other",
+        "sprite",
+        "model3d",
+        "audio",
+        "haptic",
+        "text",
+        "build",
+        "other",
+        "blueprint_image",
     ]
     .contains(&kind)
     {
         return Err(ToolFailure::params(
-            "asset kind must be sprite, model3d, audio, haptic, text, build or other",
+            "asset kind must be sprite, model3d, audio, haptic, text, build, other or blueprint_image",
         ));
+    }
+    if kind == "blueprint_image" {
+        // M-34: a blueprint image is the picture-is-the-save
+        // asset kind; its declared shape is the palette-group
+        // list of character/1 §4 — each group exactly
+        // {name, base, shade_1, shade_2} with canonical
+        // #RRGGBB uppercase hexes, pairwise distinct within a
+        // group, group names unique. The shape rides as the
+        // asset's own payload; no other kind carries it.
+        let groups = asset
+            .get("palette_groups")
+            .and_then(Value::as_array)
+            .filter(|g| !g.is_empty())
+            .ok_or_else(|| {
+                ToolFailure::params(
+                    "blueprint_image assets require a non-empty 'palette_groups' array (character/1 palette-group shape)",
+                )
+            })?;
+        let canonical_hex = |s: &str| {
+            s.len() == 7
+                && s.starts_with('#')
+                && s[1..]
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || ('A'..='F').contains(&c))
+        };
+        let mut names = std::collections::BTreeSet::new();
+        for g in groups {
+            let go = g.as_object().ok_or_else(|| {
+                ToolFailure::params("palette group must be an object")
+            })?;
+            if go.len() != 4
+                || !["name", "base", "shade_1", "shade_2"]
+                    .iter()
+                    .all(|k| go.contains_key(*k))
+            {
+                return Err(ToolFailure::params(
+                    "palette group carries exactly the fields name, base, shade_1, shade_2",
+                ));
+            }
+            let name = go["name"].as_str().filter(|s| !s.is_empty()).ok_or_else(|| {
+                ToolFailure::params("palette group requires a non-empty 'name'")
+            })?;
+            if !names.insert(name.to_string()) {
+                return Err(ToolFailure::params(format!(
+                    "palette group name '{name}' is duplicated"
+                )));
+            }
+            let mut hexes = std::collections::BTreeSet::new();
+            for k in ["base", "shade_1", "shade_2"] {
+                let h = go[k].as_str().unwrap_or("");
+                if !canonical_hex(h) {
+                    return Err(ToolFailure::params(format!(
+                        "palette group '{name}' field '{k}' must be a canonical #RRGGBB uppercase hex: {h}"
+                    )));
+                }
+                if !hexes.insert(h.to_string()) {
+                    return Err(ToolFailure::params(format!(
+                        "palette group '{name}' hexes must be pairwise distinct"
+                    )));
+                }
+            }
+        }
     }
     let route = asset.get("route_to").and_then(Value::as_str).unwrap_or("");
     if !["lumen", "torori", "ache", "neemu", "local", "unassigned"].contains(&route) {
@@ -3236,6 +3454,23 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "declare_age_gate" => declare_age_gate(store, arguments),
         "declare_gallery" => declare_gallery(store, arguments),
         "declare_stage_gate" => declare_stage_gate(store, arguments),
+        "declare_difficulty_table" => declare_difficulty_table(store, arguments),
+        "declare_skill_table" => declare_skill_table(store, arguments),
+        "declare_combo_table" => declare_combo_table(store, arguments),
+        "declare_effect_table" => declare_effect_table(store, arguments),
+        "declare_battle_table" => declare_battle_table(store, arguments),
+        "declare_buff_table" => declare_buff_table(store, arguments),
+        "declare_enemy_table" => declare_enemy_table(store, arguments),
+        "declare_client_generator" => declare_client_generator(store, arguments),
+        "declare_settlement" => declare_settlement(store, arguments),
+        "declare_scene_table" => declare_scene_table(store, arguments),
+        "declare_deduction_board" => declare_deduction_board(store, arguments),
+        "declare_gauge_game" => declare_gauge_game(store, arguments),
+        "declare_timeline" => declare_timeline(store, arguments),
+        "declare_skill_tree" => declare_skill_tree(store, arguments),
+        "upsert_quest" => upsert_quest(store, arguments),
+        "declare_stage_sequence" => declare_stage_sequence(store, arguments),
+        "bind_reaction_item" => bind_reaction_item(store, arguments),
         "declare_unlock_chain" => declare_unlock_chain(store, arguments),
         "declare_unlock_gate" => declare_unlock_gate(store, arguments),
         "upsert_schedule" => upsert_schedule(store, arguments),

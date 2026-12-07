@@ -217,7 +217,7 @@ fn validate_rule_block(v: &Value, what: &str, modes: &[&str]) -> Result<(), Stri
 
 fn validate_stat_block(v: &Value) -> Result<(), String> {
     let o = obj(v, "stat_block")?;
-    closed(&o, &["id", "stats", "traits"], "stat_block")?;
+    closed(&o, &["id", "stats", "traits", "cases"], "stat_block")?;
     req_id(&o, "stat_block")?;
     let stats = req_arr(&o, "stats", "stat_block")?;
     if stats.is_empty() {
@@ -228,7 +228,7 @@ fn validate_stat_block(v: &Value) -> Result<(), String> {
         let so = obj(s, "stat")?;
         closed(
             &so,
-            &["name", "kind", "min", "max", "growth", "restore"],
+            &["name", "kind", "min", "max", "growth", "restore", "percent"],
             "stat",
         )?;
         names.push(req_str(&so, "name", "stat")?);
@@ -246,8 +246,77 @@ fn validate_stat_block(v: &Value) -> Result<(), String> {
         if let Some(r) = so.get("restore") {
             validate_rule_block(r, "stat restore", &["full", "fraction", "flat"])?;
         }
+        if let Some(pc) = so.get("percent") {
+            // M-27 percent-multiplier extension (battle/1 §7):
+            // a stat may carry its percent summands — the
+            // upgrade-derived percent and the buff-derived
+            // percent, both integers. Their total is derived
+            // at apply time (Total = Upgraded + Buffed); the
+            // rescale asymmetry of battle/1 §7 is a rule of the
+            // consuming algebra, named there, not data here.
+            let po = obj(pc, "stat percent")?;
+            closed(&po, &["upgraded_percent", "buffed_percent"], "stat percent")?;
+            for k in ["upgraded_percent", "buffed_percent"] {
+                match po.get(k).and_then(Value::as_i64) {
+                    Some(_) => {}
+                    None => {
+                        return Err(p(format!(
+                            "stat percent requires an integer '{k}'"
+                        )))
+                    }
+                }
+            }
+        }
     }
     unique(&names, "stat_block stats")?;
+    for c in opt_arr(&o, "cases", "stat_block")? {
+        // battle/1 statblock_cases rows, carried as an optional
+        // case list on the block: {id, before, after_total_percent,
+        // expected_current}; decided against the §7 algebra in
+        // decide_stat_block.
+        let co = obj(&c, "stat_block case")?;
+        closed(
+            &co,
+            &["id", "before", "after_total_percent", "expected_current"],
+            "stat_block case",
+        )?;
+        req_id(&co, "stat_block case")?;
+        let before = obj(
+            co.get("before")
+                .ok_or_else(|| p("stat_block case requires a 'before' object"))?,
+            "stat_block case before",
+        )?;
+        closed(&before, &["base_max", "current", "total_percent"], "stat_block case before")?;
+        for map_key in ["base_max", "current", "total_percent"] {
+            let m = obj(
+                before
+                    .get(map_key)
+                    .ok_or_else(|| p(format!("stat_block case before requires '{map_key}'")))?,
+                "stat_block case resource map",
+            )?;
+            closed(&m, &["hp", "sp", "discipline"], "stat_block case resource map")?;
+            for r in ["hp", "sp", "discipline"] {
+                match m.get(r).and_then(Value::as_i64) {
+                    Some(_) => {}
+                    None => return Err(p(format!("stat_block case resource map requires an integer '{r}'"))),
+                }
+            }
+        }
+        for map_key in ["after_total_percent", "expected_current"] {
+            let m = obj(
+                co.get(map_key)
+                    .ok_or_else(|| p(format!("stat_block case requires '{map_key}'")))?,
+                "stat_block case resource map",
+            )?;
+            closed(&m, &["hp", "sp", "discipline"], "stat_block case resource map")?;
+            for r in ["hp", "sp", "discipline"] {
+                match m.get(r).and_then(Value::as_i64) {
+                    Some(_) => {}
+                    None => return Err(p(format!("stat_block case resource map requires an integer '{r}'"))),
+                }
+            }
+        }
+    }
     if let Some(t) = o.get("traits") {
         let traits = str_list(t, "stat_block traits")?;
         unique(&traits, "stat_block traits")?;
@@ -615,7 +684,61 @@ fn decide_timetable(state: &ProjectState, v: &Value) -> Result<(), Refusal> {
     Ok(())
 }
 
+fn case_int(v: &Value, map: &str, resource: &str) -> i64 {
+    v.get(map)
+        .and_then(|m| m.get(resource))
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+}
+
+/// The battle/1 §7 transition algebra over one case row:
+/// actual max = floor(base_max x (100 + total) / 100); on a
+/// total increase the current scales by the delta factor for
+/// HP and SP only — RULE-RESCALE-ASYMMETRY: the discipline
+/// current does NOT scale on increase. Every current clamps
+/// to [0, actual_max] after the change.
+fn decide_stat_block_cases(v: &Value) -> Result<(), Refusal> {
+    for c in arr(v, "cases") {
+        let before = c.get("before").cloned().unwrap_or(Value::Null);
+        for resource in ["hp", "sp", "discipline"] {
+            let base = case_int(&before, "base_max", resource);
+            let old_total = case_int(&before, "total_percent", resource);
+            let new_total = case_int(c, "after_total_percent", resource);
+            let current = case_int(&before, "current", resource);
+            let old_max = base * (100 + old_total) / 100;
+            let new_max = base * (100 + new_total) / 100;
+            let mut computed = current;
+            if new_total > old_total && resource != "discipline" && old_max > 0 {
+                computed = current * new_max / old_max;
+            }
+            computed = computed.clamp(0, new_max.max(0));
+            let expected = case_int(c, "expected_current", resource);
+            if expected != computed {
+                if resource == "discipline" && new_total > old_total {
+                    return Err(refuse(
+                        "rescale_discipline_scaled",
+                        format!(
+                            "stat_block case '{}' scales the discipline current on a total increase ({} -> {expected}); RULE-RESCALE-ASYMMETRY (battle/1 §7): discipline does not rescale",
+                            c.get("id").and_then(Value::as_str).unwrap_or(""),
+                            current
+                        ),
+                    ));
+                }
+                return Err(refuse(
+                    "stat_transition_mismatch",
+                    format!(
+                        "stat_block case '{}' expects {resource} current {expected} but the battle/1 §7 algebra gives {computed}",
+                        c.get("id").and_then(Value::as_str).unwrap_or("")
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn decide_stat_block(v: &Value) -> Result<(), Refusal> {
+    decide_stat_block_cases(v)?;
     for s in arr(v, "stats") {
         let name = s.get("name").and_then(Value::as_str).unwrap_or("");
         let min = s.get("min").and_then(Value::as_f64).unwrap_or(0.0);
@@ -934,6 +1057,29 @@ pub fn decide(state: &ProjectState, kind: &str, v: &Value) -> Result<(), Refusal
 /// Apply for one kind: upsert by id into the kind's array in
 /// the systems document.
 pub fn apply(state: &mut ProjectState, kind: &str, v: Value) {
+    // M-27 extension: a stat block stores each percent-carrying
+    // stat's derived total beside its summands —
+    // total_percent = upgraded_percent + buffed_percent
+    // (battle/1 §7 Total rule), computed here so no consumer
+    // re-derives it differently.
+    let v = if kind == "stat_block" {
+        let mut v = v;
+        if let Some(stats) = v.get_mut("stats").and_then(Value::as_array_mut) {
+            for s in stats.iter_mut() {
+                let total = s.get("percent").and_then(|pc| {
+                    let up = pc.get("upgraded_percent").and_then(Value::as_i64)?;
+                    let buffed = pc.get("buffed_percent").and_then(Value::as_i64)?;
+                    Some(up + buffed)
+                });
+                if let (Some(t), Some(so)) = (total, s.as_object_mut()) {
+                    so.insert("total_percent".to_string(), Value::from(t));
+                }
+            }
+        }
+        v
+    } else {
+        v
+    };
     let id = v
         .get("id")
         .and_then(Value::as_str)

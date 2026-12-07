@@ -340,7 +340,7 @@ fn build_contracts() -> Vec<ToolContract> {
         ),
         (
             "declare_stat_block",
-            "Declare a stat block (typed form, group 3): named stats of closed kind (resource, counter, derived), each with min <= max and optional closed-shape growth/restore rules, plus optional traits. Stat names are unique within the block.",
+            "Declare a stat block (typed form, group 3): named stats of closed kind (resource, counter, derived), each with min <= max and optional closed-shape growth/restore rules, plus optional traits. Stat names are unique within the block. M-27 extension: a stat may carry a percent block {upgraded_percent, buffed_percent} (battle/1 percent-multiplier stat block); the stored record derives total_percent as their sum. An optional cases list carries battle/1 statblock_cases rows, decided against the §7 transition algebra (floor-scaled maxima; on a total increase HP/SP currents rescale but the discipline current does not — RULE-RESCALE-ASYMMETRY), refused as rescale_discipline_scaled / stat_transition_mismatch.",
             schema(&[project(), ("stat_block", o())], &["project", "stat_block"]),
         ),
         (
@@ -428,6 +428,66 @@ fn build_contracts() -> Vec<ToolContract> {
                 &["project", "stage_gate"],
             ),
         ),
+        (
+            "declare_difficulty_table",
+            "Declare a difficulty table (typed form, group 3; battle/1 difficulty kind): rows of multiplicative milli-unit fixes over base stats, each row carrying its combined product — a row whose fixes do not multiply out to its declared combined_milli is refused (fix_product_mismatch); a non-positive fix is refused (fix_nonpositive).",
+            schema(&[project(), ("difficulty_table", o())], &["project", "difficulty_table"]),
+        ),
+        (
+            "declare_skill_table",
+            "Declare a skill table (typed form, group 3; battle/1 skill kind): rows of cost type (sp, hp, none), cost amount, cast/need/cooldown ticks and range, all integers. A negative field is refused (skill_negative_field); a 'none' cost type with a non-zero amount is refused (skill_cost_invalid).",
+            schema(&[project(), ("skill_table", o())], &["project", "skill_table"]),
+        ),
+        (
+            "declare_combo_table",
+            "Declare a combo table (typed form, group 3; battle/1 combo kind): timed chains whose steps name skills from a declared skill table (optionally one named table) inside closed tick windows that must be non-empty and strictly ordered. An unknown skill is refused (combo_unknown_skill); an empty or misordered window is refused (combo_window_invalid, combo_window_order).",
+            schema(&[project(), ("combo_table", o())], &["project", "combo_table"]),
+        ),
+        (
+            "declare_buff_table",
+            "Declare a buff table (typed form, group 3; battle/1 buff kind): series with one shared max-stack, per-stack integer contributions, trigger/tick timepoints, required/blocked buff gates, and per-user absorb dictionaries over hp/sp/discipline percents. Series max conflicts, unknown or contradictory gates, and out-of-range absorb percents are refused (buff_series_max_conflict, buff_gate_unknown, buff_gate_contradiction, buff_absorb_range).",
+            schema(&[project(), ("buff_table", o())], &["project", "buff_table"]),
+        ),
+        (
+            "declare_effect_table",
+            "Declare an elite-effect table (typed form, group 3; battle/1 elite_effect kind): named modifier rows applying a declared buff at a declared stack. An unknown buff is refused (effect_unknown_buff); a stack above the buff's series max-stack is refused (buff_stack_exceeds_series_max).",
+            schema(&[project(), ("effect_table", o())], &["project", "effect_table"]),
+        ),
+        (
+            "declare_battle_table",
+            "Declare a battle-as-subsystem table (typed form, group 3; battle/1 subsystem + phase_fsm kinds): the seam naming the host's shared cast and economy (shares_cast and shares_economy must be true — battle references them, never copies them), reward/entry currencies in the host economy, the fixed battle/1 phase order, and judge-after-removal ordering. A copied seam, a reordered phase list, or verdict-before-removal is refused (subsystem_seam_invalid, phase_order_invalid, judge_order_invalid).",
+            schema(&[project(), ("battle_table", o())], &["project", "battle_table"]),
+        ),
+        (
+            "declare_enemy_table",
+            "Declare an enemy frame-timer table (typed form, group 3; battle/1 frame_row kind): rows of damage, hit-stun frames, post-hit invincibility frames and knockback milli-units driving the deterministic frame sim. Negative frame fields are refused (negative_frames); other negative fields are refused (frame_row_negative).",
+            schema(&[project(), ("enemy_table", o())], &["project", "enemy_table"]),
+        ),
+        (
+            "declare_client_generator",
+            "Declare a client/issue generator (typed form, group 3): a work-preference-gated issue pool (each issue may name a declared flag it requires), a second-issue draw of 1-in-N distinct issues, and trait grants with an optional emotion condition. An undeclared gate flag is refused (undeclared_flag); a denominator below 1 is refused (client_generator_invalid).",
+            schema(&[project(), ("client_generator", o())], &["project", "client_generator"]),
+        ),
+        (
+            "declare_settlement",
+            "Declare an end-of-day settlement rule (typed form, group 3): skill points are per-issue points times issues fixed; the reputation delta is a fixed amount plus care divided by care_divisor minus a careless penalty. A care_divisor below 1 is refused (settlement_divisor_invalid).",
+            schema(&[project(), ("settlement", o())], &["project", "settlement"]),
+        ),
+        (
+            "declare_scene_table",
+            "Declare a scene table (typed form, group 3): scene entries in folders, each belonging to a chapter of the table's chapter chain; chapter next links and entry chapters must name declared chapters (scene_chapter_unknown).",
+            schema(&[project(), ("scene_table", o())], &["project", "scene_table"]),
+        ),
+        (
+            "declare_deduction_board",
+            "Declare a deduction board (typed form, group 3): clues and deductions, each deduction requiring clues from the same board and stating its conclusion. A deduction requiring an undeclared clue is refused (deduction_clue_unknown).",
+            schema(&[project(), ("deduction_board", o())], &["project", "deduction_board"]),
+        ),
+        (
+            "declare_gauge_game",
+            "Declare a banded gauge game (typed form, group 3; with the minigame family): bands with strictly increasing thresholds and per-band values, a per-cycle stamina cost, and the wrap rule — a gauge wrap increments the cycle counter (wrap_effect counter_increment). Misordered bands or negative values are refused (gauge_band_order, gauge_value_invalid).",
+            schema(&[project(), ("gauge_game", o())], &["project", "gauge_game"]),
+        ),
         // group 4: reaction profiles
         (
             "set_reaction_profile",
@@ -444,6 +504,11 @@ fn build_contracts() -> Vec<ToolContract> {
                 &[project(), ("character", s_max(64)), ("context", o())],
                 &["project", "character", "context"],
             ),
+        ),
+        (
+            "bind_reaction_item",
+            "Bind a reaction item (typed form, group 4): an emoji/emotion reaction item attached to a cast character and fired by named timeline/UI events — a binding shape beside the reaction profiles, not a facial morph. The character must be in the cast (unknown_character).",
+            schema(&[project(), ("reaction_item", o())], &["project", "reaction_item"]),
         ),
         // group 5: story, plot, levels
         (
@@ -474,6 +539,26 @@ fn build_contracts() -> Vec<ToolContract> {
                 &["project"],
             ),
         ),
+        (
+            "declare_timeline",
+            "Declare a timeline (typed form, group 5; scheduler/1 schedule kind): typed tracks of one-shot events at integer ticks, in strictly increasing tick order, at least the track's declared cooldown apart, plus optional fan-buff rows (base + per-fan milli-units against a cap) and optional scheduler/1 evaluation cases (eval_cases, buff_cases) checked against the declared schedule and buff algebra at declaration time. Out-of-order events, cooldown violations, and negative fields are refused (timeline_event_order, timeline_cooldown_violation, timeline_negative_field); a fan buff whose base exceeds its cap is refused (fan_buff_cap_violation).",
+            schema(&[project(), ("timeline", o())], &["project", "timeline"]),
+        ),
+        (
+            "declare_skill_tree",
+            "Declare a skill tree (typed form, group 5): nodes bought with points, each with a non-negative cost and requirements naming nodes of the same tree. An unknown requirement is refused (skill_node_requirement_unknown); a negative cost is refused (skill_node_cost_invalid).",
+            schema(&[project(), ("skill_tree", o())], &["project", "skill_tree"]),
+        ),
+        (
+            "upsert_quest",
+            "Create or update a quest (typed form, group 5): a named quest with an optional cast character, an optional declared flag it requires, an optional calendar gate (min/max ticks), and an optional one-shot scene-unlock grant whose target must be a graph node. Unknown references are refused (unknown_character, undeclared_flag, unknown_node).",
+            schema(&[project(), ("quest", o())], &["project", "quest"]),
+        ),
+        (
+            "declare_stage_sequence",
+            "Declare a per-character stage sequence (typed form, group 5): a fixed sequence of stages numbered consecutively from 1, each split into exactly two scene-script classes, ending in branching good/fall endings whose targets resolve to graph nodes. A numbering break is refused (stage_sequence_order); an unknown character or ending target is refused (unknown_character, unknown_node).",
+            schema(&[project(), ("stage_sequence", o())], &["project", "stage_sequence"]),
+        ),
         // group 6: content and safety systems
         (
             "get_safety",
@@ -503,7 +588,7 @@ fn build_contracts() -> Vec<ToolContract> {
         // group 7: asset routing and provenance
         (
             "register_asset",
-            "Register an asset record: id, kind, SHA-256 content hash, provenance (source required), lane stamp (origin_lane ntranch|qompassai and content_label sfw|nsfw, both required from birth — unlabelled assets are refused), and route_to naming its specialist owner (lumen, torori, ache, neemu, local, unassigned). Records only — Ardor never processes the asset.",
+            "Register an asset record: id, kind, SHA-256 content hash, provenance (source required), lane stamp (origin_lane ntranch|qompassai and content_label sfw|nsfw, both required from birth — unlabelled assets are refused), and route_to naming its specialist owner (lumen, torori, ache, neemu, local, unassigned). Records only — Ardor never processes the asset. Kind blueprint_image (M-34, picture-is-the-save) additionally requires palette_groups in the character/1 palette-group shape: groups of exactly {name, base, shade_1, shade_2} with canonical #RRGGBB uppercase hexes, pairwise distinct within a group, group names unique.",
             schema(&[project(), ("asset", o())], &["project", "asset"]),
         ),
         (

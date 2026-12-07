@@ -64,6 +64,16 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "bind_reaction_item": {
+  "properties": [
+   "project",
+   "reaction_item"
+  ],
+  "required": [
+   "project",
+   "reaction_item"
+  ]
+ },
  "check_canon": {
   "properties": [
    "project",
@@ -166,6 +176,26 @@ const PIN: &str = r#"{
   ],
   "required": []
  },
+ "declare_battle_table": {
+  "properties": [
+   "battle_table",
+   "project"
+  ],
+  "required": [
+   "battle_table",
+   "project"
+  ]
+ },
+ "declare_buff_table": {
+  "properties": [
+   "buff_table",
+   "project"
+  ],
+  "required": [
+   "buff_table",
+   "project"
+  ]
+ },
  "declare_canon_table": {
   "properties": [
    "amendment",
@@ -227,6 +257,26 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "declare_client_generator": {
+  "properties": [
+   "client_generator",
+   "project"
+  ],
+  "required": [
+   "client_generator",
+   "project"
+  ]
+ },
+ "declare_combo_table": {
+  "properties": [
+   "combo_table",
+   "project"
+  ],
+  "required": [
+   "combo_table",
+   "project"
+  ]
+ },
  "declare_conditional_dialogue": {
   "properties": [
    "dialogue",
@@ -234,6 +284,46 @@ const PIN: &str = r#"{
   ],
   "required": [
    "dialogue",
+   "project"
+  ]
+ },
+ "declare_deduction_board": {
+  "properties": [
+   "deduction_board",
+   "project"
+  ],
+  "required": [
+   "deduction_board",
+   "project"
+  ]
+ },
+ "declare_difficulty_table": {
+  "properties": [
+   "difficulty_table",
+   "project"
+  ],
+  "required": [
+   "difficulty_table",
+   "project"
+  ]
+ },
+ "declare_effect_table": {
+  "properties": [
+   "effect_table",
+   "project"
+  ],
+  "required": [
+   "effect_table",
+   "project"
+  ]
+ },
+ "declare_enemy_table": {
+  "properties": [
+   "enemy_table",
+   "project"
+  ],
+  "required": [
+   "enemy_table",
    "project"
   ]
  },
@@ -257,6 +347,16 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "declare_gauge_game": {
+  "properties": [
+   "gauge_game",
+   "project"
+  ],
+  "required": [
+   "gauge_game",
+   "project"
+  ]
+ },
  "declare_minigame": {
   "properties": [
    "minigame",
@@ -277,6 +377,46 @@ const PIN: &str = r#"{
    "run_config"
   ]
  },
+ "declare_scene_table": {
+  "properties": [
+   "project",
+   "scene_table"
+  ],
+  "required": [
+   "project",
+   "scene_table"
+  ]
+ },
+ "declare_settlement": {
+  "properties": [
+   "project",
+   "settlement"
+  ],
+  "required": [
+   "project",
+   "settlement"
+  ]
+ },
+ "declare_skill_table": {
+  "properties": [
+   "project",
+   "skill_table"
+  ],
+  "required": [
+   "project",
+   "skill_table"
+  ]
+ },
+ "declare_skill_tree": {
+  "properties": [
+   "project",
+   "skill_tree"
+  ],
+  "required": [
+   "project",
+   "skill_tree"
+  ]
+ },
  "declare_stage_gate": {
   "properties": [
    "project",
@@ -285,6 +425,16 @@ const PIN: &str = r#"{
   "required": [
    "project",
    "stage_gate"
+  ]
+ },
+ "declare_stage_sequence": {
+  "properties": [
+   "project",
+   "stage_sequence"
+  ],
+  "required": [
+   "project",
+   "stage_sequence"
   ]
  },
  "declare_stat_block": {
@@ -315,6 +465,16 @@ const PIN: &str = r#"{
   "required": [
    "project",
    "threshold_events"
+  ]
+ },
+ "declare_timeline": {
+  "properties": [
+   "project",
+   "timeline"
+  ],
+  "required": [
+   "project",
+   "timeline"
   ]
  },
  "declare_unlock_chain": {
@@ -1097,6 +1257,16 @@ const PIN: &str = r#"{
   "required": [
    "level",
    "project"
+  ]
+ },
+ "upsert_quest": {
+  "properties": [
+   "project",
+   "quest"
+  ],
+  "required": [
+   "project",
+   "quest"
   ]
  },
  "upsert_scene": {

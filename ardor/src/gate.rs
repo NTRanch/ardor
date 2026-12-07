@@ -237,6 +237,57 @@ pub enum Op {
     DeclareStageGate {
         stage_gate: Value,
     },
+    DeclareDifficultyTable {
+        difficulty_table: Value,
+    },
+    DeclareSkillTable {
+        skill_table: Value,
+    },
+    DeclareComboTable {
+        combo_table: Value,
+    },
+    DeclareEffectTable {
+        effect_table: Value,
+    },
+    DeclareBattleTable {
+        battle_table: Value,
+    },
+    DeclareBuffTable {
+        buff_table: Value,
+    },
+    DeclareEnemyTable {
+        enemy_table: Value,
+    },
+    DeclareClientGenerator {
+        client_generator: Value,
+    },
+    DeclareSettlement {
+        settlement: Value,
+    },
+    DeclareSceneTable {
+        scene_table: Value,
+    },
+    DeclareDeductionBoard {
+        deduction_board: Value,
+    },
+    DeclareGaugeGame {
+        gauge_game: Value,
+    },
+    DeclareTimeline {
+        timeline: Value,
+    },
+    DeclareSkillTree {
+        skill_tree: Value,
+    },
+    UpsertQuest {
+        quest: Value,
+    },
+    DeclareStageSequence {
+        stage_sequence: Value,
+    },
+    BindReactionItem {
+        reaction_item: Value,
+    },
 }
 
 /// Which documents an approved operation changes (for the store's
@@ -306,7 +357,24 @@ fn changed_docs(op: &Op) -> Vec<&'static str> {
         | Op::DeclareGallery { .. }
         | Op::DeclareUnlockChain { .. }
         | Op::DeclareAgeGate { .. }
-        | Op::DeclareStageGate { .. } => vec!["systems"],
+        | Op::DeclareStageGate { .. }
+        | Op::DeclareDifficultyTable { .. }
+        | Op::DeclareSkillTable { .. }
+        | Op::DeclareComboTable { .. }
+        | Op::DeclareEffectTable { .. }
+        | Op::DeclareBattleTable { .. }
+        | Op::DeclareBuffTable { .. }
+        | Op::DeclareEnemyTable { .. }
+        | Op::DeclareClientGenerator { .. }
+        | Op::DeclareSettlement { .. }
+        | Op::DeclareSceneTable { .. }
+        | Op::DeclareDeductionBoard { .. }
+        | Op::DeclareGaugeGame { .. } => vec!["systems"],
+        Op::DeclareTimeline { .. }
+        | Op::DeclareSkillTree { .. }
+        | Op::UpsertQuest { .. }
+        | Op::DeclareStageSequence { .. } => vec!["story"],
+        Op::BindReactionItem { .. } => vec!["cast"],
     }
 }
 
@@ -714,6 +782,55 @@ pub fn decide(state: &ProjectState, accounts: &Value, op: &Op) -> Result<(), Ref
         Op::DeclareAgeGate { age_gate } => crate::gates::decide(state, "age_gate", age_gate),
         Op::DeclareStageGate { stage_gate } => {
             crate::gates::decide(state, "stage_gate", stage_gate)
+        }
+        Op::DeclareDifficultyTable { difficulty_table } => {
+            crate::faces::decide(state, "difficulty_table", difficulty_table)
+        }
+        Op::DeclareSkillTable { skill_table } => {
+            crate::faces::decide(state, "skill_table", skill_table)
+        }
+        Op::DeclareComboTable { combo_table } => {
+            crate::faces::decide(state, "combo_table", combo_table)
+        }
+        Op::DeclareEffectTable { effect_table } => {
+            crate::faces::decide(state, "effect_table", effect_table)
+        }
+        Op::DeclareBattleTable { battle_table } => {
+            crate::faces::decide(state, "battle_table", battle_table)
+        }
+        Op::DeclareBuffTable { buff_table } => {
+            crate::faces::decide(state, "buff_table", buff_table)
+        }
+        Op::DeclareEnemyTable { enemy_table } => {
+            crate::faces::decide(state, "enemy_table", enemy_table)
+        }
+        Op::DeclareClientGenerator { client_generator } => {
+            crate::faces::decide(state, "client_generator", client_generator)
+        }
+        Op::DeclareSettlement { settlement } => {
+            crate::faces::decide(state, "settlement", settlement)
+        }
+        Op::DeclareSceneTable { scene_table } => {
+            crate::faces::decide(state, "scene_table", scene_table)
+        }
+        Op::DeclareDeductionBoard { deduction_board } => {
+            crate::faces::decide(state, "deduction_board", deduction_board)
+        }
+        Op::DeclareGaugeGame { gauge_game } => {
+            crate::faces::decide(state, "gauge_game", gauge_game)
+        }
+        Op::DeclareTimeline { timeline } => {
+            crate::faces::decide(state, "timeline", timeline)
+        }
+        Op::DeclareSkillTree { skill_tree } => {
+            crate::faces::decide(state, "skill_tree", skill_tree)
+        }
+        Op::UpsertQuest { quest } => crate::faces::decide(state, "quest", quest),
+        Op::DeclareStageSequence { stage_sequence } => {
+            crate::faces::decide(state, "stage_sequence", stage_sequence)
+        }
+        Op::BindReactionItem { reaction_item } => {
+            crate::faces::decide(state, "reaction_item", reaction_item)
         }
         Op::SetReactionProfile {
             character_id,
@@ -1287,6 +1404,51 @@ pub fn apply(state: &mut ProjectState, op: Op) -> Vec<&'static str> {
         Op::DeclareAgeGate { age_gate } => crate::gates::apply(state, "age_gate", age_gate),
         Op::DeclareStageGate { stage_gate } => {
             crate::gates::apply(state, "stage_gate", stage_gate)
+        }
+        Op::DeclareDifficultyTable { difficulty_table } => {
+            crate::faces::apply(state, "difficulty_table", difficulty_table)
+        }
+        Op::DeclareSkillTable { skill_table } => {
+            crate::faces::apply(state, "skill_table", skill_table)
+        }
+        Op::DeclareComboTable { combo_table } => {
+            crate::faces::apply(state, "combo_table", combo_table)
+        }
+        Op::DeclareEffectTable { effect_table } => {
+            crate::faces::apply(state, "effect_table", effect_table)
+        }
+        Op::DeclareBattleTable { battle_table } => {
+            crate::faces::apply(state, "battle_table", battle_table)
+        }
+        Op::DeclareBuffTable { buff_table } => crate::faces::apply(state, "buff_table", buff_table),
+        Op::DeclareEnemyTable { enemy_table } => {
+            crate::faces::apply(state, "enemy_table", enemy_table)
+        }
+        Op::DeclareClientGenerator { client_generator } => {
+            crate::faces::apply(state, "client_generator", client_generator)
+        }
+        Op::DeclareSettlement { settlement } => {
+            crate::faces::apply(state, "settlement", settlement)
+        }
+        Op::DeclareSceneTable { scene_table } => {
+            crate::faces::apply(state, "scene_table", scene_table)
+        }
+        Op::DeclareDeductionBoard { deduction_board } => {
+            crate::faces::apply(state, "deduction_board", deduction_board)
+        }
+        Op::DeclareGaugeGame { gauge_game } => {
+            crate::faces::apply(state, "gauge_game", gauge_game)
+        }
+        Op::DeclareTimeline { timeline } => crate::faces::apply(state, "timeline", timeline),
+        Op::DeclareSkillTree { skill_tree } => {
+            crate::faces::apply(state, "skill_tree", skill_tree)
+        }
+        Op::UpsertQuest { quest } => crate::faces::apply(state, "quest", quest),
+        Op::DeclareStageSequence { stage_sequence } => {
+            crate::faces::apply(state, "stage_sequence", stage_sequence)
+        }
+        Op::BindReactionItem { reaction_item } => {
+            crate::faces::apply(state, "reaction_item", reaction_item)
         }
         Op::SetReactionProfile {
             character_id,

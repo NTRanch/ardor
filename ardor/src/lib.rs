@@ -12,6 +12,7 @@ pub mod clipverify;
 pub mod colour;
 pub mod contracts;
 pub mod convgraph;
+pub mod faces;
 pub mod fill;
 pub mod gate;
 pub mod gates;

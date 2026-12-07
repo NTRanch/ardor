@@ -1,0 +1,165 @@
+{
+  "binding_godot_t1": {
+    "host": "An estate-built Godot EditorPlugin (addons/ardor_session) running inside the live editor process; queries execute against the edited scene as held by the editor (EditorInterface), not against files on disk.",
+    "read_only": true,
+    "read_only_mechanism": "By construction, not by policy: the addon's dispatch table contains only the query ops enumerated in this contract. No mutation op exists in the surface, so a mutation attempt is refused as 'unknown_op'. T1 contains no command execution path at all; mutation-bearing bindings in later tranches must route every mutation through named commands per the estate editor command-stack standard (~/workspace/fyrox-adaptation-review-20261130/EDITOR-COMMAND-STACK-STANDARD.md), through the same surface the queries read through.",
+    "surface": "godot-editor"
+  },
+  "contract": "estate-editor-session",
+  "core": {
+    "auth": "The first frame on a connection must be op 'session.auth' with args {token: <endpoint token>}. Any other first frame, or a wrong token, is answered with an error frame and the connection is closed by the host. There is no unauthenticated query.",
+    "determinism": "For a fixed document state, the same query sequence returns byte-identical canonical results (JSON with sorted keys) across connections and across host restarts. Query results reflect the live editor document, never a cached snapshot taken at connect time.",
+    "envelope": {
+      "request": {
+        "args": "object, may be empty",
+        "id": "client-chosen integer, echoed",
+        "op": "operation name",
+        "v": 1
+      },
+      "response_error": {
+        "error": {
+          "code": "machine code",
+          "message": "human text"
+        },
+        "id": "echoed",
+        "ok": false,
+        "v": 1
+      },
+      "response_ok": {
+        "id": "echoed",
+        "ok": true,
+        "result": "operation-defined",
+        "v": 1
+      }
+    },
+    "error_codes": [
+      "bad_frame",
+      "unauthenticated",
+      "auth_failed",
+      "unknown_op",
+      "bad_args",
+      "not_found",
+      "no_scene",
+      "internal"
+    ],
+    "framing": "Newline-delimited JSON objects, UTF-8, one request frame per line, one response frame per request, in order, per connection. Multiple sequential connections are permitted; each connection authenticates independently.",
+    "transport": "TCP on 127.0.0.1 (loopback only). The surface host binds a loopback port and publishes an endpoint file {host, port, token, contract, version, freeze_sha256, surface} at a path agreed out of band; the file is mode 0600. Local-first: no non-loopback bind exists.",
+    "unknown_op_rule": "An op name with no dispatch entry in the binding is refused with error code 'unknown_op'. A binding implements exactly the ops its describe result enumerates; the enumeration is the complete surface.",
+    "value_encoding": "JSON-native values pass through unchanged (null, bool, number, string, array, object with string keys). Engine variant types are encoded as tagged objects: {\"$variant\": \"Vector2\", \"x\": n, \"y\": n}, Vector3 (x,y,z), Vector2i/Vector3i (integer components), Color (r,g,b,a), Rect2 (position/size as Vector2 tags), Transform2D/Transform3D/Basis (component arrays), Resource ({\"$variant\":\"Resource\",\"path\":res:// path,\"class\":native class}), Object ({\"$variant\":\"Object\",\"class\":native class}). Encodings are deterministic: object keys sorted, arrays in document order."
+  },
+  "freeze": "freeze_sha256 is the SHA-256 of the canonical serialization of this document with the freeze_sha256 key removed. Canonical serialization: JSON, keys sorted, separators (',', ':'), UTF-8, no trailing newline. A consumer verifies the freeze by removing the key, re-serializing canonically, and comparing hashes; a mismatch means the document in hand is not the frozen contract.",
+  "freeze_sha256": "6c87751ab1f7f1a2843d2d778c3d146755155e6de422453924854a1f4dc5d50b",
+  "ops": [
+    {
+      "args": {
+        "token": "string, from the endpoint file"
+      },
+      "name": "session.auth",
+      "note": "Pre-auth frame; must be the first frame on a connection.",
+      "result": {
+        "authenticated": true
+      }
+    },
+    {
+      "args": {},
+      "name": "session.describe",
+      "result": {
+        "contract": "estate-editor-session",
+        "freeze_sha256": "the freeze hash of this document",
+        "ops": "array of {name, args, result} — the complete surface of this binding",
+        "read_only": "bool",
+        "surface": "binding id",
+        "version": 1
+      }
+    },
+    {
+      "args": {},
+      "name": "session.ping",
+      "result": {
+        "pong": true
+      }
+    },
+    {
+      "args": {},
+      "name": "godot.scenes.list",
+      "result": {
+        "scenes": "sorted array of res:// paths of every .tscn in the project (hidden dirs and .godot excluded)"
+      }
+    },
+    {
+      "args": {},
+      "errors": [
+        "no_scene"
+      ],
+      "name": "godot.scene.current",
+      "result": {
+        "path": "res:// path of the scene open in the editor",
+        "root": "root node name"
+      }
+    },
+    {
+      "args": {},
+      "errors": [
+        "no_scene"
+      ],
+      "name": "godot.nodes.tree",
+      "result": {
+        "root": "recursive {name, type, path, children[]} of the edited scene; path is relative to the scene root ('.' for the root itself)"
+      }
+    },
+    {
+      "args": {
+        "path": "node path relative to the edited scene root ('.' or '' for the root)"
+      },
+      "errors": [
+        "no_scene",
+        "not_found",
+        "bad_args"
+      ],
+      "name": "godot.node.properties",
+      "result": {
+        "path": "echoed path",
+        "properties": "object of stored property name -> encoded value, keys sorted",
+        "type": "node class"
+      }
+    },
+    {
+      "args": {},
+      "name": "godot.resources.list",
+      "result": {
+        "resources": "sorted array of {path, class, script} for every .tres/.res in the project (hidden dirs and .godot excluded); script is a res:// path or null"
+      }
+    },
+    {
+      "args": {
+        "path": "res:// path of a .tres/.res"
+      },
+      "errors": [
+        "not_found",
+        "bad_args"
+      ],
+      "name": "godot.resource.properties",
+      "result": {
+        "class": "resource class",
+        "path": "echoed",
+        "properties": "object of stored property name -> encoded value, keys sorted"
+      }
+    },
+    {
+      "args": {
+        "keys": "optional array of setting names; if absent, 'prefix' (optional, default '') selects all settings with that prefix"
+      },
+      "name": "godot.project.settings",
+      "result": {
+        "settings": "object of setting name -> encoded value, keys sorted"
+      }
+    }
+  ],
+  "reuse_shape": {
+    "lumen": "No lumen binding is commissioned; if one lands it arrives as a bundled-copy parity landing of the torogao mechanism (Bloch: mechanism crosses, content never).",
+    "meister_brokering": "Meister holds no surface of its own under this contract. It brokers: it opens a session against a host binding (endpoint file + token), submits query batches (and, in later tranches, canon-gated command batches), captures the evidence references, and closes the session with a recorded verdict. The session shape it brokers is exactly this document.",
+    "torogao_rig_editor": "A future binding (surface 'torogao-rig-editor') reuses this core unchanged — transport, framing, auth, envelope, value encoding, unknown-op rule — and names its query ops under its own namespace against the rig editor's document model. Mutations there are named commands on the editor's command stack, issued through this same session surface."
+  },
+  "status": "frozen for ardor T1 (read-only Godot binding); drafted once for reuse by the torogao rig-editor binding and meister session brokering",
+  "version": 1
+}

@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxMesh" id="BoxMesh_bm0e2"]
+size = Vector3(1.25, 2.5, 3.75)
+
+[node name="SecondaryRoot" type="Node3D" unique_id=330345843]
+
+[node name="SecondaryMesh" type="MeshInstance3D" parent="." unique_id=1141931211]
+mesh = SubResource("BoxMesh_bm0e2")

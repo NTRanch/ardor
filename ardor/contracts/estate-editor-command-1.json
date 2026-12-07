@@ -1,0 +1,241 @@
+{
+ "binding_godot_t2": {
+  "host": "An estate-built Godot EditorPlugin (addons/ardor_command) running inside the live editor process, beside the read-only ardor_session plugin of estate-editor-session/1. Commands execute against the edited scene as held by the editor (EditorInterface), not against files on disk.",
+  "read_only": false,
+  "read_only_note": "This binding is the mutation half of the estate editor-session family. The query half stays read-only by construction under estate-editor-session/1; every mutation in this binding is a named command on the command stack. There is no direct-mutation op: an op name that is not a command-surface op is refused 'unknown_op', and a mutation-shaped request that is not a well-formed command payload is refused by name before anything is applied.",
+  "stack": "The plugin holds one command stack per editor session. A batch executes as ONE composite stack entry (one undo step). Stack entries are plain data (command names, target paths, before/after values in the session contract's variant encoding) \u2014 never closures, never live object references \u2014 so the stack is inspectable (command.stack) and serialisable (command.record.export) by construction.",
+  "surface": "godot-editor"
+ },
+ "canon_gate": {
+  "mechanism": "A batch is canon-touching when any of its commands is project.set_setting, or targets a node path equal to or under any root listed in the project setting 'ardor_command/canon_roots' (array of scene-root-relative paths; '.' names the whole scene). Executing (non-dry-run) a canon-touching batch requires args.ruling_ref to be a non-empty string \u2014 the recorded ruling the write rides on, in the estate's caller-attestation shape (the gate validates presence and records the reference; the ruling's substance is the caller's attestation, exactly as ardor's own ruling_ref discipline). A canon-touching batch without it is refused 'canon_gate_required' and nothing is applied. A dry run never mutates, so it is never gated; its result reports canon_touching and gate_required so the caller can see the gate before riding it.",
+  "refusal": "canon_gate_required"
+ },
+ "commands": [
+  {
+   "args": {
+    "path": "node path relative to the edited scene root ('.' for the root)",
+    "property": "stored property name on the target node",
+    "value": "new value, in the session contract's variant encoding"
+   },
+   "name": "node.set_property",
+   "undo": "restores the before-value captured from the live node at execute time"
+  },
+  {
+   "args": {
+    "name": "node name for the new node (non-empty, no '/')",
+    "parent": "parent node path relative to the edited scene root",
+    "type": "native Node class name, instantiable via ClassDB (e.g. Sprite2D, Label, Timer, Node2D)"
+   },
+   "name": "node.add_child",
+   "undo": "removes the created node"
+  },
+  {
+   "args": {
+    "path": "node path relative to the edited scene root; the root itself cannot be removed"
+   },
+   "name": "node.remove",
+   "undo": "rebuilds the captured subtree snapshot (name, class, stored properties, children, recursively \u2014 plain data) at the captured parent and child index"
+  },
+  {
+   "args": {
+    "name": "new node name (non-empty, no '/')",
+    "path": "node path relative to the edited scene root"
+   },
+   "name": "node.rename",
+   "undo": "restores the captured before-name"
+  },
+  {
+   "args": {
+    "new_parent": "new parent node path relative to the edited scene root; must not be the node itself or one of its descendants",
+    "path": "node path relative to the edited scene root; the root cannot be reparented"
+   },
+   "name": "node.reparent",
+   "undo": "moves the node back to the captured parent at the captured child index"
+  },
+  {
+   "args": {
+    "key": "project setting name",
+    "value": "new value, in the session contract's variant encoding"
+   },
+   "name": "project.set_setting",
+   "note": "Always canon-touching (see canon_gate). Sets the in-editor ProjectSettings value; it does not save project.godot.",
+   "undo": "restores the captured before-value (or clears the setting if it was absent)"
+  }
+ ],
+ "contract": "estate-editor-command",
+ "core": {
+  "auth": "The first frame on a connection must be op 'session.auth' with args {token: <endpoint token>}. Any other first frame, or a wrong token, is answered with an error frame and the connection is closed by the host. There is no unauthenticated command.",
+  "determinism": "For a fixed document state, the same command sequence produces the same resulting state and byte-identical canonical results (JSON with sorted keys) across connections and across host restarts. Stack entry names are sequential (batch-1, batch-2, ...) within a session and carry no timestamps or randomness.",
+  "envelope": {
+   "request": {
+    "args": "object, may be empty",
+    "id": "client-chosen integer, echoed",
+    "op": "operation name",
+    "v": 1
+   },
+   "response_error": {
+    "error": {
+     "code": "machine code",
+     "message": "human text"
+    },
+    "id": "echoed",
+    "ok": false,
+    "v": 1
+   },
+   "response_ok": {
+    "id": "echoed",
+    "ok": true,
+    "result": "operation-defined",
+    "v": 1
+   }
+  },
+  "error_codes": [
+   "bad_frame",
+   "unauthenticated",
+   "auth_failed",
+   "unknown_op",
+   "bad_args",
+   "not_found",
+   "no_scene",
+   "internal",
+   "unknown_command",
+   "command_payload_invalid",
+   "canon_gate_required",
+   "nothing_to_undo",
+   "nothing_to_redo",
+   "session_record_mismatch",
+   "batch_failed"
+  ],
+  "framing": "Newline-delimited JSON objects, UTF-8, one request frame per line, one response frame per request, in order, per connection. Multiple sequential connections are permitted; each connection authenticates independently. Identical to estate-editor-session/1.",
+  "transport": "TCP on 127.0.0.1 (loopback only). The surface host binds a loopback port and publishes an endpoint file {host, port, token, contract, version, freeze_sha256, surface} at a path agreed out of band; the file is mode 0600. This binding publishes res://.ardor-session/command-endpoint.json, distinct from the query binding's endpoint.json. Local-first: no non-loopback bind exists.",
+  "unknown_op_rule": "An op name with no dispatch entry in the binding is refused with error code 'unknown_op'. A binding implements exactly the ops its describe result enumerates; the enumeration is the complete surface.",
+  "value_encoding": "Identical to estate-editor-session/1: JSON-native values pass through unchanged; engine variant types are encoded as tagged objects (Vector2, Vector3, Vector2i/Vector3i, Color, Rect2, Transform2D/Transform3D/Basis, Resource, Object). Command payloads carry values in this encoding; the host decodes them back to engine variants at execute time and refuses an undecodable value as 'command_payload_invalid'."
+ },
+ "execution": {
+  "dry_run": "command.execute with args.dry_run=true validates the whole batch and reports, per command, the before-value and after-value it would produce, plus the batch's canon_touching flag. It applies nothing, pushes no stack entry, and leaves the document byte-identical.",
+  "record": "command.record.export returns the whole stack as a plain-data record with the SHA-256 of its canonical serialization. Numbers canonicalise by value: an integral number serialises as an integer, so a record survives a JSON round-trip (which may not preserve the int/float distinction) with its hash intact. command.record.verify recomputes the hash over the supplied record and refuses 'session_record_mismatch' on any difference.",
+  "transaction": "command.execute is two-phase. Phase 1 validates every command in the batch (payload shape, exact argument key set, decodable values, resolvable targets, existing properties, instantiable classes) before anything is applied; the first violation refuses the whole batch by name and nothing is applied. Phase 2 applies in order, capturing inverse data per command; an unexpected failure rolls back the already-applied commands in reverse order and refuses 'batch_failed'. A refused batch leaves the document and the stack untouched.",
+  "undo_redo": "command.undo applies the inverse data of the entry at the cursor in reverse command order and moves the cursor back; command.redo re-applies the entry's forward data and moves the cursor forward. Undo restores the exact pre-execute state (captured before-values, not recomputes). Executing a new batch while the cursor is below the top truncates the redo tail. Undo with the cursor at the bottom is refused 'nothing_to_undo'; redo at the top is refused 'nothing_to_redo'."
+ },
+ "freeze": "freeze_sha256 is the SHA-256 of the canonical serialization of this document with the freeze_sha256 key removed. Canonical serialization: JSON, keys sorted, separators (',', ':'), UTF-8, no trailing newline. A consumer verifies the freeze by removing the key, re-serializing canonically, and comparing hashes; a mismatch means the document in hand is not the frozen contract.",
+ "freeze_sha256": "25cf8206d410bf5e3e4a322f05d1e22eb5d72a636fdfc1ce130d177f87802593",
+ "ops": [
+  {
+   "args": {
+    "token": "string, from the endpoint file"
+   },
+   "name": "session.auth",
+   "note": "Pre-auth frame; must be the first frame on a connection.",
+   "result": {
+    "authenticated": true
+   }
+  },
+  {
+   "args": {},
+   "name": "command.describe",
+   "result": {
+    "commands": "array of {name, args, undo} \u2014 the complete command vocabulary of this binding",
+    "contract": "estate-editor-command",
+    "freeze_sha256": "the freeze hash of this document",
+    "ops": "array of {name, args, result} \u2014 the complete surface of this binding",
+    "read_only": false,
+    "surface": "binding id",
+    "version": 1
+   }
+  },
+  {
+   "args": {
+    "commands": "array of command objects {name, args}; may be empty (a no-op batch still refuses nothing and pushes no entry \u2014 see result)",
+    "dry_run": "optional bool, default false",
+    "ruling_ref": "optional string; required when the batch is canon-touching and dry_run is false"
+   },
+   "errors": [
+    "no_scene",
+    "unknown_command",
+    "command_payload_invalid",
+    "canon_gate_required",
+    "not_found",
+    "batch_failed"
+   ],
+   "name": "command.execute",
+   "result": {
+    "applied": "bool \u2014 true iff the batch was applied (false for dry runs and empty batches)",
+    "canon_touching": "bool",
+    "commands": "array of per-command reports {name, path or key, before, after} in batch order",
+    "cursor": "stack cursor after the call",
+    "dry_run": "bool",
+    "entry": "the pushed stack entry {index, name, commands: [command names]} or null",
+    "gate_required": "bool \u2014 true iff the batch is canon-touching",
+    "stack_size": "number of entries on the stack after the call"
+   }
+  },
+  {
+   "args": {},
+   "errors": [
+    "nothing_to_undo",
+    "no_scene",
+    "batch_failed"
+   ],
+   "name": "command.undo",
+   "result": {
+    "cursor": "stack cursor after the call",
+    "entry": "the undone stack entry {index, name, commands: [command names]}",
+    "stack_size": "number of entries on the stack"
+   }
+  },
+  {
+   "args": {},
+   "errors": [
+    "nothing_to_redo",
+    "no_scene",
+    "batch_failed"
+   ],
+   "name": "command.redo",
+   "result": {
+    "cursor": "stack cursor after the call",
+    "entry": "the redone stack entry {index, name, commands: [command names]}",
+    "stack_size": "number of entries on the stack"
+   }
+  },
+  {
+   "args": {},
+   "name": "command.stack",
+   "result": {
+    "cursor": "index one past the last applied entry (entries below the cursor are applied; at and above it are the redo tail)",
+    "entries": "array of {index, name, commands: [full command data as executed, with captured before/after values]}",
+    "size": "number of entries on the stack"
+   }
+  },
+  {
+   "args": {},
+   "name": "command.record.export",
+   "result": {
+    "record": "the session record {contract, version, surface, entries, cursor} \u2014 the whole stack as plain data",
+    "sha256": "SHA-256 of the canonical serialization of the record (JSON, keys sorted, separators (',', ':'), UTF-8, no trailing newline; numbers canonicalised by value \u2014 an integral number serialises as an integer)"
+   }
+  },
+  {
+   "args": {
+    "record": "a session record object previously produced by command.record.export",
+    "sha256": "the sha256 that accompanied the record"
+   },
+   "errors": [
+    "session_record_mismatch",
+    "bad_args"
+   ],
+   "name": "command.record.verify",
+   "result": {
+    "entries": "number of entries in the record",
+    "verified": true
+   }
+  }
+ ],
+ "reuse_shape": {
+  "meister_brokering": "Meister brokers this surface exactly as it brokers estate-editor-session/1: it opens a session against the binding (endpoint file + token), submits canon-gated command batches (supplying the ruling_ref the gate requires), captures the stack/record evidence, and closes with a recorded verdict.",
+  "session_core": "Transport, framing, auth, envelope, error model and variant encoding are the estate-editor-session/1 core, unchanged. This contract adds the command half: vocabulary, stack, transaction, gate, record. A binding of estate-editor-session/1 and a binding of this contract are two halves of one editor surface and are expected to coexist in one editor process.",
+  "torogao_rig_editor": "The torogao rig editor's own command stack is the same discipline in Rust; this contract is the Godot binding of that discipline for ardor's titles, not a replacement for the rig editor's native stack."
+ },
+ "standard": "Every mutation flows through named commands per the estate editor command-stack standard (~/workspace/fyrox-adaptation-review-20261130/EDITOR-COMMAND-STACK-STANDARD.md, adopted 2026-11-30): commands are named, data-carrying, deterministic, undoable; composition is by grouping (a batch is one composite command); the stack is an inspectable, serialisable artefact; automation and human gestures issue commands through the same public path (the plugin's editor dock issues through the same execute path as the session surface).",
+ "status": "frozen for ardor T2 (named-command Godot binding); companion to estate-editor-session/1 (frozen for ardor T1)",
+ "version": 1
+}

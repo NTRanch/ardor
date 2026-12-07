@@ -1,0 +1,36 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Ardor Command T2 Throwaway"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[ardor_t1]
+
+planted/setting_code="PLANTED-SETTING-3f9a1c"
+planted/tick_target=47
+
+[ardor_command]
+
+canon_roots=["CanonRoot"]
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/ardor_session/plugin.cfg", "res://addons/ardor_command/plugin.cfg")
+
+[physics]
+
+common/physics_ticks_per_second=47
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

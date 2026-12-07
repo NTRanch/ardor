@@ -1155,6 +1155,56 @@ fn build_contracts() -> Vec<ToolContract> {
                 &["minigame", "manual_plays", "best_record"],
             ),
         ),
+        // group 20: editor session brokering (ardor T2) — ardor
+        // reaches into a live Godot editor session for one of its
+        // titles: the read-only query surface of
+        // estate-editor-session/1 plus the named-command surface
+        // of estate-editor-command/1 (the only mutation path; see
+        // ardor/contracts/ and ardor/godot/). editor_session_execute
+        // runs ardor's write gate first: a canon-touching batch
+        // without a ruling_ref is refused canon_gate_required
+        // before anything is forwarded.
+        (
+            "editor_session_describe",
+            "Describe a live Godot editor session for a title: returns both bindings' describe results (the read-only estate-editor-session/1 query surface and the estate-editor-command/1 named-command surface, with contract freeze hashes and the command vocabulary). project_dir is the Godot project directory; the editor must be open with the ardor session plugins enabled. Read-only.",
+            schema(&[("project_dir", s())], &["project_dir"]),
+        ),
+        (
+            "editor_session_query",
+            "Run one read-only query op against the live editor session (estate-editor-session/1: session.describe, session.ping, godot.scenes.list, godot.scene.current, godot.nodes.tree, godot.node.properties, godot.resources.list, godot.resource.properties, godot.project.settings). Any other op is refused unknown_op here — mutations exist only as named commands via editor_session_execute.",
+            schema(
+                &[("project_dir", s()), ("op", s()), ("args", o())],
+                &["project_dir", "op"],
+            ),
+        ),
+        (
+            "editor_session_execute",
+            "Execute a batch of named commands (estate-editor-command/1) against the live editor session: node.set_property, node.add_child, node.remove, node.rename, node.reparent, project.set_setting. Each command is an object {name, args} exactly as the contract defines (for example {\"name\": \"node.set_property\", \"args\": {\"path\": ..., \"property\": ..., \"value\": ...}}). The batch is transactional and lands as ONE composite entry on the editor's inspectable command stack (one undo step). dry_run validates and reports before/after values without applying. Canon gate: a batch touching canon (a project.set_setting command, or a node at/under a canon root from the project's ardor_command/canon_roots setting) requires ruling_ref or is refused canon_gate_required at ardor's gate before forwarding; the binding enforces the same rule at its own gate.",
+            schema(
+                &[
+                    ("project_dir", s()),
+                    ("commands", a()),
+                    ("dry_run", json!({"type": "boolean"})),
+                    ("ruling_ref", s()),
+                ],
+                &["project_dir", "commands"],
+            ),
+        ),
+        (
+            "editor_session_undo",
+            "Undo the most recent applied command batch on the editor session's command stack (one composite entry, exact before-values restored). Refused nothing_to_undo at the bottom of the stack.",
+            schema(&[("project_dir", s())], &["project_dir"]),
+        ),
+        (
+            "editor_session_redo",
+            "Redo the next undone command batch on the editor session's command stack. Refused nothing_to_redo at the top of the stack.",
+            schema(&[("project_dir", s())], &["project_dir"]),
+        ),
+        (
+            "editor_session_stack",
+            "Read the editor session's command stack: every entry (batch name, ruling reference, full command data with captured before/after values) plus the undo/redo cursor. Read-only; the stack is the session's edit-history artefact.",
+            schema(&[("project_dir", s())], &["project_dir"]),
+        ),
     ];
     specs
         .into_iter()

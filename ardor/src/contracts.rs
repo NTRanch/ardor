@@ -302,6 +302,67 @@ fn build_contracts() -> Vec<ToolContract> {
             "All declared systems.",
             schema(&[project()], &["project"]),
         ),
+        (
+            "upsert_timetable",
+            "Create or update a timetable table (typed form, group 3): entries place cast characters at graph scene nodes by time slot. Character and scene references must resolve or the write is refused.",
+            schema(&[project(), ("timetable", o())], &["project", "timetable"]),
+        ),
+        (
+            "declare_stat_block",
+            "Declare a stat block (typed form, group 3): named stats of closed kind (resource, counter, derived), each with min <= max and optional closed-shape growth/restore rules, plus optional traits. Stat names are unique within the block.",
+            schema(&[project(), ("stat_block", o())], &["project", "stat_block"]),
+        ),
+        (
+            "upsert_schedule",
+            "Create or update a schedule (typed form, group 3): a calendar as data, entries, consumable one-shot events targeting graph nodes, and location gates whose requires_flag must be a declared flag.",
+            schema(&[project(), ("schedule", o())], &["project", "schedule"]),
+        ),
+        (
+            "declare_minigame",
+            "Declare a minigame definition (typed form, group 3): win and fail outcomes, each carrying effect hooks whose flag targets must be declared flags and whose stat targets must be stats in a declared stat block.",
+            schema(&[project(), ("minigame", o())], &["project", "minigame"]),
+        ),
+        (
+            "declare_threshold_events",
+            "Declare threshold events (typed form, group 3): events keyed on a meter that must be a stat in a declared stat block; threshold values must be strictly increasing.",
+            schema(
+                &[project(), ("threshold_events", o())],
+                &["project", "threshold_events"],
+            ),
+        ),
+        (
+            "declare_run_config",
+            "Declare a run economy config (typed form, group 3): base budget, growth rate, unit cap, defeat/refund/defection rates and placement step as data; rates must sit in their sane ranges or the write is refused.",
+            schema(&[project(), ("run_config", o())], &["project", "run_config"]),
+        ),
+        (
+            "declare_wave_table",
+            "Declare a wave tier table (typed form, group 3): tier intervals over wave numbers with optional bonuses; intervals must be ordered and non-overlapping.",
+            schema(&[project(), ("wave_table", o())], &["project", "wave_table"]),
+        ),
+        (
+            "declare_card_offer",
+            "Declare a card offer rule (typed form, group 3): every k waves, offer a number of cards, choose n of them (choose_n <= offered), with a skip payout.",
+            schema(&[project(), ("card_offer", o())], &["project", "card_offer"]),
+        ),
+        (
+            "declare_text_table",
+            "Declare a text table (typed form, group 3): keyed text rows across one or more languages with an ordered fallback list. A row missing the primary (first fallback) language is refused; missing non-primary cells are reported as fallback gaps. Format and machinery only.",
+            schema(&[project(), ("text_table", o())], &["project", "text_table"]),
+        ),
+        (
+            "declare_card_table",
+            "Declare a card table (typed form, group 3): rarity tiers and cards carrying a point value, a rarity in the tiers, a type, and a scene binding that must resolve to a graph node.",
+            schema(&[project(), ("card_table", o())], &["project", "card_table"]),
+        ),
+        (
+            "declare_chapter_hand",
+            "Declare a chapter hand (typed form, group 3): a fixed hand of cards from a declared card table, gated by a declared flag, with a played-ids persistence list drawn from the hand.",
+            schema(
+                &[project(), ("chapter_hand", o())],
+                &["project", "chapter_hand"],
+            ),
+        ),
         // group 4: reaction profiles
         (
             "set_reaction_profile",

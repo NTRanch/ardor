@@ -27,6 +27,7 @@ pub mod server;
 pub mod sheet;
 pub mod store;
 pub mod systems;
+pub mod tables;
 pub mod text;
 pub mod tools;
 pub mod verdictpack;

@@ -178,6 +178,39 @@ pub enum Op {
     UpsertSystem {
         system: Value,
     },
+    UpsertTimetable {
+        timetable: Value,
+    },
+    DeclareStatBlock {
+        stat_block: Value,
+    },
+    UpsertSchedule {
+        schedule: Value,
+    },
+    DeclareMinigame {
+        minigame: Value,
+    },
+    DeclareThresholdEvents {
+        threshold_events: Value,
+    },
+    DeclareRunConfig {
+        run_config: Value,
+    },
+    DeclareWaveTable {
+        wave_table: Value,
+    },
+    DeclareCardOffer {
+        card_offer: Value,
+    },
+    DeclareTextTable {
+        text_table: Value,
+    },
+    DeclareCardTable {
+        card_table: Value,
+    },
+    DeclareChapterHand {
+        chapter_hand: Value,
+    },
 }
 
 /// Which documents an approved operation changes (for the store's
@@ -228,7 +261,18 @@ fn changed_docs(op: &Op) -> Vec<&'static str> {
         Op::UpdateProjectMeta { .. } => vec!["project"],
         Op::UpsertArc { .. } => vec!["story"],
         Op::UpsertLevel { .. } => vec!["levels"],
-        Op::UpsertSystem { .. } => vec!["systems"],
+        Op::UpsertSystem { .. }
+        | Op::UpsertTimetable { .. }
+        | Op::DeclareStatBlock { .. }
+        | Op::UpsertSchedule { .. }
+        | Op::DeclareMinigame { .. }
+        | Op::DeclareThresholdEvents { .. }
+        | Op::DeclareRunConfig { .. }
+        | Op::DeclareWaveTable { .. }
+        | Op::DeclareCardOffer { .. }
+        | Op::DeclareTextTable { .. }
+        | Op::DeclareCardTable { .. }
+        | Op::DeclareChapterHand { .. } => vec!["systems"],
     }
 }
 
@@ -516,6 +560,39 @@ pub fn decide(state: &ProjectState, accounts: &Value, op: &Op) -> Result<(), Ref
                 return Err(refuse_safety_gating(&surface));
             }
             check_prerequisites(state, system)
+        }
+        Op::UpsertTimetable { timetable } => {
+            crate::tables::decide(state, "timetable", timetable)
+        }
+        Op::DeclareStatBlock { stat_block } => {
+            crate::tables::decide(state, "stat_block", stat_block)
+        }
+        Op::UpsertSchedule { schedule } => {
+            crate::tables::decide(state, "schedule", schedule)
+        }
+        Op::DeclareMinigame { minigame } => {
+            crate::tables::decide(state, "minigame", minigame)
+        }
+        Op::DeclareThresholdEvents { threshold_events } => {
+            crate::tables::decide(state, "threshold_events", threshold_events)
+        }
+        Op::DeclareRunConfig { run_config } => {
+            crate::tables::decide(state, "run_config", run_config)
+        }
+        Op::DeclareWaveTable { wave_table } => {
+            crate::tables::decide(state, "wave_table", wave_table)
+        }
+        Op::DeclareCardOffer { card_offer } => {
+            crate::tables::decide(state, "card_offer", card_offer)
+        }
+        Op::DeclareTextTable { text_table } => {
+            crate::tables::decide(state, "text_table", text_table)
+        }
+        Op::DeclareCardTable { card_table } => {
+            crate::tables::decide(state, "card_table", card_table)
+        }
+        Op::DeclareChapterHand { chapter_hand } => {
+            crate::tables::decide(state, "chapter_hand", chapter_hand)
         }
         Op::SetReactionProfile {
             character_id,
@@ -1018,6 +1095,37 @@ pub fn apply(state: &mut ProjectState, op: Op) -> Vec<&'static str> {
                 Some(slot) => *slot = system,
                 None => crate::model::arr_mut(doc, "systems").push(system),
             }
+        }
+        Op::UpsertTimetable { timetable } => {
+            crate::tables::apply(state, "timetable", timetable)
+        }
+        Op::DeclareStatBlock { stat_block } => {
+            crate::tables::apply(state, "stat_block", stat_block)
+        }
+        Op::UpsertSchedule { schedule } => crate::tables::apply(state, "schedule", schedule),
+        Op::DeclareMinigame { minigame } => {
+            crate::tables::apply(state, "minigame", minigame)
+        }
+        Op::DeclareThresholdEvents { threshold_events } => {
+            crate::tables::apply(state, "threshold_events", threshold_events)
+        }
+        Op::DeclareRunConfig { run_config } => {
+            crate::tables::apply(state, "run_config", run_config)
+        }
+        Op::DeclareWaveTable { wave_table } => {
+            crate::tables::apply(state, "wave_table", wave_table)
+        }
+        Op::DeclareCardOffer { card_offer } => {
+            crate::tables::apply(state, "card_offer", card_offer)
+        }
+        Op::DeclareTextTable { text_table } => {
+            crate::tables::apply(state, "text_table", text_table)
+        }
+        Op::DeclareCardTable { card_table } => {
+            crate::tables::apply(state, "card_table", card_table)
+        }
+        Op::DeclareChapterHand { chapter_hand } => {
+            crate::tables::apply(state, "chapter_hand", chapter_hand)
         }
         Op::SetReactionProfile {
             character_id,

@@ -28,7 +28,7 @@
       },
       "io.github.NTRanch/ardor": {
         "agentCard": ".well-known/agent-card.json",
-        "versionNote": "Server version of record is 0.3.0 (dev register; two-register versioning adopted 2026-12-01, version-legitimacy audit 2026-12-01): the ardor crate in this repo is 0.3.0. 0.3.0 is the docs-derivation correction: the advertised surface is 99 tools in 19 contract groups (groups 1-18 plus 7b), counted from ardor/src/contracts.rs, the census of record (tools/check_tool_census.py re-derives it). crates.io carries the earlier line (0.1.0, 1.0.0-1.2.0) as published history; the next publish follows the dev register. The packages entry references the cargo registry release; the earlier v1.0.0 mcpb bundle is superseded."
+        "versionNote": "Server version of record is 0.3.0 (dev register; two-register versioning adopted 2026-12-01, version-legitimacy audit 2026-12-01): the ardor crate in this repo is 0.3.0. 0.3.0 is the docs-derivation correction: the advertised surface is 110 tools in 19 contract groups (groups 1-18 plus 7b), counted from ardor/src/contracts.rs, the census of record (tools/check_tool_census.py re-derives it). crates.io carries the earlier line (0.1.0, 1.0.0-1.2.0) as published history; the next publish follows the dev register. The packages entry references the cargo registry release; the earlier v1.0.0 mcpb bundle is superseded."
       }
     }
   }

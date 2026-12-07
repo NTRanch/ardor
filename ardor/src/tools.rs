@@ -837,6 +837,90 @@ fn declare_conditional_dialogue(store: &mut Store, args: &Value) -> R<Value> {
     Ok(json!({"project": state.slug, "dialogue": stored}))
 }
 
+// ---------- group 3: typed-form tables (Lane C) ----------
+
+/// One typed-form table write, shared by the eleven forms:
+/// structural validation (params) in `tables::validate`, then
+/// the gate's semantic decision, then apply + save through
+/// `gated_write` — a refusal leaves state byte-identical.
+fn typed_table(store: &mut Store, args: &Value, kind: &str, payload_key: &str) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let payload = req_obj(&map, payload_key)?;
+    crate::tables::validate(kind, &payload).map_err(ToolFailure::params)?;
+    let id = payload["id"].as_str().unwrap_or("").to_string();
+    let op = match kind {
+        "timetable" => Op::UpsertTimetable { timetable: payload.clone() },
+        "stat_block" => Op::DeclareStatBlock { stat_block: payload.clone() },
+        "schedule" => Op::UpsertSchedule { schedule: payload.clone() },
+        "minigame" => Op::DeclareMinigame { minigame: payload.clone() },
+        "threshold_events" => Op::DeclareThresholdEvents { threshold_events: payload.clone() },
+        "run_config" => Op::DeclareRunConfig { run_config: payload.clone() },
+        "wave_table" => Op::DeclareWaveTable { wave_table: payload.clone() },
+        "card_offer" => Op::DeclareCardOffer { card_offer: payload.clone() },
+        "text_table" => Op::DeclareTextTable { text_table: payload.clone() },
+        "card_table" => Op::DeclareCardTable { card_table: payload.clone() },
+        "chapter_hand" => Op::DeclareChapterHand { chapter_hand: payload.clone() },
+        _ => unreachable!("unknown typed-table kind"),
+    };
+    gated_write(store, &mut state, op)?;
+    let stored = find_by_id(state.doc("systems"), crate::tables::array_name(kind), &id).cloned();
+    let mut out = Map::new();
+    out.insert("project".to_string(), json!(state.slug));
+    out.insert(kind.to_string(), json!(stored));
+    if kind == "text_table" {
+        out.insert(
+            "fallback_gaps".to_string(),
+            json!(crate::tables::text_fallback_gaps(&payload)),
+        );
+    }
+    Ok(Value::Object(out))
+}
+
+fn upsert_timetable(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "timetable", "timetable")
+}
+
+fn declare_stat_block(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "stat_block", "stat_block")
+}
+
+fn upsert_schedule(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "schedule", "schedule")
+}
+
+fn declare_minigame(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "minigame", "minigame")
+}
+
+fn declare_threshold_events(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "threshold_events", "threshold_events")
+}
+
+fn declare_run_config(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "run_config", "run_config")
+}
+
+fn declare_wave_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "wave_table", "wave_table")
+}
+
+fn declare_card_offer(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "card_offer", "card_offer")
+}
+
+fn declare_text_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "text_table", "text_table")
+}
+
+fn declare_card_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "card_table", "card_table")
+}
+
+fn declare_chapter_hand(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "chapter_hand", "chapter_hand")
+}
+
 // ---------- group 4: reaction profiles (dialogue lives in group 3) ----------
 
 fn set_reaction_profile(store: &mut Store, args: &Value) -> R<Value> {
@@ -3074,6 +3158,17 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "upsert_scene" => upsert_node(store, arguments, false),
         "upsert_system" => upsert_system(store, arguments),
         "validate_conversation_graph" => validate_conversation_graph(store, arguments),
+        "declare_card_offer" => declare_card_offer(store, arguments),
+        "declare_card_table" => declare_card_table(store, arguments),
+        "declare_chapter_hand" => declare_chapter_hand(store, arguments),
+        "declare_minigame" => declare_minigame(store, arguments),
+        "declare_run_config" => declare_run_config(store, arguments),
+        "declare_stat_block" => declare_stat_block(store, arguments),
+        "declare_text_table" => declare_text_table(store, arguments),
+        "declare_threshold_events" => declare_threshold_events(store, arguments),
+        "declare_wave_table" => declare_wave_table(store, arguments),
+        "upsert_schedule" => upsert_schedule(store, arguments),
+        "upsert_timetable" => upsert_timetable(store, arguments),
         // group 2: cast and canon
         "add_canon_rule" => add_canon_rule(store, arguments),
         "check_canon" => check_canon(store, arguments),

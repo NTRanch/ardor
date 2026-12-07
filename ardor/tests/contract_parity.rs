@@ -177,6 +177,26 @@ const PIN: &str = r#"{
    "table"
   ]
  },
+ "declare_card_offer": {
+  "properties": [
+   "card_offer",
+   "project"
+  ],
+  "required": [
+   "card_offer",
+   "project"
+  ]
+ },
+ "declare_card_table": {
+  "properties": [
+   "card_table",
+   "project"
+  ],
+  "required": [
+   "card_table",
+   "project"
+  ]
+ },
  "declare_cast_pair": {
   "properties": [
    "pair",
@@ -184,6 +204,16 @@ const PIN: &str = r#"{
   ],
   "required": [
    "pair",
+   "project"
+  ]
+ },
+ "declare_chapter_hand": {
+  "properties": [
+   "chapter_hand",
+   "project"
+  ],
+  "required": [
+   "chapter_hand",
    "project"
   ]
  },
@@ -205,6 +235,66 @@ const PIN: &str = r#"{
   "required": [
    "flag",
    "project"
+  ]
+ },
+ "declare_minigame": {
+  "properties": [
+   "minigame",
+   "project"
+  ],
+  "required": [
+   "minigame",
+   "project"
+  ]
+ },
+ "declare_run_config": {
+  "properties": [
+   "project",
+   "run_config"
+  ],
+  "required": [
+   "project",
+   "run_config"
+  ]
+ },
+ "declare_stat_block": {
+  "properties": [
+   "project",
+   "stat_block"
+  ],
+  "required": [
+   "project",
+   "stat_block"
+  ]
+ },
+ "declare_text_table": {
+  "properties": [
+   "project",
+   "text_table"
+  ],
+  "required": [
+   "project",
+   "text_table"
+  ]
+ },
+ "declare_threshold_events": {
+  "properties": [
+   "project",
+   "threshold_events"
+  ],
+  "required": [
+   "project",
+   "threshold_events"
+  ]
+ },
+ "declare_wave_table": {
+  "properties": [
+   "project",
+   "wave_table"
+  ],
+  "required": [
+   "project",
+   "wave_table"
   ]
  },
  "exploration_economy_plan": {
@@ -914,6 +1004,16 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "upsert_schedule": {
+  "properties": [
+   "project",
+   "schedule"
+  ],
+  "required": [
+   "project",
+   "schedule"
+  ]
+ },
  "upsert_system": {
   "properties": [
    "project",
@@ -922,6 +1022,16 @@ const PIN: &str = r#"{
   "required": [
    "project",
    "system"
+  ]
+ },
+ "upsert_timetable": {
+  "properties": [
+   "project",
+   "timetable"
+  ],
+  "required": [
+   "project",
+   "timetable"
   ]
  },
  "validate_conversation_graph": {

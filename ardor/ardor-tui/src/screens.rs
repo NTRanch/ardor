@@ -19,6 +19,7 @@ pub fn screen_lines<F: ArdorFacade>(app: &App<F>) -> Vec<String> {
         Screen::Safety => safety_lines(app),
         Screen::Log => log_lines(app),
         Screen::Fleet => fleet_lines(app),
+        Screen::Catalogue => catalogue_lines(app),
     }
 }
 
@@ -196,6 +197,70 @@ pub fn fleet_lines<F: ArdorFacade>(app: &App<F>) -> Vec<String> {
     out.push("trigger audit tail:".to_string());
     for line in app.engine.audit() {
         out.push(format!("  {line}"));
+    }
+    out
+}
+
+/// Catalogue: the game-making browser over the boudoir
+/// catalogue of record + ardor facet annotations. Vocabulary
+/// lines show only what the loaded catalogue carries.
+pub fn catalogue_lines<F: ArdorFacade>(app: &App<F>) -> Vec<String> {
+    let Some(browser) = &app.catalogue else {
+        return vec!["catalogue: not loaded (run: catalogue <manifest> <facets>)".to_string()];
+    };
+    let cat = &browser.catalogue;
+    let (genres, anims, langs, modes) = cat.vocabulary();
+    let mut out = vec![format!(
+        "catalogue: {} entries, {} facets, {} stack profiles, {} unfaceted entries",
+        cat.entries.len(),
+        cat.facets.len(),
+        cat.profiles.len(),
+        browser.unfaceted_count()
+    )];
+    out.push(format!("genres: {}", genres.join(", ")));
+    out.push(format!(
+        "animation: {}",
+        anims
+            .iter()
+            .map(|a| format!("{} ({a})", crate::catalogue::anim_label(a).unwrap_or("?")))
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
+    out.push(format!("languages: {}", langs.join(", ")));
+    out.push(format!("stack modes: {}", modes.join(", ")));
+    let f = &browser.filters;
+    out.push(format!(
+        "filters: genre={} animation={} language={} mode={}",
+        f.genre.as_deref().unwrap_or("-"),
+        f.animation.as_deref().unwrap_or("-"),
+        f.language.as_deref().unwrap_or("-"),
+        f.mode.map(|m| m.token()).unwrap_or("-")
+    ));
+    let visible = browser.visible();
+    out.push(format!("entries ({}):", visible.len()));
+    for (index, facet) in visible.iter().enumerate() {
+        let marker = if index == browser.cursor { ">" } else { " " };
+        let status = cat
+            .entry(&facet.entry_id)
+            .map(|e| e.status.as_str())
+            .unwrap_or("pending");
+        let stack = facet.stack_profile.as_deref().unwrap_or("unbound");
+        out.push(format!(
+            "{marker} {} — {} [{}] stack {} ({status})",
+            facet.entry_id,
+            facet.genre,
+            facet.animation.join(", "),
+            stack
+        ));
+    }
+    match &browser.selected {
+        Some(config) => out.push(format!(
+            "selection: {}",
+            serde_json::to_string(config).unwrap_or_else(|_| "?".to_string())
+        )),
+        None => {
+            out.push("selection: none (run: pick <id> [stack=<profile>] [anim=a,b])".to_string())
+        }
     }
     out
 }

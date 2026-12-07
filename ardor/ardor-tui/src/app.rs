@@ -26,7 +26,7 @@ use crate::triggers::{EngineAction, Event, Proposal, TriggerEngine};
 use crate::workflows::{self, Mode, WorkflowDef};
 use crate::{LOG_LINES_MAX, PROGRESS_EVENTS_MAX};
 
-/// The five screens (no Media — see the crate docs).
+/// The six screens (no Media — see the crate docs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
     /// Version, status, title list.
@@ -39,16 +39,20 @@ pub enum Screen {
     Log,
     /// Fleet panel: trigger rules + audit tail.
     Fleet,
+    /// Game-making catalogue browser (boudoir catalogue of
+    /// record + ardor facet annotations).
+    Catalogue,
 }
 
 impl Screen {
     /// All screens in tab order.
-    pub const ALL: [Screen; 5] = [
+    pub const ALL: [Screen; 6] = [
         Screen::Overview,
         Screen::Workflows,
         Screen::Safety,
         Screen::Log,
         Screen::Fleet,
+        Screen::Catalogue,
     ];
 
     /// Short label.
@@ -59,6 +63,7 @@ impl Screen {
             Screen::Safety => "Safety gates",
             Screen::Log => "Log/Live",
             Screen::Fleet => "Fleet",
+            Screen::Catalogue => "Catalogue",
         }
     }
 }
@@ -122,6 +127,9 @@ pub struct App<F: ArdorFacade> {
     pub engine: TriggerEngine,
     /// Channel chosen for proposal approval.
     pub handoff_channel: Option<String>,
+    /// The game-making catalogue browser, once a catalogue is
+    /// loaded (`catalogue` line command or `--catalogue`).
+    pub catalogue: Option<crate::catalogue::Browser>,
     /// Set by `quit` / `q`; the shells own the exit.
     pub should_quit: bool,
     /// Last error line, shown on Overview.
@@ -147,6 +155,7 @@ impl<F: ArdorFacade> App<F> {
             proposals: Vec::new(),
             engine,
             handoff_channel: None,
+            catalogue: None,
             should_quit: false,
             last_error: None,
         }

@@ -35,7 +35,15 @@ pub const HELP: &[&str] = &[
     "  triggers                   fleet panel (rules + audit)",
     "  trigger on|off <rule-id>   enable/disable a trigger rule",
     "  log                        show the log buffer",
-    "  screen <name>              show a screen (overview|workflows|safety|log|fleet)",
+    "  catalogue <manifest> <facets>  load the boudoir catalogue + ardor facets",
+    "  entries                    catalogue browser (facets, filters, entries)",
+    "  filter genre=<g> anim=<a> lang=<l> mode=<m>   set facet filters (filter clear resets)",
+    "  detail <entry-id>          one catalogue entry in full",
+    "  pick <entry-id> [stack=<profile>] [anim=a,b]  compose a build configuration",
+    "  config                     show the composed build configuration",
+    "  catstate                   dump the catalogue browser state as JSON",
+    "  catrestore <json>          restore the catalogue browser state",
+    "  screen <name>              show a screen (overview|workflows|safety|log|fleet|catalogue)",
     "  quit                       exit",
 ];
 
@@ -139,6 +147,28 @@ pub fn execute_line<F: ArdorFacade>(app: &mut App<F>, line: &str) -> Vec<String>
         "triggers" | "fleet" => screens::fleet_lines(app),
         "trigger" => trigger_command(app, rest),
         "log" => screens::log_lines(app),
+        "catalogue" => catalogue_load_command(app, rest),
+        "entries" => screens::catalogue_lines(app),
+        "filter" => filter_command(app, rest),
+        "detail" => match &app.catalogue {
+            Some(browser) if !rest.is_empty() => browser.detail_lines(rest),
+            Some(_) => vec!["usage: detail <entry-id>".to_string()],
+            None => vec!["catalogue: not loaded".to_string()],
+        },
+        "pick" => pick_command(app, rest),
+        "config" => match app.catalogue.as_ref().and_then(|b| b.selected.clone()) {
+            Some(config) => {
+                vec![serde_json::to_string_pretty(&config).unwrap_or_else(|_| "?".to_string())]
+            }
+            None => vec!["no selection composed".to_string()],
+        },
+        "catstate" => match &app.catalogue {
+            Some(browser) => vec![
+                serde_json::to_string(&browser.state_json()).unwrap_or_else(|_| "?".to_string()),
+            ],
+            None => vec!["catalogue: not loaded".to_string()],
+        },
+        "catrestore" => catrestore_command(app, rest),
         "screen" => screen_command(app, rest),
         "quit" | "exit" => {
             app.should_quit = true;
@@ -205,6 +235,125 @@ fn trigger_command<F: ArdorFacade>(app: &mut App<F>, rest: &str) -> Vec<String> 
     }
 }
 
+fn catalogue_load_command<F: ArdorFacade>(app: &mut App<F>, rest: &str) -> Vec<String> {
+    let mut parts = rest.split_whitespace();
+    let (Some(manifest_path), Some(facets_path)) = (parts.next(), parts.next()) else {
+        return vec!["usage: catalogue <manifest-path> <facets-path>".to_string()];
+    };
+    let manifest = match std::fs::read_to_string(manifest_path) {
+        Ok(text) => text,
+        Err(e) => return vec![format!("catalogue: cannot read {manifest_path}: {e}")],
+    };
+    let facets = match std::fs::read_to_string(facets_path) {
+        Ok(text) => text,
+        Err(e) => return vec![format!("catalogue: cannot read {facets_path}: {e}")],
+    };
+    match crate::catalogue::Catalogue::load(&manifest, &facets) {
+        Ok(catalogue) => {
+            let summary = format!(
+                "catalogue loaded: {} entries, {} facets, {} stack profiles",
+                catalogue.entries.len(),
+                catalogue.facets.len(),
+                catalogue.profiles.len()
+            );
+            app.catalogue = Some(crate::catalogue::Browser::new(catalogue));
+            app.screen = Screen::Catalogue;
+            vec![summary]
+        }
+        Err(e) => vec![format!("catalogue refused: {e}")],
+    }
+}
+
+fn filter_command<F: ArdorFacade>(app: &mut App<F>, rest: &str) -> Vec<String> {
+    let Some(browser) = &mut app.catalogue else {
+        return vec!["catalogue: not loaded".to_string()];
+    };
+    if rest == "clear" {
+        browser.filters = crate::catalogue::Filters::default();
+        browser.cursor = 0;
+        return vec!["filters cleared".to_string()];
+    }
+    for pair in rest.split_whitespace() {
+        let Some((key, value)) = pair.split_once('=') else {
+            return vec![format!(
+                "usage: filter genre=<g> anim=<a> lang=<l> mode=<m>|clear (bad pair '{pair}')"
+            )];
+        };
+        match key {
+            "genre" => browser.filters.genre = Some(value.to_string()),
+            "anim" => browser.filters.animation = Some(value.to_string()),
+            "lang" => browser.filters.language = Some(value.to_string()),
+            "mode" => {
+                browser.filters.mode = match value {
+                    "single" => Some(crate::catalogue::StackMode::Single),
+                    "hybrid" => Some(crate::catalogue::StackMode::Hybrid),
+                    _ => return vec![format!("unknown stack mode: {value}")],
+                };
+            }
+            _ => return vec![format!("unknown filter axis: {key}")],
+        }
+    }
+    browser.cursor = 0;
+    vec![format!("entries ({}):", browser.visible().len())]
+}
+
+fn pick_command<F: ArdorFacade>(app: &mut App<F>, rest: &str) -> Vec<String> {
+    let Some(browser) = &mut app.catalogue else {
+        return vec!["catalogue: not loaded".to_string()];
+    };
+    let mut parts = rest.split_whitespace();
+    let Some(entry_id) = parts.next() else {
+        return vec!["usage: pick <entry-id> [stack=<profile>] [anim=a,b]".to_string()];
+    };
+    let mut stack: Option<String> = None;
+    let mut anim: Vec<String> = Vec::new();
+    for pair in parts {
+        match pair.split_once('=') {
+            Some(("stack", value)) => stack = Some(value.to_string()),
+            Some(("anim", value)) => {
+                anim = value.split(',').map(str::to_string).collect();
+            }
+            _ => {
+                return vec![format!(
+                    "usage: pick <entry-id> [stack=<profile>] [anim=a,b] (bad pair '{pair}')"
+                )];
+            }
+        }
+    }
+    if anim.is_empty() {
+        // Default: every category the facet serves.
+        match browser.catalogue.facet(entry_id) {
+            Some(facet) => anim = facet.animation.clone(),
+            None => {
+                return vec![format!(
+                    "CAT-SELECT-NOFACET: '{entry_id}' carries no game-making facet"
+                )];
+            }
+        }
+    }
+    match browser.select(entry_id, stack.as_deref(), &anim) {
+        Ok(config) => vec![
+            "selection composed:".to_string(),
+            serde_json::to_string_pretty(&config).unwrap_or_else(|_| "?".to_string()),
+        ],
+        Err(e) => vec![format!("selection refused: {e}")],
+    }
+}
+
+fn catrestore_command<F: ArdorFacade>(app: &mut App<F>, rest: &str) -> Vec<String> {
+    let Some(browser) = &mut app.catalogue else {
+        return vec!["catalogue: not loaded".to_string()];
+    };
+    let state: Value = match serde_json::from_str(rest) {
+        Ok(state) => state,
+        Err(e) => return vec![format!("catrestore: bad JSON: {e}")],
+    };
+    match browser.restore_state(&state) {
+        Ok(()) => vec!["catalogue state restored".to_string()],
+        Err(e) => vec![format!("catrestore refused: {e}")],
+    }
+}
+
 fn screen_command<F: ArdorFacade>(app: &mut App<F>, rest: &str) -> Vec<String> {
     let screen = match rest {
         "overview" => Screen::Overview,
@@ -212,7 +361,10 @@ fn screen_command<F: ArdorFacade>(app: &mut App<F>, rest: &str) -> Vec<String> {
         "safety" => Screen::Safety,
         "log" => Screen::Log,
         "fleet" => Screen::Fleet,
-        _ => return vec!["usage: screen overview|workflows|safety|log|fleet".to_string()],
+        "catalogue" => Screen::Catalogue,
+        _ => {
+            return vec!["usage: screen overview|workflows|safety|log|fleet|catalogue".to_string()];
+        }
     };
     app.screen = screen;
     screens::screen_lines(app)

@@ -49,7 +49,7 @@ pub fn render<F: ArdorFacade>(frame: &mut Frame, app: &App<F>) {
     let start = lines.len().saturating_sub(height.max(1));
     frame.render_widget(lines_widget(&lines[start..], app.screen.label()), chunks[1]);
     let footer = Paragraph::new(
-        "1-5 screens  tab next  j/k select  enter run  a approve  x abort  m mode  p project  r refresh  q quit",
+        "1-6 screens  tab next  j/k select  enter run  a approve  x abort  m mode  p project  r refresh  q quit",
     );
     frame.render_widget(footer, chunks[2]);
 }

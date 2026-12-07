@@ -2,7 +2,8 @@
 //! (an MCP stdio client spawning the ardor server), run.
 //!
 //! Usage: `ardor-tui [--server <path-to-ardor>] [--home <dir>]
-//! [--triggers <path>] [--fake] [--line]`
+//! [--triggers <path>] [--catalogue <manifest> --facets <path>]
+//! [--fake] [--line]`
 //!
 //! Full-screen ratatui runs where a TTY exists; otherwise (or
 //! with `--line`) the same app runs in line mode over
@@ -27,6 +28,8 @@ struct Args {
     server: String,
     home: Option<String>,
     triggers: Option<String>,
+    catalogue: Option<String>,
+    facets: Option<String>,
     fake: bool,
     line: bool,
 }
@@ -36,6 +39,8 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
         server: std::env::var("ARDOR_BIN").unwrap_or_else(|_| "ardor".to_string()),
         home: None,
         triggers: None,
+        catalogue: None,
+        facets: None,
         fake: false,
         line: false,
     };
@@ -54,6 +59,14 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
                 i += 1;
                 out.triggers = Some(args.get(i).ok_or("--triggers needs a path")?.clone());
             }
+            "--catalogue" => {
+                i += 1;
+                out.catalogue = Some(args.get(i).ok_or("--catalogue needs a path")?.clone());
+            }
+            "--facets" => {
+                i += 1;
+                out.facets = Some(args.get(i).ok_or("--facets needs a path")?.clone());
+            }
             "--fake" => out.fake = true,
             "--line" => out.line = true,
             other => return Err(format!("unknown argument: {other}")),
@@ -61,6 +74,25 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
         i += 1;
     }
     Ok(out)
+}
+
+/// Load the catalogue browser when both `--catalogue` and
+/// `--facets` are given; a lone flag is an error, neither is
+/// the ordinary console.
+fn apply_catalogue<F: ArdorFacade>(app: &mut App<F>, args: &Args) -> Result<(), String> {
+    match (&args.catalogue, &args.facets) {
+        (None, None) => Ok(()),
+        (Some(manifest_path), Some(facets_path)) => {
+            let manifest = std::fs::read_to_string(manifest_path)
+                .map_err(|e| format!("cannot read {manifest_path}: {e}"))?;
+            let facets = std::fs::read_to_string(facets_path)
+                .map_err(|e| format!("cannot read {facets_path}: {e}"))?;
+            let catalogue = ardor_tui::catalogue::Catalogue::load(&manifest, &facets)?;
+            app.catalogue = Some(ardor_tui::catalogue::Browser::new(catalogue));
+            Ok(())
+        }
+        _ => Err("--catalogue and --facets must be given together".to_string()),
+    }
 }
 
 fn load_engine(path: Option<&str>) -> Result<TriggerEngine, String> {
@@ -176,7 +208,7 @@ fn handle_key<F: ArdorFacade>(app: &mut App<F>, code: crossterm::event::KeyCode)
             app.should_quit = true;
             Vec::new()
         }
-        KeyCode::Char(c @ '1'..='5') => {
+        KeyCode::Char(c @ '1'..='6') => {
             app.screen = Screen::ALL[usize::from(c as u8 - b'1')];
             Vec::new()
         }
@@ -189,11 +221,25 @@ fn handle_key<F: ArdorFacade>(app: &mut App<F>, code: crossterm::event::KeyCode)
             Vec::new()
         }
         KeyCode::Char('j') | KeyCode::Down => {
+            if app.screen == Screen::Catalogue {
+                if let Some(browser) = &mut app.catalogue {
+                    let count = browser.visible().len().max(1);
+                    browser.cursor = (browser.cursor + 1) % count;
+                }
+                return;
+            }
             let count = workflows::catalogue().len();
             app.selected_workflow = (app.selected_workflow + 1) % count;
             Vec::new()
         }
         KeyCode::Char('k') | KeyCode::Up => {
+            if app.screen == Screen::Catalogue {
+                if let Some(browser) = &mut app.catalogue {
+                    let count = browser.visible().len().max(1);
+                    browser.cursor = (browser.cursor + count - 1) % count;
+                }
+                return;
+            }
             let count = workflows::catalogue().len();
             app.selected_workflow = (app.selected_workflow + count - 1) % count;
             Vec::new()
@@ -257,6 +303,10 @@ fn main() -> ExitCode {
     let use_line = args.line || !std::io::stdout().is_terminal();
     if args.fake {
         let mut app = App::new(demo_fake(), engine);
+        if let Err(e) = apply_catalogue(&mut app, &args) {
+            eprintln!("ardor-tui: catalogue: {e}");
+            return ExitCode::from(2);
+        }
         return if use_line {
             run_line_mode(&mut app)
         } else {
@@ -271,6 +321,10 @@ fn main() -> ExitCode {
         }
     };
     let mut app = App::new(facade, engine);
+    if let Err(e) = apply_catalogue(&mut app, &args) {
+        eprintln!("ardor-tui: catalogue: {e}");
+        return ExitCode::from(2);
+    }
     if use_line {
         run_line_mode(&mut app)
     } else {

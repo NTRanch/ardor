@@ -177,6 +177,16 @@ const PIN: &str = r#"{
    "table"
   ]
  },
+ "declare_age_gate": {
+  "properties": [
+   "age_gate",
+   "project"
+  ],
+  "required": [
+   "age_gate",
+   "project"
+  ]
+ },
  "declare_card_offer": {
   "properties": [
    "card_offer",
@@ -237,6 +247,16 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "declare_gallery": {
+  "properties": [
+   "gallery",
+   "project"
+  ],
+  "required": [
+   "gallery",
+   "project"
+  ]
+ },
  "declare_minigame": {
   "properties": [
    "minigame",
@@ -255,6 +275,16 @@ const PIN: &str = r#"{
   "required": [
    "project",
    "run_config"
+  ]
+ },
+ "declare_stage_gate": {
+  "properties": [
+   "project",
+   "stage_gate"
+  ],
+  "required": [
+   "project",
+   "stage_gate"
   ]
  },
  "declare_stat_block": {
@@ -285,6 +315,26 @@ const PIN: &str = r#"{
   "required": [
    "project",
    "threshold_events"
+  ]
+ },
+ "declare_unlock_chain": {
+  "properties": [
+   "project",
+   "unlock_chain"
+  ],
+  "required": [
+   "project",
+   "unlock_chain"
+  ]
+ },
+ "declare_unlock_gate": {
+  "properties": [
+   "project",
+   "unlock_gate"
+  ],
+  "required": [
+   "project",
+   "unlock_gate"
   ]
  },
  "declare_wave_table": {

@@ -14,6 +14,7 @@ pub mod contracts;
 pub mod convgraph;
 pub mod fill;
 pub mod gate;
+pub mod gates;
 pub mod genesis;
 pub mod guard;
 pub mod model;

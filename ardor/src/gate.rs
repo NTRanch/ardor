@@ -222,6 +222,21 @@ pub enum Op {
     DeclareChapterHand {
         chapter_hand: Value,
     },
+    DeclareUnlockGate {
+        unlock_gate: Value,
+    },
+    DeclareGallery {
+        gallery: Value,
+    },
+    DeclareUnlockChain {
+        unlock_chain: Value,
+    },
+    DeclareAgeGate {
+        age_gate: Value,
+    },
+    DeclareStageGate {
+        stage_gate: Value,
+    },
 }
 
 /// Which documents an approved operation changes (for the store's
@@ -286,7 +301,12 @@ fn changed_docs(op: &Op) -> Vec<&'static str> {
         | Op::DeclareCardOffer { .. }
         | Op::DeclareTextTable { .. }
         | Op::DeclareCardTable { .. }
-        | Op::DeclareChapterHand { .. } => vec!["systems"],
+        | Op::DeclareChapterHand { .. }
+        | Op::DeclareUnlockGate { .. }
+        | Op::DeclareGallery { .. }
+        | Op::DeclareUnlockChain { .. }
+        | Op::DeclareAgeGate { .. }
+        | Op::DeclareStageGate { .. } => vec!["systems"],
     }
 }
 
@@ -683,6 +703,17 @@ pub fn decide(state: &ProjectState, accounts: &Value, op: &Op) -> Result<(), Ref
         }
         Op::DeclareChapterHand { chapter_hand } => {
             crate::tables::decide(state, "chapter_hand", chapter_hand)
+        }
+        Op::DeclareUnlockGate { unlock_gate } => {
+            crate::gates::decide(state, "unlock_gate", unlock_gate)
+        }
+        Op::DeclareGallery { gallery } => crate::gates::decide(state, "gallery", gallery),
+        Op::DeclareUnlockChain { unlock_chain } => {
+            crate::gates::decide(state, "unlock_chain", unlock_chain)
+        }
+        Op::DeclareAgeGate { age_gate } => crate::gates::decide(state, "age_gate", age_gate),
+        Op::DeclareStageGate { stage_gate } => {
+            crate::gates::decide(state, "stage_gate", stage_gate)
         }
         Op::SetReactionProfile {
             character_id,
@@ -1245,6 +1276,17 @@ pub fn apply(state: &mut ProjectState, op: Op) -> Vec<&'static str> {
         }
         Op::DeclareChapterHand { chapter_hand } => {
             crate::tables::apply(state, "chapter_hand", chapter_hand)
+        }
+        Op::DeclareUnlockGate { unlock_gate } => {
+            crate::gates::apply(state, "unlock_gate", unlock_gate)
+        }
+        Op::DeclareGallery { gallery } => crate::gates::apply(state, "gallery", gallery),
+        Op::DeclareUnlockChain { unlock_chain } => {
+            crate::gates::apply(state, "unlock_chain", unlock_chain)
+        }
+        Op::DeclareAgeGate { age_gate } => crate::gates::apply(state, "age_gate", age_gate),
+        Op::DeclareStageGate { stage_gate } => {
+            crate::gates::apply(state, "stage_gate", stage_gate)
         }
         Op::SetReactionProfile {
             character_id,

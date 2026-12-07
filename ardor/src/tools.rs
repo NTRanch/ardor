@@ -921,6 +921,64 @@ fn declare_chapter_hand(store: &mut Store, args: &Value) -> R<Value> {
     typed_table(store, args, "chapter_hand", "chapter_hand")
 }
 
+// ---------- group 3: typed-form gates & galleries (Lane E) ----------
+
+/// One typed-form gate write, shared by the five forms:
+/// structural validation (params) in `gates::validate`, then
+/// the gate's semantic decision, then apply + save through
+/// `gated_write` — a refusal leaves state byte-identical.
+fn gated_form(store: &mut Store, args: &Value, kind: &str, payload_key: &str) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let payload = req_obj(&map, payload_key)?;
+    crate::gates::validate(kind, &payload).map_err(ToolFailure::params)?;
+    let id = payload["id"].as_str().unwrap_or("").to_string();
+    let op = match kind {
+        "unlock_gate" => Op::DeclareUnlockGate {
+            unlock_gate: payload.clone(),
+        },
+        "gallery" => Op::DeclareGallery {
+            gallery: payload.clone(),
+        },
+        "unlock_chain" => Op::DeclareUnlockChain {
+            unlock_chain: payload.clone(),
+        },
+        "age_gate" => Op::DeclareAgeGate {
+            age_gate: payload.clone(),
+        },
+        "stage_gate" => Op::DeclareStageGate {
+            stage_gate: payload.clone(),
+        },
+        _ => unreachable!("unknown typed-gate kind"),
+    };
+    gated_write(store, &mut state, op)?;
+    let stored = find_by_id(state.doc("systems"), crate::gates::array_name(kind), &id).cloned();
+    let mut out = Map::new();
+    out.insert("project".to_string(), json!(state.slug));
+    out.insert(kind.to_string(), json!(stored));
+    Ok(Value::Object(out))
+}
+
+fn declare_unlock_gate(store: &mut Store, args: &Value) -> R<Value> {
+    gated_form(store, args, "unlock_gate", "unlock_gate")
+}
+
+fn declare_gallery(store: &mut Store, args: &Value) -> R<Value> {
+    gated_form(store, args, "gallery", "gallery")
+}
+
+fn declare_unlock_chain(store: &mut Store, args: &Value) -> R<Value> {
+    gated_form(store, args, "unlock_chain", "unlock_chain")
+}
+
+fn declare_age_gate(store: &mut Store, args: &Value) -> R<Value> {
+    gated_form(store, args, "age_gate", "age_gate")
+}
+
+fn declare_stage_gate(store: &mut Store, args: &Value) -> R<Value> {
+    gated_form(store, args, "stage_gate", "stage_gate")
+}
+
 // ---------- group 4: reaction profiles (dialogue lives in group 3) ----------
 
 fn set_reaction_profile(store: &mut Store, args: &Value) -> R<Value> {
@@ -3175,6 +3233,11 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "declare_text_table" => declare_text_table(store, arguments),
         "declare_threshold_events" => declare_threshold_events(store, arguments),
         "declare_wave_table" => declare_wave_table(store, arguments),
+        "declare_age_gate" => declare_age_gate(store, arguments),
+        "declare_gallery" => declare_gallery(store, arguments),
+        "declare_stage_gate" => declare_stage_gate(store, arguments),
+        "declare_unlock_chain" => declare_unlock_chain(store, arguments),
+        "declare_unlock_gate" => declare_unlock_gate(store, arguments),
         "upsert_schedule" => upsert_schedule(store, arguments),
         "upsert_timetable" => upsert_timetable(store, arguments),
         // group 2: cast and canon

@@ -394,6 +394,40 @@ fn build_contracts() -> Vec<ToolContract> {
                 &["project", "chapter_hand"],
             ),
         ),
+        (
+            "declare_unlock_gate",
+            "Declare an unlock gate (typed form, group 3): a closed membership list of subjects gated by conditions over declared state fields — a condition names a declared flag (is_true / is_false) or a stat in a declared stat block (at_least / at_most / equals with a numeric value). A condition naming an undeclared state field is refused (undeclared_state_field). This is the gate shape galleries and unlock chains compose.",
+            schema(
+                &[project(), ("unlock_gate", o())],
+                &["project", "unlock_gate"],
+            ),
+        ),
+        (
+            "declare_gallery",
+            "Declare a condition-gated collection gallery (typed form, group 3): entries each carrying conditions in the unlock-gate shape over declared state fields, plus an optional gate naming a declared unlock gate that applies to the whole gallery. A condition naming an undeclared state field is refused (undeclared_state_field); an undeclared composed gate is refused (unknown_unlock_gate).",
+            schema(&[project(), ("gallery", o())], &["project", "gallery"]),
+        ),
+        (
+            "declare_unlock_chain",
+            "Declare a sequential unlock chain (typed form, group 3): one shared lock key and at least two stages in sequence, each with its own unlock key and an optional destination resolving to a graph node. Lock and unlock keys must be declared flags — a stage whose key is missing breaks the chain and is refused (chain_key_missing). An optional gate composes a declared unlock gate.",
+            schema(
+                &[project(), ("unlock_chain", o())],
+                &["project", "unlock_chain"],
+            ),
+        ),
+        (
+            "declare_age_gate",
+            "Declare a character-level age gate (typed form, group 3): the character-level counterpart to the project age-gate invariant. Carries a birthdate (a real calendar date, leap years honoured; omitted birthdate defaults to as_of minus 21 years), an optional as_of date (default today), and a min_age (default 21) that may not be set below the floor of 18 (age_floor_below_minimum). A character younger than min_age at as_of is refused (age_below_gate).",
+            schema(&[project(), ("age_gate", o())], &["project", "age_gate"]),
+        ),
+        (
+            "declare_stage_gate",
+            "Declare a per-character stage gate (typed form, group 3): a character's level variable — a stat in a declared stat block — gates stage switches through a level-to-stage mapping whose min_level values are strictly increasing and whose stage targets resolve to graph nodes.",
+            schema(
+                &[project(), ("stage_gate", o())],
+                &["project", "stage_gate"],
+            ),
+        ),
         // group 4: reaction profiles
         (
             "set_reaction_profile",

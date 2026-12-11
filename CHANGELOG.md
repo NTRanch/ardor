@@ -1,5 +1,9 @@
 # Changelog — Ardor
 
+## Unreleased — 2026-12-11
+
+- Fleet shape cure (2026-12-11): canonical Apache-2.0 LICENSE (holder: Nice Thoughts Ranch); agent-card invocation now names the /opt install path of record; identity stamps restamped to the landing commit.
+
 ## 1.2.0 — 2026-11-30
 
 - **Portrait-lock registry (M-1)** — five tools generalize the

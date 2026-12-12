@@ -100,3 +100,5 @@ Curated 2026-10-28 (D-313 Phase 0 — NTRanch four → 1.0 program): canonical t
 - [x] R-605 ardor 1.0.0 published to crates.io under the NTRanch account
   - verify: curl -sf -H "User-Agent: bloch-roadmap" https://crates.io/api/v1/crates/ardor/1.0.0 -o /dev/null
   - evidence: 1 verify commands, all exit 0 at 2026-10-29T05:37:43Z
+- [ ] R-901 Boundary gate adopted in the ardor character pipeline: every persona ardor ships carries a boundary card (skill local-boundary-card) that passes card_check, and the boundary gate runs after the identity and expression gates, before keeper promotion or deployment (Vase Test DESIGN.md section 2.5)
+  - verify: test -f .ai/memory/evidence/boundary-gate-first-run.md

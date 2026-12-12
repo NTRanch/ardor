@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The twenty tool groups (112 tools)
+## The twenty-one tool groups (118 tools)
 
 The census of record is the contract table in
 `src/contracts.rs`: one table drives both the advertised
@@ -160,6 +160,22 @@ updating them by hand.
    `loc_ocr_image`, `loc_image_pipeline_job`,
    `loc_artifact_register`, `loc_pack_xunity`,
    `loc_coverage`).
+
+22. **Scene building (3D)** — server-held `scene-3d/1`
+   documents (torogao's hierarchical scene format: piece /
+   character / light / camera / anchor nodes under one
+   active camera): open or instantiate a shipped scaffold
+   (`staging-lounge`, `tutorial-overlay` in
+   `ardor/scaffolds/`, with `ardor-build-config/1`
+   instantiation configs), apply named edits as data
+   (validated before commit), fail-closed document checks
+   with structured findings, and Tasks-backed build jobs
+   whose `render_still` step runs a configured local
+   renderer command and degrades honestly in-band when
+   none is configured. Ardor builds the document; it does
+   not render (`scene_build_open`, `scene_build_apply`,
+   `scene_build_check`, `scene_build_job`,
+   `scene_build_job_status`, `scene_build_job_result`).
 
 ## The write gate
 

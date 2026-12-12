@@ -956,6 +956,58 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "scene_build_apply": {
+  "properties": [
+   "edit",
+   "scene"
+  ],
+  "required": [
+   "edit",
+   "scene"
+  ]
+ },
+ "scene_build_check": {
+  "properties": [
+   "document",
+   "scene"
+  ],
+  "required": []
+ },
+ "scene_build_job": {
+  "properties": [
+   "scene",
+   "steps"
+  ],
+  "required": [
+   "scene"
+  ]
+ },
+ "scene_build_job_result": {
+  "properties": [
+   "job_id"
+  ],
+  "required": [
+   "job_id"
+  ]
+ },
+ "scene_build_job_status": {
+  "properties": [
+   "job_id"
+  ],
+  "required": [
+   "job_id"
+  ]
+ },
+ "scene_build_open": {
+  "properties": [
+   "document",
+   "params",
+   "scaffold",
+   "scene",
+   "title"
+  ],
+  "required": []
+ },
  "set_reaction_profile": {
   "properties": [
    "character",

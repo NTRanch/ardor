@@ -3717,6 +3717,332 @@ fn loc_coverage(store: &mut Store, args: &Value) -> R<Value> {
     Ok(out)
 }
 
+// ---------- group 22: scene building (3D) ----------
+// Server-held scene-3d/1 documents (ardor validates and
+// builds the document; it does not render). Domain failures
+// ride the stable codes scene_not_found, scene_invalid,
+// scene_edit_refused, scene_scaffold_unknown,
+// scene_engine_config_refused, scene_job_not_found,
+// scene_task_failed, scene_engine_failed.
+
+fn scene_load(store: &Store, map: &Map<String, Value>) -> R<(String, Value)> {
+    let id = req_id(map, "scene")?;
+    let doc = store.load_scene_doc(&id)?;
+    Ok((id, doc))
+}
+
+fn scene_save(store: &Store, doc: &Value) -> R<()> {
+    store.save_scene_doc(doc)?;
+    Ok(())
+}
+
+fn scene_open(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let scaffold = opt_str(&map, "scaffold");
+    let scene_id = match opt_str(&map, "scene") {
+        Some(id) => {
+            if !crate::model::is_valid_id(&id) {
+                return Err(ToolFailure::params(format!(
+                    "argument scene must be a lowercase slug: {id}"
+                )));
+            }
+            id
+        }
+        None => match &scaffold {
+            Some(name) => name.clone(),
+            None => {
+                return Err(ToolFailure::params(
+                    "scene_build_open requires 'scene' or 'scaffold'",
+                ));
+            }
+        },
+    };
+    // An explicit document or a scaffold always (re)authors
+    // the scene; a bare open returns what is already held.
+    if scaffold.is_none()
+        && map.get("document").is_none()
+        && let Ok(doc) = store.load_scene_doc(&scene_id)
+    {
+        return Ok(json!({
+            "scene": scene_id,
+            "handle": scene_id,
+            "created": false,
+            "valid": crate::scenebuild::validate(&doc).is_empty(),
+            "summary": crate::scenebuild::summary(&doc),
+        }));
+    }
+    let mut doc = if let Some(name) = &scaffold {
+        let Some(template) = crate::scenebuild::scaffold_template(name) else {
+            return Err(ToolFailure::domain(
+                "scene_scaffold_unknown",
+                format!(
+                    "no scaffold named {name} (shipped: {})",
+                    crate::scenebuild::SCAFFOLDS.join(", ")
+                ),
+            ));
+        };
+        let params = opt_obj(&map, "params").unwrap_or_else(|| json!({}));
+        let Some(params_obj) = params.as_object() else {
+            return Err(ToolFailure::params("params must be an object"));
+        };
+        let mut doc = crate::scenebuild::instantiate(&template, params_obj)
+            .map_err(|e| ToolFailure::domain("scene_invalid", e))?;
+        doc["id"] = json!(scene_id);
+        if let Some(title) = opt_str(&map, "title") {
+            doc["title"] = json!(title);
+        }
+        doc
+    } else if let Some(document) = map.get("document") {
+        let mut doc = document.clone();
+        doc["id"] = json!(scene_id);
+        doc
+    } else {
+        let title = opt_str(&map, "title").unwrap_or_else(|| scene_id.clone());
+        crate::scenebuild::blank_scene(&scene_id, &title)
+    };
+    if doc.get("jobs").is_none() {
+        doc["jobs"] = json!([]);
+    }
+    let findings = crate::scenebuild::validate(&doc);
+    if !findings.is_empty() {
+        return Err(ToolFailure::domain(
+            "scene_invalid",
+            format!(
+                "scene document does not validate: {}",
+                findings
+                    .iter()
+                    .filter_map(|f| f["message"].as_str())
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ),
+        ));
+    }
+    scene_save(store, &doc)?;
+    Ok(json!({
+        "scene": scene_id,
+        "handle": scene_id,
+        "created": true,
+        "valid": true,
+        "scaffold": scaffold,
+        "summary": crate::scenebuild::summary(&doc),
+        "document_sha256": crate::model::sha256_hex(&crate::model::canonical(&doc)),
+    }))
+}
+
+fn scene_build_apply(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, mut doc) = scene_load(store, &map)?;
+    let edit = req_obj(&map, "edit")?;
+    let receipt = crate::scenebuild::apply_edit(&mut doc, &edit)
+        .map_err(|e| ToolFailure::domain("scene_edit_refused", e))?;
+    scene_save(store, &doc)?;
+    Ok(json!({
+        "scene": id,
+        "edit": receipt,
+        "summary": crate::scenebuild::summary(&doc),
+    }))
+}
+
+fn scene_build_check(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let doc = if let Some(document) = map.get("document") {
+        document.clone()
+    } else {
+        let (_id, doc) = scene_load(store, &map)?;
+        doc
+    };
+    let findings = crate::scenebuild::validate(&doc);
+    Ok(json!({
+        "scene": doc.get("id"),
+        "valid": findings.is_empty(),
+        "findings": findings,
+        "summary": crate::scenebuild::summary(&doc),
+    }))
+}
+
+fn scene_render_config(store: &Store) -> R<crate::scenebuild::RenderConfig> {
+    match store.load_scene_engines_text()? {
+        None => Ok(crate::scenebuild::RenderConfig::default()),
+        Some(text) => crate::scenebuild::parse_render_config(&text)
+            .map_err(|e| ToolFailure::domain("scene_engine_config_refused", e)),
+    }
+}
+
+fn scene_build_job(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, mut doc) = scene_load(store, &map)?;
+    let steps: Vec<String> = match map.get("steps") {
+        None => crate::scenebuild::JOB_STEPS
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+        Some(Value::Array(items)) => {
+            let mut out = Vec::new();
+            for item in items {
+                let Some(step) = item.as_str() else {
+                    return Err(ToolFailure::params("steps must be strings"));
+                };
+                if !crate::scenebuild::JOB_STEPS.contains(&step) {
+                    return Err(ToolFailure::params(format!(
+                        "unknown scene build step: {step} (known: {})",
+                        crate::scenebuild::JOB_STEPS.join(", ")
+                    )));
+                }
+                out.push(step.to_string());
+            }
+            out
+        }
+        Some(_) => return Err(ToolFailure::params("steps must be an array")),
+    };
+    // Handle before work (inherited Tasks core): the handle
+    // exists and is persisted before any step runs, and the
+    // job id rides in the ordinary result (in-band
+    // degradation for clients that did not negotiate Tasks).
+    let mut tasks = store.load_task_store()?;
+    let job_id = tasks.create("scene_build_job");
+    tasks
+        .set_stage(&job_id, "queued")
+        .map_err(|e| ToolFailure::domain("scene_task_failed", e))?;
+    store.save_task_store(&tasks)?;
+    let mut step_results: Vec<Value> = Vec::new();
+    let mut degraded = false;
+    let mut failure: Option<String> = None;
+    for step in &steps {
+        match step.as_str() {
+            "validate" => {
+                let findings = crate::scenebuild::validate(&doc);
+                if findings.is_empty() {
+                    step_results.push(json!({"step": "validate", "status": "completed"}));
+                } else {
+                    step_results.push(json!({
+                        "step": "validate", "status": "failed", "findings": findings,
+                    }));
+                    failure = Some("scene document does not validate".to_string());
+                    break;
+                }
+            }
+            "render_still" => {
+                let config = scene_render_config(store)?;
+                match config.command {
+                    None => {
+                        // Honest in-band degradation: no
+                        // renderer is configured, so no frame
+                        // exists and the step says so.
+                        degraded = true;
+                        step_results.push(json!({
+                            "step": "render_still",
+                            "status": "degraded",
+                            "reason": "renderer_unconfigured",
+                            "detail": "no still renderer configured in scene-engines.json; the torogao scene3d-still/env-still command is operator configuration, not a dependency",
+                        }));
+                    }
+                    Some(command) => {
+                        let export = store.scene_export_path(&id);
+                        if let Some(parent) = export.parent() {
+                            let _ = std::fs::create_dir_all(parent);
+                        }
+                        let text =
+                            serde_json::to_string_pretty(&doc).expect("scene document serializes");
+                        std::fs::write(&export, format!("{text}\n")).map_err(|e| {
+                            ToolFailure::domain(
+                                "scene_engine_failed",
+                                format!("cannot export scene document: {e}"),
+                            )
+                        })?;
+                        let out_path = export.with_extension("still.txt");
+                        match crate::scenebuild::run_render(
+                            &command,
+                            &id,
+                            &export.display().to_string(),
+                            &out_path.display().to_string(),
+                        ) {
+                            Ok(stdout) => step_results.push(json!({
+                                "step": "render_still",
+                                "status": "completed",
+                                "output": stdout.trim(),
+                                "out": out_path.display().to_string(),
+                            })),
+                            Err(e) => {
+                                step_results.push(json!({
+                                    "step": "render_still", "status": "failed", "error": e,
+                                }));
+                                failure = Some(e);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            _ => unreachable!("steps validated above"),
+        }
+    }
+    let mut tasks = store.load_task_store()?;
+    let status = if failure.is_some() {
+        "failed"
+    } else {
+        "completed"
+    };
+    let result = json!({
+        "job_id": job_id,
+        "scene": id,
+        "steps": step_results,
+        "status": status,
+        "degraded": degraded,
+    });
+    match &failure {
+        None => tasks
+            .complete(&job_id, result.to_string())
+            .map_err(|e| ToolFailure::domain("scene_task_failed", e))?,
+        Some(e) => tasks
+            .fail(&job_id, e.clone())
+            .map_err(|e2| ToolFailure::domain("scene_task_failed", e2))?,
+    }
+    store.save_task_store(&tasks)?;
+    crate::loc::array_mut(&mut doc, "jobs").push(json!({
+        "job_id": job_id,
+        "kind": "scene_build",
+        "status": status,
+        "degraded": degraded,
+    }));
+    scene_save(store, &doc)?;
+    Ok(result)
+}
+
+fn scene_find_job(store: &Store, map: &Map<String, Value>) -> R<(String, Value)> {
+    let job_id = req_str(map, "job_id")?;
+    let tasks = store.load_task_store()?;
+    if let Some(task) = tasks.get(&job_id) {
+        return Ok((job_id.clone(), task.status_view()));
+    }
+    Err(ToolFailure::domain(
+        "scene_job_not_found",
+        format!("no job {job_id} in the task store"),
+    ))
+}
+
+fn scene_build_job_status(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (job_id, view) = scene_find_job(store, &map)?;
+    Ok(json!({
+        "job_id": job_id,
+        "status": view["status"],
+        "stage": view["stage"],
+        "terminal": view["terminal"],
+        "view": view,
+    }))
+}
+
+fn scene_build_job_result(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (job_id, view) = scene_find_job(store, &map)?;
+    Ok(json!({
+        "job_id": job_id,
+        "status": view["status"],
+        "result": view["result"],
+        "error": view["error"],
+    }))
+}
+
 // ---------- dispatch ----------
 
 /// Route one tool call. Unknown tools are params errors, as in
@@ -3735,6 +4061,13 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
     };
     strict_object(arguments, &contract.allowed())?;
     match name {
+        // group 22: scene building (3D)
+        "scene_build_open" => scene_open(store, arguments),
+        "scene_build_apply" => scene_build_apply(store, arguments),
+        "scene_build_check" => scene_build_check(store, arguments),
+        "scene_build_job" => scene_build_job(store, arguments),
+        "scene_build_job_status" => scene_build_job_status(store, arguments),
+        "scene_build_job_result" => scene_build_job_result(store, arguments),
         // group 21: localization
         "loc_open" => loc_open(store, arguments),
         "loc_intake_cue" => loc_intake_cue(store, arguments),

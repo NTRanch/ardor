@@ -1237,6 +1237,52 @@ fn build_contracts() -> Vec<ToolContract> {
                 &["workspace"],
             ),
         ),
+        // group 22: scene building (3D) — server-held
+        // scene-3d/1 documents: open, edit-as-data, fail-closed
+        // validation, and Tasks-backed build jobs whose
+        // render_still step runs a CONFIGURED local command
+        // (scene-engines.json) and degrades in-band when none
+        // is configured. Ardor builds the document; it does
+        // not render.
+        (
+            "scene_build_open",
+            "Open a scene-3d/1 document in the project store: create a blank scene, instantiate a shipped scaffold (staging-lounge, tutorial-overlay) with named parameter substitution, or author from an explicit document. The document validates fail-closed before it lands; a refused document leaves the store untouched. Returns the scene handle plus a summary. Reopening a held scene returns it unchanged.",
+            schema(
+                &[
+                    ("scene", s_max(64)),
+                    ("scaffold", en(&["staging-lounge", "tutorial-overlay"])),
+                    ("title", s()),
+                    ("params", o()),
+                    ("document", o()),
+                ],
+                &[],
+            ),
+        ),
+        (
+            "scene_build_apply",
+            "Apply one named edit to a held scene-3d/1 document, as data: add_node, remove_node, reparent, set_transform, set_light, set_camera, set_active_camera. The edit applies to a copy and commits only when the result validates clean — a refused edit (parent cycle, unknown node, invalid light/camera parameters) leaves the stored document byte-identical.",
+            schema(&[("scene", s_max(64)), ("edit", o())], &["scene", "edit"]),
+        ),
+        (
+            "scene_build_check",
+            "Fail-closed validation of a held scene (by id) or an explicit document against the scene-3d/1 contract: unknown node kinds, duplicate ids, unknown parents, parent cycles, missing or non-camera active camera, out-of-range light and camera parameters. Returns structured findings, never panics.",
+            schema(&[("scene", s_max(64)), ("document", o())], &[]),
+        ),
+        (
+            "scene_build_job",
+            "Submit a scene build as a job on the shared MCP Tasks store: a handle is created before the work runs and the job id rides in the ordinary result (in-band degradation). Steps as data: validate, then render_still via the configured local still-renderer command in scene-engines.json (the torogao scene3d-still/env-still path is configuration, not a dependency). With no renderer configured the render step degrades honestly in-band — the job completes marked degraded, never with a fake frame.",
+            schema(&[("scene", s_max(64)), ("steps", a())], &["scene"]),
+        ),
+        (
+            "scene_build_job_status",
+            "In-band status view of one scene build job in the Tasks store (any client, Tasks-negotiating or not): status, stage, terminal flag.",
+            schema(&[("job_id", s())], &["job_id"]),
+        ),
+        (
+            "scene_build_job_result",
+            "In-band result of one scene build job in the Tasks store: the completed job's step results, or its error, or its live status while it runs.",
+            schema(&[("job_id", s())], &["job_id"]),
+        ),
     ];
     specs
         .into_iter()

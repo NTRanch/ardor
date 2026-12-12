@@ -509,6 +509,13 @@ const PIN: &str = r#"{
    "workspace"
   ]
  },
+ "loc_intake_scan": {
+  "properties": [
+   "spool_dir",
+   "work_dir"
+  ],
+  "required": []
+ },
  "loc_inventory": {
   "properties": [
    "carrier",

@@ -2918,6 +2918,21 @@ fn loc_open(store: &mut Store, args: &Value) -> R<Value> {
     }))
 }
 
+// ---------- group 21: fathom cue spool intake (the join) ----------
+
+fn loc_intake_scan(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let spool_dir = match opt_str(&map, "spool_dir") {
+        Some(dir) => std::path::PathBuf::from(dir),
+        None => store.root().join("translation-cues"),
+    };
+    let work_dir = match opt_str(&map, "work_dir") {
+        Some(dir) => std::path::PathBuf::from(dir),
+        None => store.root().join("translation-work"),
+    };
+    Ok(crate::localization_intake::scan(&spool_dir, &work_dir))
+}
+
 fn loc_intake_cue(store: &mut Store, args: &Value) -> R<Value> {
     let map = args_object(args)?;
     let (id, mut ws) = loc_load(store, &map)?;
@@ -3737,6 +3752,8 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
     match name {
         // group 21: localization
         "loc_open" => loc_open(store, arguments),
+        "loc_intake_scan" => loc_intake_scan(store, arguments),
+
         "loc_intake_cue" => loc_intake_cue(store, arguments),
         "loc_census" => loc_census(store, arguments),
         "loc_inventory_import" => loc_inventory_import(store, arguments),

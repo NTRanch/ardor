@@ -1106,6 +1106,11 @@ fn build_contracts() -> Vec<ToolContract> {
             ),
         ),
         (
+            "loc_intake_scan",
+            "Scan the fathom translation-cue spool ($XDG_DATA_HOME/ardor/translation-cues/ by default, cue-<line>-<slug>.json files) and materialize one ardor-translation-work/1 work item per valid cue (format fathom-translation-cue/1 exact, required fields present, s3_status CLEARED, cue_id recomputed and matched -- an integrity failure is refused by name). Work items land in the shared translation-work store at intake/census-pending; the intake NEVER auto-starts translation. Optional spool_dir / work_dir override the defaults under the server home. Returns ingested, already_present, conflicts, and refused (file + code + message each); same cue_id is already_present and a different cue_id for a slug is a conflict -- existing work items are never overwritten.",
+            schema(&[("spool_dir", s()), ("work_dir", s())], &[]),
+        ),
+        (
             "loc_census",
             "Filesystem text-carrier census over a build root (the workspace's root, an explicit root, or a cue's placed_path — which advances that cue's stage to censused): Managed/*.dll assemblies, *_Data/*.assets + .resS serialized assets, loose text files, texture-bearing files — classified, counted, and totalled in bytes, with the engine fingerprint. Classifies and counts only; it does not parse Unity serialization.",
             schema(

@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The nineteen tool groups (95 tools)
+## The twenty tool groups (112 tools)
 
 The census of record is the contract table in
 `src/contracts.rs`: one table drives both the advertised
@@ -141,6 +141,25 @@ updating them by hand.
    (`photo_score_submission`, `exploration_economy_plan`,
    `race_run_sequence`, `conversion_plan`,
    `minigame_autoclear`).
+
+21. **Localization** — server-held workspaces over a game
+   build root: the fathom-cue intake (idempotent, census-
+   pending, never auto-starting), the filesystem carrier
+   census, the string inventory with carrier/scope tags, the
+   locked glossary, translation and image-pipeline jobs on
+   the MCP Tasks store via configured LOCAL engine commands
+   only (http(s) endpoints are refused at config load),
+   OCR with its UNVERIFIED hallucination gate, the artifact
+   ledger, XUnity pack assembly (reviewed by default, live
+   MT off), and coverage verification with template-integrity
+   defects (`loc_open`, `loc_intake_cue`, `loc_census`,
+   `loc_inventory_import`, `loc_inventory`,
+   `loc_glossary_set`, `loc_glossary_check`,
+   `loc_translate_job`, `loc_job_status`, `loc_job_result`,
+   `loc_translation_set`, `loc_translations_import`,
+   `loc_ocr_image`, `loc_image_pipeline_job`,
+   `loc_artifact_register`, `loc_pack_xunity`,
+   `loc_coverage`).
 
 ## The write gate
 

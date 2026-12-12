@@ -1047,7 +1047,10 @@ fn build_contracts() -> Vec<ToolContract> {
         (
             "conversion_plan",
             "Two-phase resource conversion (read-only): apply conversion recipes in authored order against the phase-1 inventory (e.g. combat loot); each recipe runs as many full times as its inputs allow, consumes them, and adds outputs that may feed later recipes. Returns per-recipe runs, remaining inventory, and revenue.",
-            schema(&[("inventory", o()), ("recipes", a())], &["inventory", "recipes"]),
+            schema(
+                &[("inventory", o()), ("recipes", a())],
+                &["inventory", "recipes"],
+            ),
         ),
         (
             "minigame_autoclear",
@@ -1061,6 +1064,177 @@ fn build_contracts() -> Vec<ToolContract> {
                     ("cap", i64()),
                 ],
                 &["minigame", "manual_plays", "best_record"],
+            ),
+        ),
+        // group 21: localization — server-held workspaces over
+        // a game build root: carrier census, string inventory,
+        // glossary, local-engine translation/OCR jobs on the
+        // Tasks store, XUnity pack assembly, coverage. Engines
+        // are configured LOCAL commands only (design §1.4 fence).
+        (
+            "loc_open",
+            "Open a localization workspace over a game build root: records the engine fingerprint (Unity Mono / Unity IL2CPP / Unity / other) from build evidence and holds census, inventory, glossary, translations, image and artifact ledgers, and jobs server-side under the workspace id. Reopening an existing workspace refreshes the root and fingerprint and keeps its ledgers.",
+            schema(
+                &[("workspace", s_max(64)), ("build_root", s())],
+                &["build_root"],
+            ),
+        ),
+        (
+            "loc_intake_cue",
+            "Register a fathom extraction-close cue as a census-pending work item in the workspace (design §2.4): programme, line, slug, placed_path, census summary, engine fingerprint, s3_status. Idempotent per (programme, line) — a replay returns the existing item unchanged. Backed by the Tasks store; NEVER auto-starts census, translation, or any job.",
+            schema(
+                &[
+                    ("workspace", s_max(64)),
+                    ("programme", s()),
+                    ("line", i64()),
+                    ("slug", s()),
+                    ("placed_path", s()),
+                    ("census", o()),
+                    ("engine", s()),
+                    ("s3_status", s()),
+                ],
+                &[
+                    "workspace",
+                    "programme",
+                    "line",
+                    "slug",
+                    "placed_path",
+                    "census",
+                    "engine",
+                    "s3_status",
+                ],
+            ),
+        ),
+        (
+            "loc_census",
+            "Filesystem text-carrier census over a build root (the workspace's root, an explicit root, or a cue's placed_path — which advances that cue's stage to censused): Managed/*.dll assemblies, *_Data/*.assets + .resS serialized assets, loose text files, texture-bearing files — classified, counted, and totalled in bytes, with the engine fingerprint. Classifies and counts only; it does not parse Unity serialization.",
+            schema(
+                &[("workspace", s_max(64)), ("root", s()), ("cue_id", s())],
+                &["workspace"],
+            ),
+        ),
+        (
+            "loc_inventory_import",
+            "Import a string-inventory workbook (script-produced JSON): entries {id, source, carrier, scope, object_path, occurrences}. The whole workbook validates before anything lands; re-import refreshes source-side fields and keeps each entry's translation state. Returns reconciling totals by carrier, scope and status.",
+            schema(
+                &[("workspace", s_max(64)), ("entries", a())],
+                &["workspace", "entries"],
+            ),
+        ),
+        (
+            "loc_inventory",
+            "Inventory totals plus a slice of the entries, optionally filtered by carrier, scope, or translation status (missing / draft / reviewed).",
+            schema(
+                &[
+                    ("workspace", s_max(64)),
+                    ("carrier", s()),
+                    ("scope", s()),
+                    ("status", en(&["missing", "draft", "reviewed"])),
+                ],
+                &["workspace"],
+            ),
+        ),
+        (
+            "loc_glossary_set",
+            "Lock glossary entries into the workspace: {source, target, note} — the source term's one sanctioned target rendering. Upserts by source term.",
+            schema(
+                &[("workspace", s_max(64)), ("entries", a())],
+                &["workspace", "entries"],
+            ),
+        ),
+        (
+            "loc_glossary_check",
+            "Scan translated inventory entries against the locked glossary: every entry whose source contains a glossary term but whose target lacks the sanctioned rendering is a named violation. Verdict pass/fail rides back with the violations.",
+            schema(&[("workspace", s_max(64))], &["workspace"]),
+        ),
+        (
+            "loc_translate_job",
+            "Translation job over the workspace's untranslated entries (optionally one scope) via a configured LOCAL engine command (stdin/stdout line protocol: id<TAB>source -> id<TAB>target). A Tasks handle is created before the work runs and the job id rides in the ordinary result (in-band degradation). Engine output lands as DRAFT only — never reviewed. An unconfigured or non-translate engine is a named refusal.",
+            schema(
+                &[("workspace", s_max(64)), ("engine", s()), ("scope", s())],
+                &["workspace", "engine"],
+            ),
+        ),
+        (
+            "loc_job_status",
+            "In-band status view of one job in the Tasks store (any client, Tasks-negotiating or not): status, stage, terminal flag. The workspace argument also searches that workspace's own job and cue records.",
+            schema(&[("workspace", s_max(64)), ("job_id", s())], &["job_id"]),
+        ),
+        (
+            "loc_job_result",
+            "In-band result of one job in the Tasks store: the completed job's result payload, or its error, or its live status while it runs.",
+            schema(&[("workspace", s_max(64)), ("job_id", s())], &["job_id"]),
+        ),
+        (
+            "loc_translation_set",
+            "Set one inventory entry's translation. reviewed=true marks it REVIEWED — review marking lives here (and in loc_translations_import); engine jobs can never produce it. Without the flag the entry lands as draft.",
+            schema(
+                &[
+                    ("workspace", s_max(64)),
+                    ("id", s_max(64)),
+                    ("target", s()),
+                    ("reviewed", json!({"type": "boolean"})),
+                ],
+                &["workspace", "id", "target"],
+            ),
+        ),
+        (
+            "loc_translations_import",
+            "Import a reviewed-translation workbook: entries {id, target} land REVIEWED (a review path, design §1.3). Unknown ids are reported back as rejected, never silently dropped.",
+            schema(
+                &[("workspace", s_max(64)), ("entries", a())],
+                &["workspace", "entries"],
+            ),
+        ),
+        (
+            "loc_ocr_image",
+            "OCR one image via a configured local OCR command (the named engine, or the first ocr-kind engine). The image's SHA-256 is recomputed from its bytes and ledgered in the workspace; the reading lands UNVERIFIED under the hallucination gate — the tooling never feeds it into a translation job silently.",
+            schema(
+                &[("workspace", s_max(64)), ("image", s()), ("engine", s())],
+                &["workspace", "image"],
+            ),
+        ),
+        (
+            "loc_image_pipeline_job",
+            "Batch image pipeline over a directory (Tasks-augmented, handle created before work): the configured stage commands run in order — detect, ocr, translate, inpaint, typeset — each stage an operator-configured local command; translation consumes the image's own OCR text by name. Every image is ledgered by SHA-256 with its stages and stays needs_review until a human-facing review clears it.",
+            schema(
+                &[("workspace", s_max(64)), ("dir", s())],
+                &["workspace", "dir"],
+            ),
+        ),
+        (
+            "loc_artifact_register",
+            "Ledger an artifact (extracted texture, override texture, pack, workbook) in the workspace by path + kind, with its SHA-256 recomputed from the file's bytes — never taken from the caller.",
+            schema(
+                &[("workspace", s_max(64)), ("path", s()), ("kind", s())],
+                &["workspace", "path", "kind"],
+            ),
+        ),
+        (
+            "loc_pack_xunity",
+            "Assemble the XUnity pack from the translation store: the AutoTranslator translation file (exact source=target lines, {0} templates as extracted), a BepInEx config with live MT off (no endpoint, fallback disabled), and a pack manifest (counts by status, inventory SHA-256, gaps). Packs REVIEWED entries by default; drafts require include_drafts and the manifest states it. Refuses on incomplete player-facing coverage unless allow_partial — the manifest states the gap either way.",
+            schema(
+                &[
+                    ("workspace", s_max(64)),
+                    ("out_dir", s()),
+                    ("include_drafts", json!({"type": "boolean"})),
+                    ("allow_partial", json!({"type": "boolean"})),
+                ],
+                &["workspace", "out_dir"],
+            ),
+        ),
+        (
+            "loc_coverage",
+            "Coverage verification over the workspace inventory: every entry accounted by status, carrier and scope; template integrity — {0} placeholders and TMP rich-text tags must match between source and target, a mismatch is a defect, not a warning; overflow flags for entries whose target/source character ratio exceeds overflow_ratio (default 1.5).",
+            schema(
+                &[
+                    ("workspace", s_max(64)),
+                    (
+                        "overflow_ratio",
+                        json!({"type": "number", "exclusiveMinimum": 0}),
+                    ),
+                ],
+                &["workspace"],
             ),
         ),
     ];

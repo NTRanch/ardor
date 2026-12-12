@@ -100,7 +100,7 @@
     - The implementation backlog this doc creates
     - Example (one gap entry):
     ```markdown
-    - **1. No annotations on any of the 156 tools (138 live + group 21's 18).**
+    - **1. No annotations on any of the 156 tools.**
       - Spec defaults present every pure read as a destructive open-world write.
       - Fix: set the §3 profiles in the contract table. No surface change.
     ```
@@ -127,7 +127,7 @@
   - The read-first list names tools that exist live: `list_projects`, `get_project`, `get_canon_census`, `list_defects` are all in the live `tools/list`.
   - The `generate_playtest` / `run_playtest` distinction is in the tools' own descriptions: `generate_playtest` generates "without recording it"; `run_playtest` records the run "for later replay verification" by `verify_replay`.
   - The failure-behaviour line restates the taxonomy documented at the head of `ardor/src/server.rs`: params failures return protocol errors (`-32602`); domain failures return `isError` content carrying `{error: {code, message}}`.
-  - The localization line names tools that exist on the group-21 branch (`pax/ardor-localization-20261211`): `loc_open`, `loc_coverage`, `loc_pack_xunity`, `loc_job_status`, `loc_translation_set`, `loc_translations_import` — the call/skip pair for the localization surface, with its two standing rules (local commands only; engine output is draft until a review path marks it).
+  - The localization line names tools that exist on `main` (group 21, landed 2026-12-11): `loc_open`, `loc_coverage`, `loc_pack_xunity`, `loc_job_status`, `loc_translation_set`, `loc_translations_import` — the call/skip pair for the localization surface, with its two standing rules (local commands only; engine output is draft until a review path marks it).
   - **DRAFT ONLY:** this string is a recommendation in this doc; no code has been changed.
 
 ## 2. Capability declarations
@@ -144,7 +144,7 @@
 ```
 
 - **Net:**
-  - The declared set is honest and matches the code on `main`: `get_info` (`ardor/src/server.rs`) enables tools and resources and inserts the UI extension from `ardor/src/app.rs`.
+  - The declared set is honest and matches the code on `main`: `get_info` (`ardor/src/server.rs`) enables tools, resources and tasks, and its extensions map carries both the UI extension from `ardor/src/app.rs` and the Tasks extension.
   - The capability-class gaps are elsewhere: the `instructions` shape (§1), the `-32601` answers to `prompts/list` and `resources/templates/list` (§4, §6), and the stamped-commit divergence (§6).
 
 ### completions
@@ -189,16 +189,16 @@
 "extensions": { "io.modelcontextprotocol/ui": { "mimeTypes": ["text/html;profile=mcp-app"] } }
 ```
 
-- **Second extension (group-21 branch):** `io.modelcontextprotocol/tasks` with `{}` — the MCP Tasks extension (SEP-2663), advertised beside the UI extension above.
-  - **Current:** declared on the localization branch (`pax/ardor-localization-20261211`, `get_info` in `ardor/src/server.rs` — `ServerCapabilities::builder().enable_tools().enable_tasks()`); not yet on this doc's base lineage or in the installed surface.
-  - **Recommended:** keep both extensions; land the tasks declaration with group 21.
+- **Second extension:** `io.modelcontextprotocol/tasks` with `{}` — the MCP Tasks extension (SEP-2663), advertised beside the UI extension above.
+  - **Current:** declared on `main` (landed 2026-12-11 with group 21): `get_info` in `ardor/src/server.rs` builds capabilities with tools, resources and tasks enabled, and the extensions map carries the Tasks extension beside the UI extension.
+  - **Recommended:** keep both extensions.
   - **Why:**
     - Backed in code on the branch: `tasks/get` returns the handle's status view, `tasks/cancel` requests cooperative cancellation (terminal handles refuse — a finished record is final), and `tasks/update` releases an `input_required` hold; the era guard forwards all three methods, and the handles persist in the server home's `tasks.json` under the store's write-temp-then-rename discipline.
     - Task-augmented tools (`loc_translate_job`, `loc_image_pipeline_job`) create the handle *before* the work runs. A client that did not negotiate the extension degrades in-band: the ordinary tool result carries the job id, and `loc_job_status` / `loc_job_result` read the same store.
     - The cue intake (`loc_intake_cue`) is also Tasks-backed: its census-pending work item is a handle in `working` with the stage recorded, pollable through the same wire shape.
     - The fathom cue's spool form joins the same surface (the fathom-cue JOIN, 2026-12-11): `loc_intake_scan` scans the durable cue spool (`translation-cues/cue-<line>-<slug>.json`, contract `fathom-translation-cue/1` — format exact, `cue_id` integrity recomputed, §3 CLEARED gate) and materializes the SAME `ardor-translation-work/1` work items in the shared `translation-work` store that `loc_intake_cue` writes. Idempotency keys agree across both entry shapes: a cue ingested via the spool and re-delivered directly (same manifest line) returns the existing item, and vice versa. Ingestion by either shape seeds one census-pending Task per work item in the persisted Tasks store (the work item carries its `task_id`), findable via `loc_job_status`; re-ingestion never duplicates the Task. The intake never auto-starts translation.
   - **Cite:** [MCP — Tasks (SEP-2663)](https://modelcontextprotocol.io/extensions/tasks/overview)
-  - **What you enter** (the declaration, as the branch enters it):
+  - **What you enter** (the declaration, as entered on `main`):
 
 ```json
 "extensions": { "io.modelcontextprotocol/ui": { "mimeTypes": ["text/html;profile=mcp-app"] }, "io.modelcontextprotocol/tasks": {} }
@@ -263,7 +263,7 @@
 - **Current:** declared `{}`
 - **Recommended:** keep `{}`
 - **Why:**
-  - Backed: 138 tools served from the single contract table in `ardor/src/contracts.rs` — the same table dispatch validates against (`ardor/src/tools.rs`, `dispatch`), so the advertised and enforced surfaces cannot drift apart. Group 21 (localization, 18 tools) lands on `pax/ardor-localization-20261211`; with it the surface is 156 tools in 21 groups.
+  - Backed: 156 tools served from the single contract table in `ardor/src/contracts.rs` — the same table dispatch validates against (`ardor/src/tools.rs`, `dispatch`), so the advertised and enforced surfaces cannot drift apart. Group 21 (localization, 18 tools) is part of the table on `main` (landed 2026-12-11); the surface is 156 tools in 21 groups.
   - No `listChanged` — the tool list cannot change within a build, so the flag's absence is accurate.
 - **Cite:** [MCP — Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - **What you enter:**
@@ -274,19 +274,19 @@
 
 ## 3. Per-tool annotations
 
-- **Source:** live `tools/list` against the installed server — **138 tools**, and **none carries `annotations` at all**. Group 21's 17 tools (below, marked †) are taken from the localization branch's contract table and tool descriptions; they join the surface when that branch lands, bringing the total to **156**.
+- **Source:** the contract table of landed `main` — **156 tools**, and **none carries `annotations` at all**. Group 21's 18 tools (below, marked †) are taken from the same table and its tool descriptions.
   - In source, `tool_definitions()` (`ardor/src/server.rs`) builds each tool as `Tool::new(name, description, schema)` from the contract table — there is no annotation path in `ardor/src/contracts.rs` or `ardor/src/tools.rs`.
   - So every tool's current value is **unset → spec default** for all four hints, and the defaults invert reality for most of the surface (see the tables).
 - **Grouping rule for this section (explicit, per the surface's size):**
-  - Justifications group by tool family where the recommended annotation profile is uniform; every family row enumerates all of its member tools by name, and every one of the 138 live tools appears in exactly one row. Group 21's rows follow the same rule on the branch surface (156 total).
+  - Justifications group by tool family where the recommended annotation profile is uniform; every family row enumerates all of its member tools by name, and every one of the 156 tools appears in exactly one row; group 21's rows follow the same rule.
   - Family membership and each family's read/write character are taken from the tools' own live descriptions.
 - **The four recommended profiles:**
-  - **Read:** readOnly T / destructive F / idempotent T / openWorld F — 63 tools (68 with group 21).
-  - **Declarative write:** F / F / T / F — 49 tools (59 with group 21). The `declare_*` / `upsert_*` authoring families set a named record to the supplied document; re-applying the identical document converges to the same state with no additional effect.
-  - **Append / record write:** F / F / F / F — 18 tools (20 with group 21). Each call adds a new record, registration, or recorded run; a blind retry is a second record, not the same call.
-  - **Output build:** F / F / T / F — 3 tools (4 with group 21). Each writes an output artefact (a PNG, a contact sheet, a verdict-pack directory) that rebuilding from the same inputs reproduces.
+  - **Read:** readOnly T / destructive F / idempotent T / openWorld F — 68 tools.
+  - **Declarative write:** F / F / T / F — 59 tools. The `declare_*` / `upsert_*` authoring families set a named record to the supplied document; re-applying the identical document converges to the same state with no additional effect.
+  - **Append / record write:** F / F / F / F — 20 tools. Each call adds a new record, registration, or recorded run; a blind retry is a second record, not the same call.
+  - **Output build:** F / F / T / F — 4 tools. Each writes an output artefact (a PNG, a contact sheet, a verdict-pack directory) that rebuilding from the same inputs reproduces.
   - **Specials:** 5 tools with individual rows (two replace/patch writes, one destructive editor write, undo/redo).
-- **openWorld F is recommended for all 156 (138 live + group 21):** ardor interacts only with its own project store, the files a tool's arguments name on the server host, and a live editor session the caller names — never with an open set of external entities. Channel credentials are never touched (references and status only).
+- **openWorld F is recommended for all 156:** ardor interacts only with its own project store, the files a tool's arguments name on the server host, and a live editor session the caller names — never with an open set of external entities. Channel credentials are never touched (references and status only).
 - **Cite:** [MCP — Tools (annotations)](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - **What you enter — the read profile:**
 
@@ -500,10 +500,11 @@
   - That commit is not an ancestor of `main`, and its tree has no `ardor/src/app.rs`: its `get_info` enables tools only — a rebuild from the stamped commit would silently drop the board resource, the `resources` declaration, the UI extension and the `list_projects` `_meta.ui` link, while the card keeps advertising them.
   - The live surface *is* reproducible from `main` (`3cb2592` "MCP Apps project-state board", `76b7699` board extraction-intake view), which is why this doc's base is `main` and the live probe governed throughout.
   - Fix: regenerate the `/opt` specs from a `main`-lineage commit, or land the stamped lineage — an Owner act, named here, not done by this doc.
+  - **Landed (2026-12-11):** the group-21 landing rebuilt the `/opt` install from landed `main` and regenerated the specs against it (156 tools, bespoke verify agree). The installed surface is now reproducible from `main`; bespoke's `source_commit` stamp still derives from the mirror checkout's git state rather than the built tree — the contract table plus the live verify are the surface of record.
 - **6. Group 21 (localization) + the Tasks wiring — what it closes, and the reconciliation it creates.**
   - **Closed:** ardor had no localization surface at all — the Papakatsu full-English assessment (2026-12-11) ran as hand-built one-off scripts. Group 21 makes it a held capability: workspaces over a build root, the carrier census, the tagged string inventory, the locked glossary, local-engine-only translation/OCR/image jobs (an http(s) endpoint in the engines config is refused at load, in code), the SHA-256 image and artifact ledgers, XUnity pack assembly with the review gate (engine output is DRAFT; only `loc_translation_set` / `loc_translations_import` produce REVIEWED), and coverage verification with template-integrity defects. The fathom → ardor cue has its designed intake: `loc_intake_cue`, census-pending, idempotent per (programme, line), never auto-starting — and, since the fathom-cue JOIN (2026-12-11), its spool form too: `loc_intake_scan` (group 21's 18th tool, adopted whole from the cue programme's staged intake module and renamed into the `loc_*` idiom) ingests the `fathom-translation-cue/1` spool into the same shared work-item store, with Tasks seeding on ingestion.
   - **Closed:** the Tasks extension is the server's first long-work surface — handles created before work, `tasks/get` / `tasks/cancel` / `tasks/update` wired through the guard and the handler, `input_required` as the wire form of the review hold, and in-band degradation (`loc_job_status` / `loc_job_result`) for clients that never negotiated the extension.
-  - **Created (reconciliation owed at landing):** group 21 was built on branch `pax/ardor-localization-20261211` off `df7fdc0`, whose contract table carries 95 tools; this doc's base lineage carries 138. With the JOIN the branch's table carries 113 tools (95 + group 21's 18); when the branch lands, the surfaces join at 156 tools in 21 groups on this doc's lineage (138 + 18) — the landing act must re-run the contract census (`tools/check_tool_census.py`) and this doc's §3 enumeration against the joined table, and the `/opt` install + specs regeneration (gap 5) should stamp the joined commit.
+  - **Reconciled at landing (2026-12-11):** group 21 was built on branch `pax/ardor-localization-20261211` off `df7fdc0`, whose contract table carries 95 tools; this doc's base lineage carries 138. The landing joined the lineages on `main`: the staged group-21 intake entry was replaced by the full group 21 (the staged `localization_intake_scan` survives only as the re-homed `loc_intake_scan`, 18th tool of the group — no duplicate or shadow registration), the contract census re-ran clean on the joined table (**156 tools in 21 groups**, `tools/check_tool_census.py` OK), this doc's §3 enumeration stands against the joined table, and the `/opt` install + specs regeneration (gap 5) stamp the joined lineage. The landed `get_info` advertises BOTH extensions — the incumbent lineage's UI extension and the localization lineage's Tasks extension — in one extensions map.
 - **Everything else probed needs no work:**
   - The capability declarations (extensions, resources, tools — all backed live and in code)
   - The absence of completions, prompts, logging and experimental declarations

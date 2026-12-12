@@ -100,7 +100,7 @@
     - The implementation backlog this doc creates
     - Example (one gap entry):
     ```markdown
-    - **1. No annotations on any of the 155 tools (138 live + group 21's 17).**
+    - **1. No annotations on any of the 156 tools (138 live + group 21's 18).**
       - Spec defaults present every pure read as a destructive open-world write.
       - Fix: set the §3 profiles in the contract table. No surface change.
     ```
@@ -196,6 +196,7 @@
     - Backed in code on the branch: `tasks/get` returns the handle's status view, `tasks/cancel` requests cooperative cancellation (terminal handles refuse — a finished record is final), and `tasks/update` releases an `input_required` hold; the era guard forwards all three methods, and the handles persist in the server home's `tasks.json` under the store's write-temp-then-rename discipline.
     - Task-augmented tools (`loc_translate_job`, `loc_image_pipeline_job`) create the handle *before* the work runs. A client that did not negotiate the extension degrades in-band: the ordinary tool result carries the job id, and `loc_job_status` / `loc_job_result` read the same store.
     - The cue intake (`loc_intake_cue`) is also Tasks-backed: its census-pending work item is a handle in `working` with the stage recorded, pollable through the same wire shape.
+    - The fathom cue's spool form joins the same surface (the fathom-cue JOIN, 2026-12-11): `loc_intake_scan` scans the durable cue spool (`translation-cues/cue-<line>-<slug>.json`, contract `fathom-translation-cue/1` — format exact, `cue_id` integrity recomputed, §3 CLEARED gate) and materializes the SAME `ardor-translation-work/1` work items in the shared `translation-work` store that `loc_intake_cue` writes. Idempotency keys agree across both entry shapes: a cue ingested via the spool and re-delivered directly (same manifest line) returns the existing item, and vice versa. Ingestion by either shape seeds one census-pending Task per work item in the persisted Tasks store (the work item carries its `task_id`), findable via `loc_job_status`; re-ingestion never duplicates the Task. The intake never auto-starts translation.
   - **Cite:** [MCP — Tasks (SEP-2663)](https://modelcontextprotocol.io/extensions/tasks/overview)
   - **What you enter** (the declaration, as the branch enters it):
 
@@ -262,7 +263,7 @@
 - **Current:** declared `{}`
 - **Recommended:** keep `{}`
 - **Why:**
-  - Backed: 138 tools served from the single contract table in `ardor/src/contracts.rs` — the same table dispatch validates against (`ardor/src/tools.rs`, `dispatch`), so the advertised and enforced surfaces cannot drift apart. Group 21 (localization, 17 tools) lands on `pax/ardor-localization-20261211`; with it the surface is 155 tools in 21 groups.
+  - Backed: 138 tools served from the single contract table in `ardor/src/contracts.rs` — the same table dispatch validates against (`ardor/src/tools.rs`, `dispatch`), so the advertised and enforced surfaces cannot drift apart. Group 21 (localization, 18 tools) lands on `pax/ardor-localization-20261211`; with it the surface is 156 tools in 21 groups.
   - No `listChanged` — the tool list cannot change within a build, so the flag's absence is accurate.
 - **Cite:** [MCP — Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - **What you enter:**
@@ -273,19 +274,19 @@
 
 ## 3. Per-tool annotations
 
-- **Source:** live `tools/list` against the installed server — **138 tools**, and **none carries `annotations` at all**. Group 21's 17 tools (below, marked †) are taken from the localization branch's contract table and tool descriptions; they join the surface when that branch lands, bringing the total to **155**.
+- **Source:** live `tools/list` against the installed server — **138 tools**, and **none carries `annotations` at all**. Group 21's 17 tools (below, marked †) are taken from the localization branch's contract table and tool descriptions; they join the surface when that branch lands, bringing the total to **156**.
   - In source, `tool_definitions()` (`ardor/src/server.rs`) builds each tool as `Tool::new(name, description, schema)` from the contract table — there is no annotation path in `ardor/src/contracts.rs` or `ardor/src/tools.rs`.
   - So every tool's current value is **unset → spec default** for all four hints, and the defaults invert reality for most of the surface (see the tables).
 - **Grouping rule for this section (explicit, per the surface's size):**
-  - Justifications group by tool family where the recommended annotation profile is uniform; every family row enumerates all of its member tools by name, and every one of the 138 live tools appears in exactly one row. Group 21's rows follow the same rule on the branch surface (155 total).
+  - Justifications group by tool family where the recommended annotation profile is uniform; every family row enumerates all of its member tools by name, and every one of the 138 live tools appears in exactly one row. Group 21's rows follow the same rule on the branch surface (156 total).
   - Family membership and each family's read/write character are taken from the tools' own live descriptions.
 - **The four recommended profiles:**
   - **Read:** readOnly T / destructive F / idempotent T / openWorld F — 63 tools (68 with group 21).
-  - **Declarative write:** F / F / T / F — 49 tools (58 with group 21). The `declare_*` / `upsert_*` authoring families set a named record to the supplied document; re-applying the identical document converges to the same state with no additional effect.
+  - **Declarative write:** F / F / T / F — 49 tools (59 with group 21). The `declare_*` / `upsert_*` authoring families set a named record to the supplied document; re-applying the identical document converges to the same state with no additional effect.
   - **Append / record write:** F / F / F / F — 18 tools (20 with group 21). Each call adds a new record, registration, or recorded run; a blind retry is a second record, not the same call.
   - **Output build:** F / F / T / F — 3 tools (4 with group 21). Each writes an output artefact (a PNG, a contact sheet, a verdict-pack directory) that rebuilding from the same inputs reproduces.
   - **Specials:** 5 tools with individual rows (two replace/patch writes, one destructive editor write, undo/redo).
-- **openWorld F is recommended for all 155 (138 live + group 21):** ardor interacts only with its own project store, the files a tool's arguments name on the server host, and a live editor session the caller names — never with an open set of external entities. Channel credentials are never touched (references and status only).
+- **openWorld F is recommended for all 156 (138 live + group 21):** ardor interacts only with its own project store, the files a tool's arguments name on the server host, and a live editor session the caller names — never with an open set of external entities. Channel credentials are never touched (references and status only).
 - **Cite:** [MCP — Tools (annotations)](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - **What you enter — the read profile:**
 
@@ -352,7 +353,7 @@
 | Editor-session reads: `editor_session_describe`, `editor_session_query`, `editor_session_stack` | T | F | T | F | The read-only query surface of estate-editor-session/1 plus the command-stack read ("Read-only; the stack is the session's edit-history artefact"). |
 | Localization reads †: `loc_inventory`, `loc_glossary_check`, `loc_job_status`, `loc_job_result`, `loc_coverage` | T | F | T | F | Totals and slices over the workspace inventory; the glossary scan reports violations without writing; the two job tools are the in-band view of the Tasks store (the same store `tasks/get` reads); coverage is accounting + defect detection over stored state. |
 
-### Declarative writes — current: unset → defaults (F / T / F / T); recommended: F / F / T / F for all 49 (58 with group 21)
+### Declarative writes — current: unset → defaults (F / T / F / T); recommended: F / F / T / F for all 49 (59 with group 21)
 
 - **Verdict:** destructive T by default is the wrong signal for the authoring core of the server. These tools *set* a named record to a supplied, gate-validated document; superseding that record's prior version is the authoring model, and the identical re-declaration has no additional effect.
 
@@ -363,7 +364,7 @@
 | Group-3 typed forms: `declare_stat_block`, `upsert_timetable`, `upsert_schedule`, `declare_minigame`, `declare_threshold_events`, `declare_run_config`, `declare_wave_table`, `declare_card_offer`, `declare_text_table`, `declare_card_table`, `declare_chapter_hand`, `declare_unlock_gate`, `declare_gallery`, `declare_unlock_chain`, `declare_age_gate`, `declare_stage_gate`, `declare_difficulty_table`, `declare_skill_table`, `declare_combo_table`, `declare_buff_table`, `declare_effect_table`, `declare_battle_table`, `declare_enemy_table`, `declare_client_generator`, `declare_settlement`, `declare_scene_table`, `declare_deduction_board`, `declare_gauge_game` | F | F | T | F | One uniform profile across the typed-form family: a named table/gate/game declared as data, validated against declared flags, stats and nodes before it lands. The annotation profile is uniform because the write shape is uniform. |
 | Group-5 typed forms: `declare_timeline`, `declare_skill_tree`, `declare_stage_sequence` | F | F | T | F | Same declarative shape, scheduler/skill-tree/stage-sequence documents. |
 | Safety, chain & portrait state: `set_safety_surface`, `register_chain`, `lock_portrait` | F | F | T | F | `set_safety_surface` configures one surface's presentation/wording/behaviour (enabled/ungated are gate-managed invariants the tool cannot change). `register_chain` is "register (or update)" a keeper chain. `lock_portrait` sets the frame of record; superseded frames stay in the registry with their history, so a lock destroys nothing. |
-| Localization workspace state †: `loc_open`, `loc_intake_cue`, `loc_census`, `loc_inventory_import`, `loc_glossary_set`, `loc_translation_set`, `loc_translations_import`, `loc_artifact_register`, `loc_ocr_image` | F | F | T | F | Each converges the workspace document to the supplied state: reopening refreshes root + fingerprint and keeps ledgers; the cue is idempotent per (programme, line) *by construction* (a replay returns the existing item unchanged); imports upsert by entry id and keep translation state; glossary and translation sets are by-term / by-entry sets; the artifact register upserts by SHA-256 + kind; OCR ledgers by the image's recomputed SHA-256 (the engine re-runs per call, the ledger entry converges). |
+| Localization workspace state †: `loc_open`, `loc_intake_cue`, `loc_intake_scan`, `loc_census`, `loc_inventory_import`, `loc_glossary_set`, `loc_translation_set`, `loc_translations_import`, `loc_artifact_register`, `loc_ocr_image` | F | F | T | F | Each converges the workspace document to the supplied state: reopening refreshes root + fingerprint and keeps ledgers; the cue is idempotent per (programme, line) *by construction* (a replay returns the existing item unchanged); the spool scan converges the shared translation-work store to the spool's valid cues (same cue_id already present, a different cue_id for a slug a named conflict, integrity failures refused by name — existing work items are never overwritten); imports upsert by entry id and keep translation state; glossary and translation sets are by-term / by-entry sets; the artifact register upserts by SHA-256 + kind; OCR ledgers by the image's recomputed SHA-256 (the engine re-runs per call, the ledger entry converges). |
 
 ### Append / record writes — current: unset → defaults (F / T / F / T); recommended: F / F / F / F for all 18 (20 with group 21)
 
@@ -426,7 +427,7 @@
 ## 5. Structured-output candidates
 
 - **The finding:**
-  - **No tool returns `structuredContent`, and none declares an `outputSchema`** (live `tools/list`: 0 of 138 carry `outputSchema`; the group-21 branch inherits the same flattening — 0 of 155).
+  - **No tool returns `structuredContent`, and none declares an `outputSchema`** (live `tools/list`: 0 of 138 carry `outputSchema`; the group-21 branch inherits the same flattening — 0 of 156).
   - In source, `call_tool` (`ardor/src/server.rs`) serializes every success payload — already a structured `serde_json::Value` from `tools::dispatch` — with `to_string_pretty` into a single text block. The structure exists until the last step, where it is flattened.
   - Failures stay `isError` results carrying compact JSON `{"error": {"code", "message"}}` as text — by design, and correctly so.
 - **Recommendation:** return `structuredContent` alongside the text and declare `outputSchema`, reads and receipts first — the payload discipline exists; only the emission and the declaration are missing.
@@ -488,7 +489,7 @@
   - The first line is the whole string, over the 250-char ceiling, so a client showing only the first 250 chars of a deferred server's first line truncates it mid-sentence — losing the playtest, handoff and credential rules entirely.
   - It also carries no call/skip pairs and no failure behaviour.
   - Fix: set the §1 string (1,544 chars, first line 228) as the `INSTRUCTIONS` const in `ardor/src/server.rs`. One string, no surface change. Draft only in this doc.
-- **3. `outputSchema` declared on 0 of 155 tools, and no `structuredContent` is returned at all.**
+- **3. `outputSchema` declared on 0 of 156 tools, and no `structuredContent` is returned at all.**
   - Unlike servers whose wrapper already emits structured content, ardor flattens a structured `Value` to pretty text at the last step of `call_tool`.
   - Fix: emit `structuredContent` alongside the text in `call_tool` and declare `outputSchema`, starting with the §5 candidates (`publish_preflight`, `list_projects` / `get_project`, the playtest receipts, `get_canon_census`, `credential_status`).
 - **4. `prompts/list` and `resources/templates/list` answer `-32601` instead of empty lists.**
@@ -500,9 +501,9 @@
   - The live surface *is* reproducible from `main` (`3cb2592` "MCP Apps project-state board", `76b7699` board extraction-intake view), which is why this doc's base is `main` and the live probe governed throughout.
   - Fix: regenerate the `/opt` specs from a `main`-lineage commit, or land the stamped lineage — an Owner act, named here, not done by this doc.
 - **6. Group 21 (localization) + the Tasks wiring — what it closes, and the reconciliation it creates.**
-  - **Closed:** ardor had no localization surface at all — the Papakatsu full-English assessment (2026-12-11) ran as hand-built one-off scripts. Group 21 makes it a held capability: workspaces over a build root, the carrier census, the tagged string inventory, the locked glossary, local-engine-only translation/OCR/image jobs (an http(s) endpoint in the engines config is refused at load, in code), the SHA-256 image and artifact ledgers, XUnity pack assembly with the review gate (engine output is DRAFT; only `loc_translation_set` / `loc_translations_import` produce REVIEWED), and coverage verification with template-integrity defects. The fathom → ardor cue has its designed intake: `loc_intake_cue`, census-pending, idempotent per (programme, line), never auto-starting.
+  - **Closed:** ardor had no localization surface at all — the Papakatsu full-English assessment (2026-12-11) ran as hand-built one-off scripts. Group 21 makes it a held capability: workspaces over a build root, the carrier census, the tagged string inventory, the locked glossary, local-engine-only translation/OCR/image jobs (an http(s) endpoint in the engines config is refused at load, in code), the SHA-256 image and artifact ledgers, XUnity pack assembly with the review gate (engine output is DRAFT; only `loc_translation_set` / `loc_translations_import` produce REVIEWED), and coverage verification with template-integrity defects. The fathom → ardor cue has its designed intake: `loc_intake_cue`, census-pending, idempotent per (programme, line), never auto-starting — and, since the fathom-cue JOIN (2026-12-11), its spool form too: `loc_intake_scan` (group 21's 18th tool, adopted whole from the cue programme's staged intake module and renamed into the `loc_*` idiom) ingests the `fathom-translation-cue/1` spool into the same shared work-item store, with Tasks seeding on ingestion.
   - **Closed:** the Tasks extension is the server's first long-work surface — handles created before work, `tasks/get` / `tasks/cancel` / `tasks/update` wired through the guard and the handler, `input_required` as the wire form of the review hold, and in-band degradation (`loc_job_status` / `loc_job_result`) for clients that never negotiated the extension.
-  - **Created (reconciliation owed at landing):** group 21 was built on branch `pax/ardor-localization-20261211` off `df7fdc0`, whose contract table carries 95 tools; this doc's base lineage carries 138. When the branch lands, the surfaces join at 155 tools in 21 groups — the landing act must re-run the contract census (`tools/check_tool_census.py`) and this doc's §3 enumeration against the joined table, and the `/opt` install + specs regeneration (gap 5) should stamp the joined commit.
+  - **Created (reconciliation owed at landing):** group 21 was built on branch `pax/ardor-localization-20261211` off `df7fdc0`, whose contract table carries 95 tools; this doc's base lineage carries 138. With the JOIN the branch's table carries 113 tools (95 + group 21's 18); when the branch lands, the surfaces join at 156 tools in 21 groups on this doc's lineage (138 + 18) — the landing act must re-run the contract census (`tools/check_tool_census.py`) and this doc's §3 enumeration against the joined table, and the `/opt` install + specs regeneration (gap 5) should stamp the joined commit.
 - **Everything else probed needs no work:**
   - The capability declarations (extensions, resources, tools — all backed live and in code)
   - The absence of completions, prompts, logging and experimental declarations

@@ -16,7 +16,10 @@
 //!   process stay up, so a probe can continue with modern frames
 //! - unknown methods → `-32601`, answered here so the message text
 //!   matches the baseline exactly; only `server/discover`, `ping`,
-//!   `tools/list`, `resources/list`, the Tasks extension
+//!   `tools/list`, `resources/list`, `prompts/list`,
+//!   `resources/templates/list` (both forwarded to handlers that
+//!   answer empty lists — the server defines neither prompts nor
+//!   templates), the Tasks extension
 //!   methods (`tasks/get`, `tasks/cancel`, `tasks/update`,
 //!   SEP-2663), and shape-validated `tools/call` /
 //!   `resources/read` frames are forwarded to the SDK (the
@@ -167,8 +170,15 @@ fn classify(line: &[u8]) -> Action {
                 .map_or(Value::Null, |v| Value::String(v.to_string()));
             Action::Respond(unsupported_version_frame(id, requested))
         }
-        "server/discover" | "ping" | "tools/list" | "resources/list" | "tasks/get"
-        | "tasks/cancel" | "tasks/update" => Action::Forward(normalize_params(value)),
+        "server/discover"
+        | "ping"
+        | "tools/list"
+        | "resources/list"
+        | "prompts/list"
+        | "resources/templates/list"
+        | "tasks/get"
+        | "tasks/cancel"
+        | "tasks/update" => Action::Forward(normalize_params(value)),
         "tools/call" => match validate_call(object) {
             Ok(()) => Action::Forward(value),
             Err(message) => Action::Respond(error_frame(id, INVALID_PARAMS, &message)),
@@ -435,6 +445,19 @@ mod tests {
                 assert_eq!(f["error"]["message"], "method not found");
             }
             other => panic!("expected respond, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn empty_list_methods_are_forwarded() {
+        for method in ["prompts/list", "resources/templates/list"] {
+            let frame = format!(
+                "{{\"id\":1,\"jsonrpc\":\"2.0\",\"method\":\"{method}\",\"params\":{{\"_meta\":{{}}}}}}"
+            );
+            match classify_str(&frame) {
+                Action::Forward(_) => {}
+                other => panic!("{method} must forward to the empty-list handler, got {other:?}"),
+            }
         }
     }
 

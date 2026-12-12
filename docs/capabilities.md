@@ -128,7 +128,7 @@
   - The `generate_playtest` / `run_playtest` distinction is in the tools' own descriptions: `generate_playtest` generates "without recording it"; `run_playtest` records the run "for later replay verification" by `verify_replay`.
   - The failure-behaviour line restates the taxonomy documented at the head of `ardor/src/server.rs`: params failures return protocol errors (`-32602`); domain failures return `isError` content carrying `{error: {code, message}}`.
   - The localization line names tools that exist on `main` (group 21, landed 2026-12-11): `loc_open`, `loc_coverage`, `loc_pack_xunity`, `loc_job_status`, `loc_translation_set`, `loc_translations_import` — the call/skip pair for the localization surface, with its two standing rules (local commands only; engine output is draft until a review path marks it).
-  - **DRAFT ONLY:** this string is a recommendation in this doc; no code has been changed.
+  - **LANDED (2026-12-11, MCP feature wave):** this string is wired verbatim — it lives in `ardor/src/instructions.md`, is embedded with `include_str!` and set in `get_info`; the limits test in `ardor/src/server.rs` pins both counts (1,959 total / 228 first line), the first line's key tool, and that every named token is a real tool (globs must match at least one).
 
 ## 2. Capability declarations
 
@@ -274,9 +274,8 @@
 
 ## 3. Per-tool annotations
 
-- **Source:** the contract table of landed `main` — **156 tools**, and **none carries `annotations` at all**. Group 21's 18 tools (below, marked †) are taken from the same table and its tool descriptions.
-  - In source, `tool_definitions()` (`ardor/src/server.rs`) builds each tool as `Tool::new(name, description, schema)` from the contract table — there is no annotation path in `ardor/src/contracts.rs` or `ardor/src/tools.rs`.
-  - So every tool's current value is **unset → spec default** for all four hints, and the defaults invert reality for most of the surface (see the tables).
+- **Source:** the contract table of landed `main` — **156 tools**. Group 21's 18 tools (below, marked †) are taken from the same table and its tool descriptions.
+  - **LANDED (2026-12-11, MCP feature wave):** every tool now carries the §3 profile below — `annotation_profile()` in `ardor/src/contracts.rs` assigns each contract its family profile (the table refuses to build for an unprofiled name), and `tool_definitions()` (`ardor/src/server.rs`) projects all four hints explicitly into `tools/list`. The tables below stand as the profile of record; the pre-landing state was **unset → spec default** on all 156, which inverted reality for most of the surface.
 - **Grouping rule for this section (explicit, per the surface's size):**
   - Justifications group by tool family where the recommended annotation profile is uniform; every family row enumerates all of its member tools by name, and every one of the 156 tools appears in exactly one row; group 21's rows follow the same rule.
   - Family membership and each family's read/write character are taken from the tools' own live descriptions.
@@ -395,7 +394,7 @@
 | `editor_session_undo` | unset → F / T / F / T | F / F / F / F | Restores the most recent batch's exact before-values and moves the stack cursor; a second call undoes the *next* batch, so not idempotent. Destructive F: it restores, it does not delete. |
 | `editor_session_redo` | unset → F / T / F / T | F / F / F / F | Re-applies the next undone batch and moves the cursor; symmetric with undo. |
 
-- **Structural note:** because annotations cannot be expressed at all today (no annotation path in the contract table or in `tool_definitions()`), every correction above is one mechanism — annotation profiles keyed by contract in `ardor/src/contracts.rs`, projected in `tool_definitions()`. That is gap 1 in §6.
+- **Structural note:** every correction above is one mechanism — annotation profiles keyed by contract in `ardor/src/contracts.rs`, projected in `tool_definitions()` — **landed 2026-12-11** (gap 1 in §6). The per-family value census is pinned in tests: reads 68; declarative + output-build (F/F/T/F) 63; append + session-rewind (F/F/F/F) 22; destructive-idempotent (F/T/T/F) 2; destructive (F/T/F/F) 1.
 
 ## 4. Completions candidates
 
@@ -427,10 +426,9 @@
 ## 5. Structured-output candidates
 
 - **The finding:**
-  - **No tool returns `structuredContent`, and none declares an `outputSchema`** (live `tools/list`: 0 of 138 carry `outputSchema`; the group-21 branch inherits the same flattening — 0 of 156).
-  - In source, `call_tool` (`ardor/src/server.rs`) serializes every success payload — already a structured `serde_json::Value` from `tools::dispatch` — with `to_string_pretty` into a single text block. The structure exists until the last step, where it is flattened.
+  - **Pre-landing:** no tool returned `structuredContent`, and none declared an `outputSchema` (0 of 156) — `call_tool` serialized every success payload, already a structured `serde_json::Value` from `tools::dispatch`, with `to_string_pretty` into a single text block; the structure existed until the last step, where it was flattened.
   - Failures stay `isError` results carrying compact JSON `{"error": {"code", "message"}}` as text — by design, and correctly so.
-- **Recommendation:** return `structuredContent` alongside the text and declare `outputSchema`, reads and receipts first — the payload discipline exists; only the emission and the declaration are missing.
+- **LANDED (2026-12-11, MCP feature wave):** `call_tool` now returns `structuredContent` alongside the unchanged pretty text on every successful call, and `outputSchema` is declared on exactly the seven tools whose shapes are pinned from the handlers' actual returns: the five candidates below (`publish_preflight`; `list_projects` + `get_project`; `run_playtest` + `verify_replay`; `get_canon_census`; `credential_status`). Two of the doc's sketches differed from the handlers and were corrected at wiring time, recorded here: candidate 1's check items carry `check`, not `name`, and its return has no `project` field (it returns `ok`, `channel`, `executor`, `checks`); candidate 2's project items carry `slug`, not `id`, and the return also carries `count`. The remaining reads return `structuredContent` without a declared schema, per the no-speculative-schemas rule.
 - **Cite:** [MCP — Tools (`outputSchema` / `structuredContent`)](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 
 - **Candidate 1 — `publish_preflight`** (the gate callers act on; its result is already a named-check list)
@@ -480,7 +478,7 @@
 
 ## 6. Gaps summary — the backlog this doc creates, ordered by value
 
-- **1. No annotations on any of the 138 tools.**
+- **1. No annotations on any of the 138 tools. — LANDED 2026-12-11 (MCP feature wave): all 156 tools carry their §3 profiles, projected from `annotation_profile()` in the contract table; the family census is pinned in tests.**
   - The highest-leverage gap, and the broadest in the fleet so far: with every hint unset, the spec defaults (destructive **true**, openWorld **true**) present all 63 pure reads — `colour_sample`, the read-only `vn_*` family, `publish_preflight` — as destructive open-world writes.
   - The same defaults make `editor_session_execute`, whose command set includes `node.remove` against a live editor, indistinguishable from `editor_session_stack`, a pure read.
   - A client applying the spec's defaults-plus-hints logic cannot tell a dry-run (`check_canon`) from a recorded run (`run_playtest`) anywhere on this surface.
@@ -488,13 +486,13 @@
 - **2. `instructions` exists but is one 513-char line.**
   - The first line is the whole string, over the 250-char ceiling, so a client showing only the first 250 chars of a deferred server's first line truncates it mid-sentence — losing the playtest, handoff and credential rules entirely.
   - It also carries no call/skip pairs and no failure behaviour.
-  - Fix: set the §1 string (1,544 chars, first line 228) as the `INSTRUCTIONS` const in `ardor/src/server.rs`. One string, no surface change. Draft only in this doc.
-- **3. `outputSchema` declared on 0 of 156 tools, and no `structuredContent` is returned at all.**
+  - Fix: set the §1 string as the `INSTRUCTIONS` const in `ardor/src/server.rs`. One string, no surface change. **LANDED 2026-12-11 (MCP feature wave): the §1 string as landed on `main` (1,959 chars, first line 228, with the localization line) lives in `ardor/src/instructions.md` and is served verbatim via `include_str!`, counts pinned in tests.**
+- **3. `outputSchema` declared on 0 of 156 tools, and no `structuredContent` is returned at all. — LANDED 2026-12-11 (MCP feature wave): `structuredContent` on every successful call; `outputSchema` declared on the seven §5-pinned tools (see §5 for the two sketch corrections).**
   - Unlike servers whose wrapper already emits structured content, ardor flattens a structured `Value` to pretty text at the last step of `call_tool`.
   - Fix: emit `structuredContent` alongside the text in `call_tool` and declare `outputSchema`, starting with the §5 candidates (`publish_preflight`, `list_projects` / `get_project`, the playtest receipts, `get_canon_census`, `credential_status`).
 - **4. `prompts/list` and `resources/templates/list` answer `-32601` instead of empty lists.**
   - The capabilities are honestly undeclared (§2), but a client that probes the list methods anyway gets a protocol error where the era's shape is an empty list.
-  - Fix: implement both list handlers returning empty lists (the rmcp default handler is what answers `-32601` today). Small, and it makes §4's no-surface verdict probe-clean.
+  - Fix: implement both list handlers returning empty lists (the rmcp default handler is what answers `-32601` today). Small, and it makes §4's no-surface verdict probe-clean. **LANDED 2026-12-11 (MCP feature wave): the era guard forwards both methods and the handler answers empty lists; the capabilities stay undeclared, as §2 recommends.**
 - **5. DIVERGENCE — the `/opt` specs' stamped source commit does not carry the installed surface.**
   - `/opt/ardor/specs/server.json` and `agent-card.json` stamp sourceCommit `fef941f` (bespoke 0.2.0, 2026-12-10).
   - That commit is not an ancestor of `main`, and its tree has no `ardor/src/app.rs`: its `get_info` enables tools only — a rebuild from the stamped commit would silently drop the board resource, the `resources` declaration, the UI extension and the `list_projects` `_meta.ui` link, while the card keeps advertising them.

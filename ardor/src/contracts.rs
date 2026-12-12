@@ -27,7 +27,93 @@ pub struct ToolContract {
     pub name: &'static str,
     pub description: &'static str,
     pub schema: Map<String, Value>,
+    /// The tool's true annotation profile (capability doc §3),
+    /// derived per tool from what its handler does and projected
+    /// into `tools/list` by `server::tool_definitions`.
+    pub annotations: AnnotationProfile,
+    /// The declared output schema (capability doc §5), present
+    /// only where the shape is pinned from the handler's actual
+    /// return value; `None` everywhere else — no speculative
+    /// schemas.
+    pub output_schema: Option<Map<String, Value>>,
 }
+
+/// The four MCP annotation hints as one profile (readOnly /
+/// destructive / idempotent / openWorld). Values are per tool,
+/// from the handler's behaviour — see `annotation_profile`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AnnotationProfile {
+    pub read_only: bool,
+    pub destructive: bool,
+    pub idempotent: bool,
+    pub open_world: bool,
+}
+
+/// Pure read over server-held state or a deterministic
+/// computation over named inputs: T / F / T / F.
+pub const PROFILE_READ: AnnotationProfile = AnnotationProfile {
+    read_only: true,
+    destructive: false,
+    idempotent: true,
+    open_world: false,
+};
+
+/// Declarative write: sets a named record to the supplied
+/// document; re-applying it converges: F / F / T / F.
+pub const PROFILE_DECLARATIVE_WRITE: AnnotationProfile = AnnotationProfile {
+    read_only: false,
+    destructive: false,
+    idempotent: true,
+    open_world: false,
+};
+
+/// Append / record write: each call adds a new record, so a
+/// blind retry is a second record: F / F / F / F.
+pub const PROFILE_APPEND_WRITE: AnnotationProfile = AnnotationProfile {
+    read_only: false,
+    destructive: false,
+    idempotent: false,
+    open_world: false,
+};
+
+/// Output build: writes an output artefact that rebuilding from
+/// the same inputs reproduces: F / F / T / F.
+pub const PROFILE_OUTPUT_BUILD: AnnotationProfile = AnnotationProfile {
+    read_only: false,
+    destructive: false,
+    idempotent: true,
+    open_world: false,
+};
+
+/// Replace / patch write: overwrites stored data (the spec's
+/// destructive case) but re-applying the same patch converges:
+/// F / T / T / F. (`update_project_meta`, `record_denylist`.)
+pub const PROFILE_DESTRUCTIVE_IDEMPOTENT: AnnotationProfile = AnnotationProfile {
+    read_only: false,
+    destructive: true,
+    idempotent: true,
+    open_world: false,
+};
+
+/// Destructive editor write: applies named commands — including
+/// deletions — to a live editor session, once: F / T / F / F.
+/// (`editor_session_execute`.)
+pub const PROFILE_DESTRUCTIVE_WRITE: AnnotationProfile = AnnotationProfile {
+    read_only: false,
+    destructive: true,
+    idempotent: false,
+    open_world: false,
+};
+
+/// Session rewind: undo / redo restore or re-apply the next
+/// batch and move the stack cursor — additive in effect, and a
+/// repeat call moves the cursor again: F / F / F / F.
+pub const PROFILE_SESSION_REWIND: AnnotationProfile = AnnotationProfile {
+    read_only: false,
+    destructive: false,
+    idempotent: false,
+    open_world: false,
+};
 
 impl ToolContract {
     /// The argument keys this tool accepts: the schema's
@@ -50,6 +136,332 @@ pub fn contracts() -> &'static [ToolContract] {
 /// Look one contract up by tool name.
 pub fn by_name(name: &str) -> Option<&'static ToolContract> {
     contracts().iter().find(|c| c.name == name)
+}
+
+/// The annotation profile of record for one tool (capability
+/// doc §3): every tool on the surface appears in exactly one
+/// arm, grouped by the family whose write shape it shares;
+/// each family's justification is the doc's §3 row. A name with
+/// no arm returns `None` — `build_contracts` refuses to build
+/// the table without a profile, so a new tool cannot ship
+/// unannotated by accident.
+pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
+    let profile = match name {
+        // Reads (68): pure reads over server-held state or
+        // deterministic computations over named inputs.
+        "get_genesis_state"
+        | "get_project"
+        | "list_projects"
+        | "get_character"
+        | "list_characters"
+        | "list_canon"
+        | "check_canon"
+        | "get_canon_census"
+        | "get_node"
+        | "list_nodes"
+        | "list_systems"
+        | "validate_conversation_graph"
+        | "validate_story"
+        | "preview_reaction"
+        | "generate_playtest"
+        | "get_safety"
+        | "audit_safety"
+        | "list_levels"
+        | "list_assets"
+        | "list_chains"
+        | "get_chain"
+        | "get_portrait_lock"
+        | "list_portrait_locks"
+        | "list_portrait_history"
+        | "verify_replay"
+        | "list_defects"
+        | "list_channels"
+        | "get_channel"
+        | "list_handoffs"
+        | "list_channel_accounts"
+        | "get_channel_account"
+        | "credential_status"
+        | "probe_channel_auth"
+        | "publish_preflight"
+        | "colour_sample"
+        | "colour_drift"
+        | "pupil_screen"
+        | "clip_verify_freeze"
+        | "clip_verify_bind"
+        | "clip_verify_corpus"
+        | "rig_bend_battery"
+        | "rig_zone_census"
+        | "rig_measure_bands"
+        | "paint_check_gaps"
+        | "paint_check_unpainted"
+        | "paint_check_alpha"
+        | "vector_check_styles"
+        | "vn_chapter_summary"
+        | "vn_episode_entry"
+        | "vn_branch_flowchart"
+        | "vn_case_mode"
+        | "vn_evidence_present"
+        | "vn_deduction_assemble"
+        | "vn_relationship_define"
+        | "vn_key_phrase_use"
+        | "photo_score_submission"
+        | "exploration_economy_plan"
+        | "race_run_sequence"
+        | "conversion_plan"
+        | "minigame_autoclear"
+        | "editor_session_describe"
+        | "editor_session_query"
+        | "editor_session_stack"
+        | "loc_inventory"
+        | "loc_glossary_check"
+        | "loc_job_status"
+        | "loc_job_result"
+        | "loc_coverage" => PROFILE_READ,
+        // Declarative writes (59): set a named record to the
+        // supplied, gate-validated document; re-declaring the
+        // identical document has no additional effect.
+        "upsert_character"
+        | "upsert_scene"
+        | "upsert_dialogue"
+        | "upsert_system"
+        | "upsert_conversation_graph"
+        | "upsert_arc"
+        | "upsert_level"
+        | "upsert_quest"
+        | "declare_flag"
+        | "declare_conditional_dialogue"
+        | "register_scene_command"
+        | "bind_reaction_item"
+        | "set_reaction_profile"
+        | "declare_canon_table"
+        | "declare_cast_pair"
+        | "declare_stat_block"
+        | "upsert_timetable"
+        | "upsert_schedule"
+        | "declare_minigame"
+        | "declare_threshold_events"
+        | "declare_run_config"
+        | "declare_wave_table"
+        | "declare_card_offer"
+        | "declare_text_table"
+        | "declare_card_table"
+        | "declare_chapter_hand"
+        | "declare_unlock_gate"
+        | "declare_gallery"
+        | "declare_unlock_chain"
+        | "declare_age_gate"
+        | "declare_stage_gate"
+        | "declare_difficulty_table"
+        | "declare_skill_table"
+        | "declare_combo_table"
+        | "declare_buff_table"
+        | "declare_effect_table"
+        | "declare_battle_table"
+        | "declare_enemy_table"
+        | "declare_client_generator"
+        | "declare_settlement"
+        | "declare_scene_table"
+        | "declare_deduction_board"
+        | "declare_gauge_game"
+        | "declare_timeline"
+        | "declare_skill_tree"
+        | "declare_stage_sequence"
+        | "set_safety_surface"
+        | "register_chain"
+        | "lock_portrait"
+        | "loc_open"
+        | "loc_intake_cue"
+        | "loc_intake_scan"
+        | "loc_census"
+        | "loc_inventory_import"
+        | "loc_glossary_set"
+        | "loc_translation_set"
+        | "loc_translations_import"
+        | "loc_artifact_register"
+        | "loc_ocr_image" => PROFILE_DECLARATIVE_WRITE,
+        // Append / record writes (20): each call births a new
+        // ledger entry, registration, prepared record, or
+        // recorded run.
+        "record_default_ruling"
+        | "record_clearance_sheet"
+        | "create_project"
+        | "register_asset"
+        | "register_portrait"
+        | "register_channel_account"
+        | "add_canon_rule"
+        | "add_screenshot_spec"
+        | "record_defect"
+        | "record_asset_handoff"
+        | "record_custody_refusal"
+        | "record_auth_verification"
+        | "prepare_handoff"
+        | "intake_session_record"
+        | "activate_chain"
+        | "run_canon_census"
+        | "run_chain_validation"
+        | "run_playtest"
+        | "loc_translate_job"
+        | "loc_image_pipeline_job" => PROFILE_APPEND_WRITE,
+        // Output builds (4): an artefact rebuilt from the same
+        // inputs is reproduced, nothing else changes.
+        "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" => {
+            PROFILE_OUTPUT_BUILD
+        }
+        // Specials, individually profiled in doc §3.
+        "update_project_meta" | "record_denylist" => PROFILE_DESTRUCTIVE_IDEMPOTENT,
+        "editor_session_execute" => PROFILE_DESTRUCTIVE_WRITE,
+        "editor_session_undo" | "editor_session_redo" => PROFILE_SESSION_REWIND,
+        _ => return None,
+    };
+    Some(profile)
+}
+
+/// The declared output schema for one tool (capability doc §5),
+/// pinned from the handler's actual return value. Only the
+/// doc's named candidates carry one — reads and receipts first;
+/// every other tool returns `structuredContent` (wired in
+/// `server::call_tool`) without a declared schema, rather than
+/// a speculative one.
+pub fn output_schema_for(name: &str) -> Option<Map<String, Value>> {
+    let value = match name {
+        // accounts::publish_preflight returns
+        // {ok, channel, executor, checks[{check, ok, detail}]}.
+        "publish_preflight" => json!({
+            "type": "object",
+            "properties": {
+                "ok": {"type": "boolean"},
+                "channel": {"type": "string"},
+                "executor": {"type": ["string", "null"]},
+                "checks": {"type": "array", "items": {
+                    "type": "object",
+                    "properties": {
+                        "check": {"type": "string"},
+                        "ok": {"type": "boolean"},
+                        "detail": {"type": "string"}
+                    },
+                    "required": ["check", "ok", "detail"]
+                }}
+            },
+            "required": ["ok", "channel", "executor", "checks"]
+        }),
+        // tools::list_projects returns
+        // {projects: [{slug, name, engine, rating}], count}.
+        "list_projects" => json!({
+            "type": "object",
+            "properties": {
+                "projects": {"type": "array", "items": {
+                    "type": "object",
+                    "properties": {
+                        "slug": {"type": "string"},
+                        "name": {"type": ["string", "null"]},
+                        "engine": {"type": ["string", "null"]},
+                        "rating": {"type": ["string", "null"]}
+                    },
+                    "required": ["slug"]
+                }},
+                "count": {"type": "integer"}
+            },
+            "required": ["projects", "count"]
+        }),
+        // tools::get_project returns
+        // {project, meta, counts{...}, safety_audit_ok}.
+        "get_project" => json!({
+            "type": "object",
+            "properties": {
+                "project": {"type": "string"},
+                "meta": {"type": "object"},
+                "counts": {"type": "object", "properties": {
+                    "characters": {"type": "integer"},
+                    "canon_rules": {"type": "integer"},
+                    "flags": {"type": "integer"},
+                    "nodes": {"type": "integer"},
+                    "systems": {"type": "integer"},
+                    "arcs": {"type": "integer"},
+                    "levels": {"type": "integer"},
+                    "assets": {"type": "integer"},
+                    "chains": {"type": "integer"},
+                    "playtest_runs": {"type": "integer"},
+                    "defects": {"type": "integer"},
+                    "handoffs": {"type": "integer"}
+                }},
+                "safety_audit_ok": {"type": "boolean"}
+            },
+            "required": ["project", "meta", "counts", "safety_audit_ok"]
+        }),
+        // tools::run_playtest returns {project, run{...}} where
+        // the run record is the replay contract.
+        "run_playtest" => json!({
+            "type": "object",
+            "properties": {
+                "project": {"type": "string"},
+                "run": {"type": "object", "properties": {
+                    "id": {"type": "string"},
+                    "seed": {"type": "integer"},
+                    "max_steps": {"type": "integer"},
+                    "steps_count": {"type": "integer"},
+                    "truncated": {"type": "boolean"},
+                    "stop_reason": {"type": "string"},
+                    "hash": {"type": "string"}
+                }, "required": ["id", "seed", "max_steps", "steps_count", "truncated", "stop_reason", "hash"]}
+            },
+            "required": ["project", "run"]
+        }),
+        // tools::verify_replay returns {project, run, match,
+        // recorded_hash, current_hash, note}.
+        "verify_replay" => json!({
+            "type": "object",
+            "properties": {
+                "project": {"type": "string"},
+                "run": {"type": "string"},
+                "match": {"type": "boolean"},
+                "recorded_hash": {"type": "string"},
+                "current_hash": {"type": "string"},
+                "note": {"type": "string"}
+            },
+            "required": ["project", "run", "match", "recorded_hash", "current_hash", "note"]
+        }),
+        // canon::get_state (via tools::get_canon_census) returns
+        // {project, gate, census, status{verified, code,
+        // message}, runs_recorded, latest_run}.
+        "get_canon_census" => json!({
+            "type": "object",
+            "properties": {
+                "project": {"type": "string"},
+                "gate": {"type": "string"},
+                "census": {"type": "object"},
+                "status": {"type": "object", "properties": {
+                    "verified": {"type": "boolean"},
+                    "code": {"type": ["string", "null"]},
+                    "message": {"type": ["string", "null"]}
+                }, "required": ["verified"]},
+                "runs_recorded": {"type": "integer"},
+                "latest_run": {"type": ["object", "null"]}
+            },
+            "required": ["project", "gate", "census", "status", "runs_recorded", "latest_run"]
+        }),
+        // tools::credential_status returns
+        // {channels: [{channel, auth_kind, status, accounts}],
+        // count} — a rollup over the whole channel registry.
+        "credential_status" => json!({
+            "type": "object",
+            "properties": {
+                "channels": {"type": "array", "items": {
+                    "type": "object",
+                    "properties": {
+                        "channel": {"type": "string"},
+                        "auth_kind": {"type": ["string", "null"]},
+                        "status": {"type": "string", "enum": ["verified", "unverified", "expired", "missing"]},
+                        "accounts": {"type": "array"}
+                    },
+                    "required": ["channel", "auth_kind", "status", "accounts"]
+                }},
+                "count": {"type": "integer"}
+            },
+            "required": ["channels", "count"]
+        }),
+        _ => return None,
+    };
+    value.as_object().cloned()
 }
 
 fn s() -> Value {
@@ -341,7 +753,10 @@ fn build_contracts() -> Vec<ToolContract> {
         (
             "declare_stat_block",
             "Declare a stat block (typed form, group 3): named stats of closed kind (resource, counter, derived), each with min <= max and optional closed-shape growth/restore rules, plus optional traits. Stat names are unique within the block. M-27 extension: a stat may carry a percent block {upgraded_percent, buffed_percent} (battle/1 percent-multiplier stat block); the stored record derives total_percent as their sum. An optional cases list carries battle/1 statblock_cases rows, decided against the §7 transition algebra (floor-scaled maxima; on a total increase HP/SP currents rescale but the discipline current does not — RULE-RESCALE-ASYMMETRY), refused as rescale_discipline_scaled / stat_transition_mismatch.",
-            schema(&[project(), ("stat_block", o())], &["project", "stat_block"]),
+            schema(
+                &[project(), ("stat_block", o())],
+                &["project", "stat_block"],
+            ),
         ),
         (
             "upsert_schedule",
@@ -364,27 +779,42 @@ fn build_contracts() -> Vec<ToolContract> {
         (
             "declare_run_config",
             "Declare a run economy config (typed form, group 3): base budget, growth rate, unit cap, defeat/refund/defection rates and placement step as data; rates must sit in their sane ranges or the write is refused.",
-            schema(&[project(), ("run_config", o())], &["project", "run_config"]),
+            schema(
+                &[project(), ("run_config", o())],
+                &["project", "run_config"],
+            ),
         ),
         (
             "declare_wave_table",
             "Declare a wave tier table (typed form, group 3): tier intervals over wave numbers with optional bonuses; intervals must be ordered and non-overlapping.",
-            schema(&[project(), ("wave_table", o())], &["project", "wave_table"]),
+            schema(
+                &[project(), ("wave_table", o())],
+                &["project", "wave_table"],
+            ),
         ),
         (
             "declare_card_offer",
             "Declare a card offer rule (typed form, group 3): every k waves, offer a number of cards, choose n of them (choose_n <= offered), with a skip payout.",
-            schema(&[project(), ("card_offer", o())], &["project", "card_offer"]),
+            schema(
+                &[project(), ("card_offer", o())],
+                &["project", "card_offer"],
+            ),
         ),
         (
             "declare_text_table",
             "Declare a text table (typed form, group 3): keyed text rows across one or more languages with an ordered fallback list. A row missing the primary (first fallback) language is refused; missing non-primary cells are reported as fallback gaps. Format and machinery only.",
-            schema(&[project(), ("text_table", o())], &["project", "text_table"]),
+            schema(
+                &[project(), ("text_table", o())],
+                &["project", "text_table"],
+            ),
         ),
         (
             "declare_card_table",
             "Declare a card table (typed form, group 3): rarity tiers and cards carrying a point value, a rarity in the tiers, a type, and a scene binding that must resolve to a graph node.",
-            schema(&[project(), ("card_table", o())], &["project", "card_table"]),
+            schema(
+                &[project(), ("card_table", o())],
+                &["project", "card_table"],
+            ),
         ),
         (
             "declare_chapter_hand",
@@ -431,62 +861,98 @@ fn build_contracts() -> Vec<ToolContract> {
         (
             "declare_difficulty_table",
             "Declare a difficulty table (typed form, group 3; battle/1 difficulty kind): rows of multiplicative milli-unit fixes over base stats, each row carrying its combined product — a row whose fixes do not multiply out to its declared combined_milli is refused (fix_product_mismatch); a non-positive fix is refused (fix_nonpositive).",
-            schema(&[project(), ("difficulty_table", o())], &["project", "difficulty_table"]),
+            schema(
+                &[project(), ("difficulty_table", o())],
+                &["project", "difficulty_table"],
+            ),
         ),
         (
             "declare_skill_table",
             "Declare a skill table (typed form, group 3; battle/1 skill kind): rows of cost type (sp, hp, none), cost amount, cast/need/cooldown ticks and range, all integers. A negative field is refused (skill_negative_field); a 'none' cost type with a non-zero amount is refused (skill_cost_invalid).",
-            schema(&[project(), ("skill_table", o())], &["project", "skill_table"]),
+            schema(
+                &[project(), ("skill_table", o())],
+                &["project", "skill_table"],
+            ),
         ),
         (
             "declare_combo_table",
             "Declare a combo table (typed form, group 3; battle/1 combo kind): timed chains whose steps name skills from a declared skill table (optionally one named table) inside closed tick windows that must be non-empty and strictly ordered. An unknown skill is refused (combo_unknown_skill); an empty or misordered window is refused (combo_window_invalid, combo_window_order).",
-            schema(&[project(), ("combo_table", o())], &["project", "combo_table"]),
+            schema(
+                &[project(), ("combo_table", o())],
+                &["project", "combo_table"],
+            ),
         ),
         (
             "declare_buff_table",
             "Declare a buff table (typed form, group 3; battle/1 buff kind): series with one shared max-stack, per-stack integer contributions, trigger/tick timepoints, required/blocked buff gates, and per-user absorb dictionaries over hp/sp/discipline percents. Series max conflicts, unknown or contradictory gates, and out-of-range absorb percents are refused (buff_series_max_conflict, buff_gate_unknown, buff_gate_contradiction, buff_absorb_range).",
-            schema(&[project(), ("buff_table", o())], &["project", "buff_table"]),
+            schema(
+                &[project(), ("buff_table", o())],
+                &["project", "buff_table"],
+            ),
         ),
         (
             "declare_effect_table",
             "Declare an elite-effect table (typed form, group 3; battle/1 elite_effect kind): named modifier rows applying a declared buff at a declared stack. An unknown buff is refused (effect_unknown_buff); a stack above the buff's series max-stack is refused (buff_stack_exceeds_series_max).",
-            schema(&[project(), ("effect_table", o())], &["project", "effect_table"]),
+            schema(
+                &[project(), ("effect_table", o())],
+                &["project", "effect_table"],
+            ),
         ),
         (
             "declare_battle_table",
             "Declare a battle-as-subsystem table (typed form, group 3; battle/1 subsystem + phase_fsm kinds): the seam naming the host's shared cast and economy (shares_cast and shares_economy must be true — battle references them, never copies them), reward/entry currencies in the host economy, the fixed battle/1 phase order, and judge-after-removal ordering. A copied seam, a reordered phase list, or verdict-before-removal is refused (subsystem_seam_invalid, phase_order_invalid, judge_order_invalid).",
-            schema(&[project(), ("battle_table", o())], &["project", "battle_table"]),
+            schema(
+                &[project(), ("battle_table", o())],
+                &["project", "battle_table"],
+            ),
         ),
         (
             "declare_enemy_table",
             "Declare an enemy frame-timer table (typed form, group 3; battle/1 frame_row kind): rows of damage, hit-stun frames, post-hit invincibility frames and knockback milli-units driving the deterministic frame sim. Negative frame fields are refused (negative_frames); other negative fields are refused (frame_row_negative).",
-            schema(&[project(), ("enemy_table", o())], &["project", "enemy_table"]),
+            schema(
+                &[project(), ("enemy_table", o())],
+                &["project", "enemy_table"],
+            ),
         ),
         (
             "declare_client_generator",
             "Declare a client/issue generator (typed form, group 3): a work-preference-gated issue pool (each issue may name a declared flag it requires), a second-issue draw of 1-in-N distinct issues, and trait grants with an optional emotion condition. An undeclared gate flag is refused (undeclared_flag); a denominator below 1 is refused (client_generator_invalid).",
-            schema(&[project(), ("client_generator", o())], &["project", "client_generator"]),
+            schema(
+                &[project(), ("client_generator", o())],
+                &["project", "client_generator"],
+            ),
         ),
         (
             "declare_settlement",
             "Declare an end-of-day settlement rule (typed form, group 3): skill points are per-issue points times issues fixed; the reputation delta is a fixed amount plus care divided by care_divisor minus a careless penalty. A care_divisor below 1 is refused (settlement_divisor_invalid).",
-            schema(&[project(), ("settlement", o())], &["project", "settlement"]),
+            schema(
+                &[project(), ("settlement", o())],
+                &["project", "settlement"],
+            ),
         ),
         (
             "declare_scene_table",
             "Declare a scene table (typed form, group 3): scene entries in folders, each belonging to a chapter of the table's chapter chain; chapter next links and entry chapters must name declared chapters (scene_chapter_unknown).",
-            schema(&[project(), ("scene_table", o())], &["project", "scene_table"]),
+            schema(
+                &[project(), ("scene_table", o())],
+                &["project", "scene_table"],
+            ),
         ),
         (
             "declare_deduction_board",
             "Declare a deduction board (typed form, group 3): clues and deductions, each deduction requiring clues from the same board and stating its conclusion. A deduction requiring an undeclared clue is refused (deduction_clue_unknown).",
-            schema(&[project(), ("deduction_board", o())], &["project", "deduction_board"]),
+            schema(
+                &[project(), ("deduction_board", o())],
+                &["project", "deduction_board"],
+            ),
         ),
         (
             "declare_gauge_game",
             "Declare a banded gauge game (typed form, group 3; with the minigame family): bands with strictly increasing thresholds and per-band values, a per-cycle stamina cost, and the wrap rule — a gauge wrap increments the cycle counter (wrap_effect counter_increment). Misordered bands or negative values are refused (gauge_band_order, gauge_value_invalid).",
-            schema(&[project(), ("gauge_game", o())], &["project", "gauge_game"]),
+            schema(
+                &[project(), ("gauge_game", o())],
+                &["project", "gauge_game"],
+            ),
         ),
         // group 4: reaction profiles
         (
@@ -508,7 +974,10 @@ fn build_contracts() -> Vec<ToolContract> {
         (
             "bind_reaction_item",
             "Bind a reaction item (typed form, group 4): an emoji/emotion reaction item attached to a cast character and fired by named timeline/UI events — a binding shape beside the reaction profiles, not a facial morph. The character must be in the cast (unknown_character).",
-            schema(&[project(), ("reaction_item", o())], &["project", "reaction_item"]),
+            schema(
+                &[project(), ("reaction_item", o())],
+                &["project", "reaction_item"],
+            ),
         ),
         // group 5: story, plot, levels
         (
@@ -547,7 +1016,10 @@ fn build_contracts() -> Vec<ToolContract> {
         (
             "declare_skill_tree",
             "Declare a skill tree (typed form, group 5): nodes bought with points, each with a non-negative cost and requirements naming nodes of the same tree. An unknown requirement is refused (skill_node_requirement_unknown); a negative cost is refused (skill_node_cost_invalid).",
-            schema(&[project(), ("skill_tree", o())], &["project", "skill_tree"]),
+            schema(
+                &[project(), ("skill_tree", o())],
+                &["project", "skill_tree"],
+            ),
         ),
         (
             "upsert_quest",
@@ -557,7 +1029,10 @@ fn build_contracts() -> Vec<ToolContract> {
         (
             "declare_stage_sequence",
             "Declare a per-character stage sequence (typed form, group 5): a fixed sequence of stages numbered consecutively from 1, each split into exactly two scene-script classes, ending in branching good/fall endings whose targets resolve to graph nodes. A numbering break is refused (stage_sequence_order); an unknown character or ending target is refused (unknown_character, unknown_node).",
-            schema(&[project(), ("stage_sequence", o())], &["project", "stage_sequence"]),
+            schema(
+                &[project(), ("stage_sequence", o())],
+                &["project", "stage_sequence"],
+            ),
         ),
         // group 6: content and safety systems
         (
@@ -1510,6 +1985,9 @@ fn build_contracts() -> Vec<ToolContract> {
             name,
             description,
             schema,
+            annotations: annotation_profile(name)
+                .unwrap_or_else(|| panic!("no annotation profile for tool {name}")),
+            output_schema: output_schema_for(name),
         })
         .collect()
 }

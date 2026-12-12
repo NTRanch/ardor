@@ -174,7 +174,8 @@ impl ServerHandler for ArdorServer {
         // The builder's enable_tasks() seeds the extensions map with
         // the Tasks extension; the UI extension joins it in the same
         // map -- neither lineage's advertised surface is dropped.
-        let mut extensions = capabilities.extensions.take().unwrap_or_default();
+        let mut extensions: ExtensionCapabilities =
+            capabilities.extensions.take().unwrap_or_default();
         extensions.insert(app::UI_EXTENSION_ID.to_string(), app::extension_settings());
         capabilities.extensions = Some(extensions);
         info.capabilities = capabilities;

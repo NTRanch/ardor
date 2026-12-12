@@ -168,9 +168,7 @@ fn classify(line: &[u8]) -> Action {
             Action::Respond(unsupported_version_frame(id, requested))
         }
         "server/discover" | "ping" | "tools/list" | "resources/list" | "tasks/get"
-        | "tasks/cancel" | "tasks/update" => {
-            Action::Forward(normalize_params(value))
-        }
+        | "tasks/cancel" | "tasks/update" => Action::Forward(normalize_params(value)),
         "tools/call" => match validate_call(object) {
             Ok(()) => Action::Forward(value),
             Err(message) => Action::Respond(error_frame(id, INVALID_PARAMS, &message)),

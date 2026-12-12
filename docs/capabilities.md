@@ -100,7 +100,7 @@
     - The implementation backlog this doc creates
     - Example (one gap entry):
     ```markdown
-    - **1. No annotations on any of the 138 tools.**
+    - **1. No annotations on any of the 155 tools (138 live + group 21's 17).**
       - Spec defaults present every pure read as a destructive open-world write.
       - Fix: set the §3 profiles in the contract table. No surface change.
     ```
@@ -115,18 +115,19 @@
   - Current string, verbatim:
     - "Ardor — the NTRanch game/app maker: author adult games and apps as gated project state. Every canonical write passes a decide() gate (canon + safety) before it lands; safety surfaces (stop/safeword, accessibility, aftercare, purge) are never progression-gated. Deterministic playtest generation replays the authored graph under a seed. Release handoffs are prepared records for the channel registry's executors; channel credentials are managed as references and status only — Ardor never holds a credential value."
   - What the current string gets right, and the draft keeps: the decide() gate rule, the never-gated safety surfaces, the credentials-are-references-only rule.
-- **Counts (draft below):** 1,544 chars total; first line 228 chars.
+- **Counts (draft below):** 1,959 chars total; first line 228 chars.
 - **Cite:** [MCP schema — `instructions` on the discover/initialize result](https://modelcontextprotocol.io/specification/2026-07-28/schema)
 - **What you enter:**
 
 ```json
-"instructions": "Author adult games and apps only as ardor project state: read first (list_projects, get_project, get_canon_census, list_defects), then write through the declare_*, upsert_* and record_* tools — never edit project files directly.\nEvery canonical write passes a decide() gate (canon + safety) before it lands; safety surfaces (stop/safeword, accessibility, aftercare, purge) are never progression-gated, and no write may disable or gate one.\nCall check_canon to dry-run a proposed write and publish_preflight before any handoff; call generate_playtest for an unrecorded deterministic run and run_playtest only when the run must be recorded for verify_replay. Skip ardor entirely when the work is not about an ardor project.\nChannel credentials are references and status only: never enter a credential value into any ardor tool. probe_channel_auth only describes the probe, which executes on the value holder's side.\nUse editor_session_* only against a live editor session the caller names; editor_session_execute applies named commands, and editor_session_undo / editor_session_redo walk that session's command stack.\nRead every refusal by its code: a domain refusal returns isError JSON {\"error\": {\"code\", \"message\"}} and a params failure returns -32602. A gate refusal is the gate working — stop and report the code; never route around it or retry a refused write unchanged.\nProject, character, node and channel ids are exactly as the list_* and get_* tools return them. If an id does not resolve, list again; never invent or approximate an id."
+"instructions": "Author adult games and apps only as ardor project state: read first (list_projects, get_project, get_canon_census, list_defects), then write through the declare_*, upsert_* and record_* tools — never edit project files directly.\nEvery canonical write passes a decide() gate (canon + safety) before it lands; safety surfaces (stop/safeword, accessibility, aftercare, purge) are never progression-gated, and no write may disable or gate one.\nCall check_canon to dry-run a proposed write and publish_preflight before any handoff; call generate_playtest for an unrecorded deterministic run and run_playtest only when the run must be recorded for verify_replay. Skip ardor entirely when the work is not about an ardor project.\nChannel credentials are references and status only: never enter a credential value into any ardor tool. probe_channel_auth only describes the probe, which executes on the value holder's side.\nUse editor_session_* only against a live editor session the caller names; editor_session_execute applies named commands, and editor_session_undo / editor_session_redo walk that session's command stack.\nRead every refusal by its code: a domain refusal returns isError JSON {\"error\": {\"code\", \"message\"}} and a params failure returns -32602. A gate refusal is the gate working — stop and report the code; never route around it or retry a refused write unchanged.\nCall loc_open before any loc_* localization work, loc_coverage before loc_pack_xunity, and loc_job_status for a job's state; skip the loc_* tools entirely when the work is not game localization. Translation, OCR and pipeline engines are configured local commands only — ardor holds no engine and no key — and a translate job's output is draft until loc_translation_set or loc_translations_import marks it reviewed.\nProject, character, node and channel ids are exactly as the list_* and get_* tools return them. If an id does not resolve, list again; never invent or approximate an id."
 ```
 
 - **Drafting notes** — each line forced by the live surface:
   - The read-first list names tools that exist live: `list_projects`, `get_project`, `get_canon_census`, `list_defects` are all in the live `tools/list`.
   - The `generate_playtest` / `run_playtest` distinction is in the tools' own descriptions: `generate_playtest` generates "without recording it"; `run_playtest` records the run "for later replay verification" by `verify_replay`.
   - The failure-behaviour line restates the taxonomy documented at the head of `ardor/src/server.rs`: params failures return protocol errors (`-32602`); domain failures return `isError` content carrying `{error: {code, message}}`.
+  - The localization line names tools that exist on the group-21 branch (`pax/ardor-localization-20261211`): `loc_open`, `loc_coverage`, `loc_pack_xunity`, `loc_job_status`, `loc_translation_set`, `loc_translations_import` — the call/skip pair for the localization surface, with its two standing rules (local commands only; engine output is draft until a review path marks it).
   - **DRAFT ONLY:** this string is a recommendation in this doc; no code has been changed.
 
 ## 2. Capability declarations
@@ -188,6 +189,30 @@
 "extensions": { "io.modelcontextprotocol/ui": { "mimeTypes": ["text/html;profile=mcp-app"] } }
 ```
 
+- **Second extension (group-21 branch):** `io.modelcontextprotocol/tasks` with `{}` — the MCP Tasks extension (SEP-2663), advertised beside the UI extension above.
+  - **Current:** declared on the localization branch (`pax/ardor-localization-20261211`, `get_info` in `ardor/src/server.rs` — `ServerCapabilities::builder().enable_tools().enable_tasks()`); not yet on this doc's base lineage or in the installed surface.
+  - **Recommended:** keep both extensions; land the tasks declaration with group 21.
+  - **Why:**
+    - Backed in code on the branch: `tasks/get` returns the handle's status view, `tasks/cancel` requests cooperative cancellation (terminal handles refuse — a finished record is final), and `tasks/update` releases an `input_required` hold; the era guard forwards all three methods, and the handles persist in the server home's `tasks.json` under the store's write-temp-then-rename discipline.
+    - Task-augmented tools (`loc_translate_job`, `loc_image_pipeline_job`) create the handle *before* the work runs. A client that did not negotiate the extension degrades in-band: the ordinary tool result carries the job id, and `loc_job_status` / `loc_job_result` read the same store.
+    - The cue intake (`loc_intake_cue`) is also Tasks-backed: its census-pending work item is a handle in `working` with the stage recorded, pollable through the same wire shape.
+  - **Cite:** [MCP — Tasks (SEP-2663)](https://modelcontextprotocol.io/extensions/tasks/overview)
+  - **What you enter** (the declaration, as the branch enters it):
+
+```json
+"extensions": { "io.modelcontextprotocol/ui": { "mimeTypes": ["text/html;profile=mcp-app"] }, "io.modelcontextprotocol/tasks": {} }
+```
+
+  - **What you enter** (polling a handle, and cancelling one):
+
+```json
+→ { "method": "tasks/get", "params": { "taskId": "task-1" } }
+
+← { "result": { "taskId": "task-1", "status": "working", "ttlMs": 900000, "pollIntervalMs": 250 } }
+
+→ { "method": "tasks/cancel", "params": { "taskId": "task-1" } }
+```
+
 ### logging
 
 - **Current:** undeclared
@@ -237,7 +262,7 @@
 - **Current:** declared `{}`
 - **Recommended:** keep `{}`
 - **Why:**
-  - Backed: 138 tools served from the single contract table in `ardor/src/contracts.rs` — the same table dispatch validates against (`ardor/src/tools.rs`, `dispatch`), so the advertised and enforced surfaces cannot drift apart.
+  - Backed: 138 tools served from the single contract table in `ardor/src/contracts.rs` — the same table dispatch validates against (`ardor/src/tools.rs`, `dispatch`), so the advertised and enforced surfaces cannot drift apart. Group 21 (localization, 17 tools) lands on `pax/ardor-localization-20261211`; with it the surface is 155 tools in 21 groups.
   - No `listChanged` — the tool list cannot change within a build, so the flag's absence is accurate.
 - **Cite:** [MCP — Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - **What you enter:**
@@ -248,19 +273,19 @@
 
 ## 3. Per-tool annotations
 
-- **Source:** live `tools/list` against the installed server — **138 tools**, and **none carries `annotations` at all**.
+- **Source:** live `tools/list` against the installed server — **138 tools**, and **none carries `annotations` at all**. Group 21's 17 tools (below, marked †) are taken from the localization branch's contract table and tool descriptions; they join the surface when that branch lands, bringing the total to **155**.
   - In source, `tool_definitions()` (`ardor/src/server.rs`) builds each tool as `Tool::new(name, description, schema)` from the contract table — there is no annotation path in `ardor/src/contracts.rs` or `ardor/src/tools.rs`.
   - So every tool's current value is **unset → spec default** for all four hints, and the defaults invert reality for most of the surface (see the tables).
 - **Grouping rule for this section (explicit, per the surface's size):**
-  - Justifications group by tool family where the recommended annotation profile is uniform; every family row enumerates all of its member tools by name, and every one of the 138 live tools appears in exactly one row.
+  - Justifications group by tool family where the recommended annotation profile is uniform; every family row enumerates all of its member tools by name, and every one of the 138 live tools appears in exactly one row. Group 21's rows follow the same rule on the branch surface (155 total).
   - Family membership and each family's read/write character are taken from the tools' own live descriptions.
 - **The four recommended profiles:**
-  - **Read:** readOnly T / destructive F / idempotent T / openWorld F — 63 tools.
-  - **Declarative write:** F / F / T / F — 49 tools. The `declare_*` / `upsert_*` authoring families set a named record to the supplied document; re-applying the identical document converges to the same state with no additional effect.
-  - **Append / record write:** F / F / F / F — 18 tools. Each call adds a new record, registration, or recorded run; a blind retry is a second record, not the same call.
-  - **Output build:** F / F / T / F — 3 tools. Each writes an output artefact (a PNG, a contact sheet, a verdict-pack directory) that rebuilding from the same inputs reproduces.
+  - **Read:** readOnly T / destructive F / idempotent T / openWorld F — 63 tools (68 with group 21).
+  - **Declarative write:** F / F / T / F — 49 tools (58 with group 21). The `declare_*` / `upsert_*` authoring families set a named record to the supplied document; re-applying the identical document converges to the same state with no additional effect.
+  - **Append / record write:** F / F / F / F — 18 tools (20 with group 21). Each call adds a new record, registration, or recorded run; a blind retry is a second record, not the same call.
+  - **Output build:** F / F / T / F — 3 tools (4 with group 21). Each writes an output artefact (a PNG, a contact sheet, a verdict-pack directory) that rebuilding from the same inputs reproduces.
   - **Specials:** 5 tools with individual rows (two replace/patch writes, one destructive editor write, undo/redo).
-- **openWorld F is recommended for all 138:** ardor interacts only with its own project store, the files a tool's arguments name on the server host, and a live editor session the caller names — never with an open set of external entities. Channel credentials are never touched (references and status only).
+- **openWorld F is recommended for all 155 (138 live + group 21):** ardor interacts only with its own project store, the files a tool's arguments name on the server host, and a live editor session the caller names — never with an open set of external entities. Channel credentials are never touched (references and status only).
 - **Cite:** [MCP — Tools (annotations)](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - **What you enter — the read profile:**
 
@@ -305,7 +330,7 @@
   - **Standing caveat (the schema's own note):** all annotation properties are *hints* — they are not guaranteed to faithfully describe tool behaviour, and clients should never make tool-use decisions based on annotations received from untrusted servers.
     - Cite: [MCP — Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 
-### Reads — current: unset → defaults (F / T / F / T); recommended: T / F / T / F for all 63
+### Reads — current: unset → defaults (F / T / F / T); recommended: T / F / T / F for all 63 (68 with group 21)
 
 - **Verdict:** the spec defaults are wrong on three of four hints for every row below — each is a pure read over server-held state or a deterministic computation over named inputs, with no side effects.
 
@@ -325,8 +350,9 @@
 | VN mechanism reads: `vn_chapter_summary`, `vn_episode_entry`, `vn_branch_flowchart`, `vn_case_mode`, `vn_evidence_present`, `vn_deduction_assemble`, `vn_relationship_define`, `vn_key_phrase_use` | T | F | T | F | All eight are described "(read-only)": deterministic computations over authored VN data and caller-supplied play state; nothing is stored. |
 | Deterministic sim reads: `photo_score_submission`, `exploration_economy_plan`, `race_run_sequence`, `conversion_plan`, `minigame_autoclear` | T | F | T | F | All five are described "(read-only, SFW mechanism)" / "(read-only)": scoring and planning computations over caller-supplied inputs. |
 | Editor-session reads: `editor_session_describe`, `editor_session_query`, `editor_session_stack` | T | F | T | F | The read-only query surface of estate-editor-session/1 plus the command-stack read ("Read-only; the stack is the session's edit-history artefact"). |
+| Localization reads †: `loc_inventory`, `loc_glossary_check`, `loc_job_status`, `loc_job_result`, `loc_coverage` | T | F | T | F | Totals and slices over the workspace inventory; the glossary scan reports violations without writing; the two job tools are the in-band view of the Tasks store (the same store `tasks/get` reads); coverage is accounting + defect detection over stored state. |
 
-### Declarative writes — current: unset → defaults (F / T / F / T); recommended: F / F / T / F for all 49
+### Declarative writes — current: unset → defaults (F / T / F / T); recommended: F / F / T / F for all 49 (58 with group 21)
 
 - **Verdict:** destructive T by default is the wrong signal for the authoring core of the server. These tools *set* a named record to a supplied, gate-validated document; superseding that record's prior version is the authoring model, and the identical re-declaration has no additional effect.
 
@@ -337,8 +363,9 @@
 | Group-3 typed forms: `declare_stat_block`, `upsert_timetable`, `upsert_schedule`, `declare_minigame`, `declare_threshold_events`, `declare_run_config`, `declare_wave_table`, `declare_card_offer`, `declare_text_table`, `declare_card_table`, `declare_chapter_hand`, `declare_unlock_gate`, `declare_gallery`, `declare_unlock_chain`, `declare_age_gate`, `declare_stage_gate`, `declare_difficulty_table`, `declare_skill_table`, `declare_combo_table`, `declare_buff_table`, `declare_effect_table`, `declare_battle_table`, `declare_enemy_table`, `declare_client_generator`, `declare_settlement`, `declare_scene_table`, `declare_deduction_board`, `declare_gauge_game` | F | F | T | F | One uniform profile across the typed-form family: a named table/gate/game declared as data, validated against declared flags, stats and nodes before it lands. The annotation profile is uniform because the write shape is uniform. |
 | Group-5 typed forms: `declare_timeline`, `declare_skill_tree`, `declare_stage_sequence` | F | F | T | F | Same declarative shape, scheduler/skill-tree/stage-sequence documents. |
 | Safety, chain & portrait state: `set_safety_surface`, `register_chain`, `lock_portrait` | F | F | T | F | `set_safety_surface` configures one surface's presentation/wording/behaviour (enabled/ungated are gate-managed invariants the tool cannot change). `register_chain` is "register (or update)" a keeper chain. `lock_portrait` sets the frame of record; superseded frames stay in the registry with their history, so a lock destroys nothing. |
+| Localization workspace state †: `loc_open`, `loc_intake_cue`, `loc_census`, `loc_inventory_import`, `loc_glossary_set`, `loc_translation_set`, `loc_translations_import`, `loc_artifact_register`, `loc_ocr_image` | F | F | T | F | Each converges the workspace document to the supplied state: reopening refreshes root + fingerprint and keeps ledgers; the cue is idempotent per (programme, line) *by construction* (a replay returns the existing item unchanged); imports upsert by entry id and keep translation state; glossary and translation sets are by-term / by-entry sets; the artifact register upserts by SHA-256 + kind; OCR ledgers by the image's recomputed SHA-256 (the engine re-runs per call, the ledger entry converges). |
 
-### Append / record writes — current: unset → defaults (F / T / F / T); recommended: F / F / F / F for all 18
+### Append / record writes — current: unset → defaults (F / T / F / T); recommended: F / F / F / F for all 18 (20 with group 21)
 
 - **Verdict:** additive only, and not idempotent — each call creates a new ledger entry, registration, prepared record, or recorded run.
 
@@ -348,12 +375,14 @@
 | Registrations & project creation: `create_project`, `register_asset`, `register_portrait`, `register_channel_account` | F | F | F | F | Each births a new record: a scaffolded project, an asset record (born with its lane stamp), a portrait frame (an asset record is born with it), a channel-account credential *reference* (values are refused). |
 | Canon, QA & channel records: `add_canon_rule`, `add_screenshot_spec`, `record_defect`, `record_asset_handoff`, `record_custody_refusal`, `record_auth_verification`, `prepare_handoff`, `intake_session_record` | F | F | F | F | Each records a new fact: a rule, a spec, a defect, a handoff, a verbatim custody refusal, an attestation, a prepared release-handoff record, an intaken session record held for verification. |
 | Transitions & recorded runs: `activate_chain`, `run_canon_census`, `run_chain_validation`, `run_playtest` | F | F | F | F | `activate_chain` is a state transition gated on the four-leg validator. The three `run_*` tools *record the run* (input hash, artifact hash, verdict / hash, step count, stop reason) — a repeat is a new run record, the exact contrast with `generate_playtest` and `get_chain`. |
+| Localization jobs †: `loc_translate_job`, `loc_image_pipeline_job` | F | F | F | F | Each call creates a *new* Tasks handle before the work runs and records a new job in the workspace; a repeat is a second job, not the same call — the exact contrast with the idempotent cue. Drafts a job lands are new records until a review path marks them. |
 
-### Output builds — current: unset → defaults (F / T / F / T); recommended: F / F / T / F for all 3
+### Output builds — current: unset → defaults (F / T / F / T); recommended: F / F / T / F for all 3 (4 with group 21)
 
 | Family (members enumerated) | readOnly | destructive | idempotent | openWorld | Justification |
 |---|---|---|---|---|---|
 | Output builds: `sheet_build`, `verdict_pack_build`, `paint_fill` | F | F | T | F | Each writes an output artefact from named inputs — a contact sheet, a verdict pack assembled "into out_dir", one output PNG ("write: one output PNG"). Rebuilding from identical inputs reproduces the artefact; nothing else in the store changes. |
+| Localization pack †: `loc_pack_xunity` | F | F | T | F | Assembles the XUnity pack (translation file, BepInEx config with live MT off, pack manifest) from the translation store into `out_dir`; rebuilding from the same store reproduces the pack. Its refusals (incomplete player-facing coverage without `allow_partial`) happen before anything is written. |
 
 ### Specials — individual rows
 
@@ -397,7 +426,7 @@
 ## 5. Structured-output candidates
 
 - **The finding:**
-  - **No tool returns `structuredContent`, and none declares an `outputSchema`** (live `tools/list`: 0 of 138 carry `outputSchema`).
+  - **No tool returns `structuredContent`, and none declares an `outputSchema`** (live `tools/list`: 0 of 138 carry `outputSchema`; the group-21 branch inherits the same flattening — 0 of 155).
   - In source, `call_tool` (`ardor/src/server.rs`) serializes every success payload — already a structured `serde_json::Value` from `tools::dispatch` — with `to_string_pretty` into a single text block. The structure exists until the last step, where it is flattened.
   - Failures stay `isError` results carrying compact JSON `{"error": {"code", "message"}}` as text — by design, and correctly so.
 - **Recommendation:** return `structuredContent` alongside the text and declare `outputSchema`, reads and receipts first — the payload discipline exists; only the emission and the declaration are missing.
@@ -459,7 +488,7 @@
   - The first line is the whole string, over the 250-char ceiling, so a client showing only the first 250 chars of a deferred server's first line truncates it mid-sentence — losing the playtest, handoff and credential rules entirely.
   - It also carries no call/skip pairs and no failure behaviour.
   - Fix: set the §1 string (1,544 chars, first line 228) as the `INSTRUCTIONS` const in `ardor/src/server.rs`. One string, no surface change. Draft only in this doc.
-- **3. `outputSchema` declared on 0 of 138 tools, and no `structuredContent` is returned at all.**
+- **3. `outputSchema` declared on 0 of 155 tools, and no `structuredContent` is returned at all.**
   - Unlike servers whose wrapper already emits structured content, ardor flattens a structured `Value` to pretty text at the last step of `call_tool`.
   - Fix: emit `structuredContent` alongside the text in `call_tool` and declare `outputSchema`, starting with the §5 candidates (`publish_preflight`, `list_projects` / `get_project`, the playtest receipts, `get_canon_census`, `credential_status`).
 - **4. `prompts/list` and `resources/templates/list` answer `-32601` instead of empty lists.**
@@ -470,6 +499,10 @@
   - That commit is not an ancestor of `main`, and its tree has no `ardor/src/app.rs`: its `get_info` enables tools only — a rebuild from the stamped commit would silently drop the board resource, the `resources` declaration, the UI extension and the `list_projects` `_meta.ui` link, while the card keeps advertising them.
   - The live surface *is* reproducible from `main` (`3cb2592` "MCP Apps project-state board", `76b7699` board extraction-intake view), which is why this doc's base is `main` and the live probe governed throughout.
   - Fix: regenerate the `/opt` specs from a `main`-lineage commit, or land the stamped lineage — an Owner act, named here, not done by this doc.
+- **6. Group 21 (localization) + the Tasks wiring — what it closes, and the reconciliation it creates.**
+  - **Closed:** ardor had no localization surface at all — the Papakatsu full-English assessment (2026-12-11) ran as hand-built one-off scripts. Group 21 makes it a held capability: workspaces over a build root, the carrier census, the tagged string inventory, the locked glossary, local-engine-only translation/OCR/image jobs (an http(s) endpoint in the engines config is refused at load, in code), the SHA-256 image and artifact ledgers, XUnity pack assembly with the review gate (engine output is DRAFT; only `loc_translation_set` / `loc_translations_import` produce REVIEWED), and coverage verification with template-integrity defects. The fathom → ardor cue has its designed intake: `loc_intake_cue`, census-pending, idempotent per (programme, line), never auto-starting.
+  - **Closed:** the Tasks extension is the server's first long-work surface — handles created before work, `tasks/get` / `tasks/cancel` / `tasks/update` wired through the guard and the handler, `input_required` as the wire form of the review hold, and in-band degradation (`loc_job_status` / `loc_job_result`) for clients that never negotiated the extension.
+  - **Created (reconciliation owed at landing):** group 21 was built on branch `pax/ardor-localization-20261211` off `df7fdc0`, whose contract table carries 95 tools; this doc's base lineage carries 138. When the branch lands, the surfaces join at 155 tools in 21 groups — the landing act must re-run the contract census (`tools/check_tool_census.py`) and this doc's §3 enumeration against the joined table, and the `/opt` install + specs regeneration (gap 5) should stamp the joined commit.
 - **Everything else probed needs no work:**
   - The capability declarations (extensions, resources, tools — all backed live and in code)
   - The absence of completions, prompts, logging and experimental declarations

@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The twenty tool groups (96 tools)
+## The twenty-one tool groups (139 tools)
 
 The census of record is the contract table in
 `src/contracts.rs`: one table drives both the advertised
@@ -83,6 +83,14 @@ updating them by hand.
    the safety audit must pass and a verified channel account must
    exist. Ardor prepares records; executors (butler for itch.io,
    slipway for Android channels, manual elsewhere) perform releases.
+   Packaging pattern (adopted knowledge, no tool): a title's
+   downloadable content ships as separable catalog groups in the
+   addressables style — a base group every install carries, an
+   adult group, an adult-scenes group, and per-DLC groups — so a
+   handoff can name exactly which groups a channel build includes
+   and a channel that refuses a group never blocks the rest. The
+   handoff record's artifact list is where the group split is
+   stated; `prepare_handoff` itself stays group-agnostic.
 17. **VN and investigation authoring** — generalized VN/investigation
    mechanisms (AGW phase-3): chapter-end decision summaries,
    episode-entry starts with route-state defaults, branching

@@ -13,6 +13,12 @@
 //! one version and the SDK validates every request's `_meta`
 //! against it.
 //!
+//! The MCP Apps surface (SEP-1865) rides this handler: the
+//! capabilities advertise `io.modelcontextprotocol/ui`, and
+//! `list_projects` links the project-state-board App resource
+//! (see `app.rs`). Its text result is unchanged — the App is
+//! an enhancement, never the only path to the project state.
+//!
 //! Failure taxonomy (fleet-wide): params failures return as
 //! protocol errors (`-32602`); domain failures — gate refusals,
 //! missing state — return as `isError` content carrying the
@@ -23,14 +29,16 @@ use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    InitializeResult, ListToolsResult, PaginatedRequestParams, ProtocolVersion, ServerCapabilities,
-    Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ExtensionCapabilities,
+    Implementation, InitializeResult, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
+    ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
+    ResourceContents, ServerCapabilities, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::{Value, json};
 
+use crate::app;
 use crate::store::Store;
 use crate::tools;
 
@@ -48,7 +56,17 @@ const INSTRUCTIONS: &str = "Ardor — the NTRanch game/app maker: author adult g
 fn tool_definitions() -> Vec<Tool> {
     crate::contracts::contracts()
         .iter()
-        .map(|contract| Tool::new(contract.name, contract.description, contract.schema.clone()))
+        .map(|contract| {
+            let mut tool = Tool::new(contract.name, contract.description, contract.schema.clone());
+            // The MCP Apps link (SEP-1865): `list_projects` is the
+            // project state board's backing tool, so its definition
+            // carries the board's `ui://` URI for hosts to prefetch.
+            // The tool's results are untouched by the link.
+            if contract.name == "list_projects" {
+                tool.meta = Some(app::tool_ui_meta());
+            }
+            tool
+        })
         .collect()
 }
 
@@ -74,7 +92,14 @@ impl ServerHandler for ArdorServer {
         server_info.version = env!("CARGO_PKG_VERSION").to_string();
         let mut info = InitializeResult::default();
         info.protocol_version = ProtocolVersion::V_2026_07_28;
-        info.capabilities = ServerCapabilities::builder().enable_tools().build();
+        let mut capabilities = ServerCapabilities::builder()
+            .enable_tools()
+            .enable_resources()
+            .build();
+        let mut extensions = ExtensionCapabilities::new();
+        extensions.insert(app::UI_EXTENSION_ID.to_string(), app::extension_settings());
+        capabilities.extensions = Some(extensions);
+        info.capabilities = capabilities;
         info.server_info = server_info;
         info.instructions = Some(INSTRUCTIONS.to_string());
         info
@@ -93,6 +118,51 @@ impl ServerHandler for ArdorServer {
             tools: tool_definitions(),
             ..Default::default()
         })
+    }
+
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        Ok(ListResourcesResult {
+            resources: vec![app::board_resource()],
+            ..Default::default()
+        })
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        if request.uri != app::BOARD_URI {
+            return Err(ErrorData::invalid_params(
+                format!("unknown resource: {}", request.uri),
+                None,
+            ));
+        }
+        let store = Arc::clone(&self.store);
+        let outcome = tokio::task::spawn_blocking(move || {
+            let mut guard = store.lock().expect("store mutex poisoned");
+            app::render_board(&mut guard)
+        })
+        .await;
+        match outcome {
+            Ok(html) => Ok(
+                ReadResourceResult::new(vec![ResourceContents::TextResourceContents {
+                    uri: app::BOARD_URI.to_string(),
+                    mime_type: Some(app::APP_MIME_TYPE.to_string()),
+                    text: html,
+                    meta: Some(app::resource_ui_meta()),
+                }])
+                .into(),
+            ),
+            Err(join) => Err(ErrorData::internal_error(
+                format!("render task failed: {join}"),
+                None,
+            )),
+        }
     }
 
     async fn call_tool(

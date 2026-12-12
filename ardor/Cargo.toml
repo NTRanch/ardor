@@ -34,5 +34,5 @@ zune-jpeg = "0.5"
 all = "warn"
 
 [workspace]
-members = ["ardor-tui", "crates/cinematic-core"]
+members = ["ardor-tui", "crates/cinematic-core", "crates/dab-scatter", "crates/falloff"]
 resolver = "2"

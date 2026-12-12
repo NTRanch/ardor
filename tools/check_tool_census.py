@@ -26,7 +26,7 @@ WORDS = {
     7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
     12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen",
     16: "sixteen", 17: "seventeen", 18: "eighteen", 19: "nineteen",
-    20: "twenty",
+    20: "twenty", 21: "twenty-one",
 }
 
 
@@ -46,7 +46,7 @@ def main() -> int:
     ok = True
 
     inner = (ROOT / "ardor" / "README.md").read_text()
-    m = re.search(r"## The (\w+) tool groups \((\d+) tools\)", inner)
+    m = re.search(r"## The ([\w-]+) tool groups \((\d+) tools\)", inner)
     if not m:
         print("FAIL: ardor/README.md heading not found")
         ok = False

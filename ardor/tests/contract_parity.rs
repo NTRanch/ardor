@@ -64,6 +64,16 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "bind_reaction_item": {
+  "properties": [
+   "project",
+   "reaction_item"
+  ],
+  "required": [
+   "project",
+   "reaction_item"
+  ]
+ },
  "check_canon": {
   "properties": [
    "project",
@@ -166,6 +176,26 @@ const PIN: &str = r#"{
   ],
   "required": []
  },
+ "declare_battle_table": {
+  "properties": [
+   "battle_table",
+   "project"
+  ],
+  "required": [
+   "battle_table",
+   "project"
+  ]
+ },
+ "declare_buff_table": {
+  "properties": [
+   "buff_table",
+   "project"
+  ],
+  "required": [
+   "buff_table",
+   "project"
+  ]
+ },
  "declare_canon_table": {
   "properties": [
    "amendment",
@@ -175,6 +205,36 @@ const PIN: &str = r#"{
   "required": [
    "project",
    "table"
+  ]
+ },
+ "declare_age_gate": {
+  "properties": [
+   "age_gate",
+   "project"
+  ],
+  "required": [
+   "age_gate",
+   "project"
+  ]
+ },
+ "declare_card_offer": {
+  "properties": [
+   "card_offer",
+   "project"
+  ],
+  "required": [
+   "card_offer",
+   "project"
+  ]
+ },
+ "declare_card_table": {
+  "properties": [
+   "card_table",
+   "project"
+  ],
+  "required": [
+   "card_table",
+   "project"
   ]
  },
  "declare_cast_pair": {
@@ -187,6 +247,86 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "declare_chapter_hand": {
+  "properties": [
+   "chapter_hand",
+   "project"
+  ],
+  "required": [
+   "chapter_hand",
+   "project"
+  ]
+ },
+ "declare_client_generator": {
+  "properties": [
+   "client_generator",
+   "project"
+  ],
+  "required": [
+   "client_generator",
+   "project"
+  ]
+ },
+ "declare_combo_table": {
+  "properties": [
+   "combo_table",
+   "project"
+  ],
+  "required": [
+   "combo_table",
+   "project"
+  ]
+ },
+ "declare_conditional_dialogue": {
+  "properties": [
+   "dialogue",
+   "project"
+  ],
+  "required": [
+   "dialogue",
+   "project"
+  ]
+ },
+ "declare_deduction_board": {
+  "properties": [
+   "deduction_board",
+   "project"
+  ],
+  "required": [
+   "deduction_board",
+   "project"
+  ]
+ },
+ "declare_difficulty_table": {
+  "properties": [
+   "difficulty_table",
+   "project"
+  ],
+  "required": [
+   "difficulty_table",
+   "project"
+  ]
+ },
+ "declare_effect_table": {
+  "properties": [
+   "effect_table",
+   "project"
+  ],
+  "required": [
+   "effect_table",
+   "project"
+  ]
+ },
+ "declare_enemy_table": {
+  "properties": [
+   "enemy_table",
+   "project"
+  ],
+  "required": [
+   "enemy_table",
+   "project"
+  ]
+ },
  "declare_flag": {
   "properties": [
    "flag",
@@ -195,6 +335,231 @@ const PIN: &str = r#"{
   "required": [
    "flag",
    "project"
+  ]
+ },
+ "declare_gallery": {
+  "properties": [
+   "gallery",
+   "project"
+  ],
+  "required": [
+   "gallery",
+   "project"
+  ]
+ },
+ "declare_gauge_game": {
+  "properties": [
+   "gauge_game",
+   "project"
+  ],
+  "required": [
+   "gauge_game",
+   "project"
+  ]
+ },
+ "declare_minigame": {
+  "properties": [
+   "minigame",
+   "project"
+  ],
+  "required": [
+   "minigame",
+   "project"
+  ]
+ },
+ "declare_run_config": {
+  "properties": [
+   "project",
+   "run_config"
+  ],
+  "required": [
+   "project",
+   "run_config"
+  ]
+ },
+ "declare_scene_table": {
+  "properties": [
+   "project",
+   "scene_table"
+  ],
+  "required": [
+   "project",
+   "scene_table"
+  ]
+ },
+ "declare_settlement": {
+  "properties": [
+   "project",
+   "settlement"
+  ],
+  "required": [
+   "project",
+   "settlement"
+  ]
+ },
+ "declare_skill_table": {
+  "properties": [
+   "project",
+   "skill_table"
+  ],
+  "required": [
+   "project",
+   "skill_table"
+  ]
+ },
+ "declare_skill_tree": {
+  "properties": [
+   "project",
+   "skill_tree"
+  ],
+  "required": [
+   "project",
+   "skill_tree"
+  ]
+ },
+ "declare_stage_gate": {
+  "properties": [
+   "project",
+   "stage_gate"
+  ],
+  "required": [
+   "project",
+   "stage_gate"
+  ]
+ },
+ "declare_stage_sequence": {
+  "properties": [
+   "project",
+   "stage_sequence"
+  ],
+  "required": [
+   "project",
+   "stage_sequence"
+  ]
+ },
+ "declare_stat_block": {
+  "properties": [
+   "project",
+   "stat_block"
+  ],
+  "required": [
+   "project",
+   "stat_block"
+  ]
+ },
+ "declare_text_table": {
+  "properties": [
+   "project",
+   "text_table"
+  ],
+  "required": [
+   "project",
+   "text_table"
+  ]
+ },
+ "declare_threshold_events": {
+  "properties": [
+   "project",
+   "threshold_events"
+  ],
+  "required": [
+   "project",
+   "threshold_events"
+  ]
+ },
+ "declare_timeline": {
+  "properties": [
+   "project",
+   "timeline"
+  ],
+  "required": [
+   "project",
+   "timeline"
+  ]
+ },
+ "declare_unlock_chain": {
+  "properties": [
+   "project",
+   "unlock_chain"
+  ],
+  "required": [
+   "project",
+   "unlock_chain"
+  ]
+ },
+ "declare_unlock_gate": {
+  "properties": [
+   "project",
+   "unlock_gate"
+  ],
+  "required": [
+   "project",
+   "unlock_gate"
+  ]
+ },
+ "declare_wave_table": {
+  "properties": [
+   "project",
+   "wave_table"
+  ],
+  "required": [
+   "project",
+   "wave_table"
+  ]
+ },
+ "editor_session_describe": {
+  "properties": [
+   "project_dir"
+  ],
+  "required": [
+   "project_dir"
+  ]
+ },
+ "editor_session_execute": {
+  "properties": [
+   "commands",
+   "dry_run",
+   "project_dir",
+   "ruling_ref"
+  ],
+  "required": [
+   "commands",
+   "project_dir"
+  ]
+ },
+ "editor_session_query": {
+  "properties": [
+   "args",
+   "op",
+   "project_dir"
+  ],
+  "required": [
+   "op",
+   "project_dir"
+  ]
+ },
+ "editor_session_redo": {
+  "properties": [
+   "project_dir"
+  ],
+  "required": [
+   "project_dir"
+  ]
+ },
+ "editor_session_stack": {
+  "properties": [
+   "project_dir"
+  ],
+  "required": [
+   "project_dir"
+  ]
+ },
+ "editor_session_undo": {
+  "properties": [
+   "project_dir"
+  ],
+  "required": [
+   "project_dir"
   ]
  },
  "exploration_economy_plan": {
@@ -712,6 +1077,16 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "register_scene_command": {
+  "properties": [
+   "command",
+   "project"
+  ],
+  "required": [
+   "command",
+   "project"
+  ]
+ },
  "rig_bend_battery": {
   "properties": [
    "artefact",
@@ -857,6 +1232,20 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "upsert_conversation_graph": {
+  "properties": [
+   "channel",
+   "graph",
+   "graph_id",
+   "project"
+  ],
+  "required": [
+   "channel",
+   "graph",
+   "graph_id",
+   "project"
+  ]
+ },
  "upsert_dialogue": {
   "properties": [
    "node",
@@ -877,6 +1266,16 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "upsert_quest": {
+  "properties": [
+   "project",
+   "quest"
+  ],
+  "required": [
+   "project",
+   "quest"
+  ]
+ },
  "upsert_scene": {
   "properties": [
    "node",
@@ -887,6 +1286,16 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "upsert_schedule": {
+  "properties": [
+   "project",
+   "schedule"
+  ],
+  "required": [
+   "project",
+   "schedule"
+  ]
+ },
  "upsert_system": {
   "properties": [
    "project",
@@ -895,6 +1304,26 @@ const PIN: &str = r#"{
   "required": [
    "project",
    "system"
+  ]
+ },
+ "upsert_timetable": {
+  "properties": [
+   "project",
+   "timetable"
+  ],
+  "required": [
+   "project",
+   "timetable"
+  ]
+ },
+ "validate_conversation_graph": {
+  "properties": [
+   "graph",
+   "graph_id",
+   "project"
+  ],
+  "required": [
+   "project"
   ]
  },
  "validate_story": {

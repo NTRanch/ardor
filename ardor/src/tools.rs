@@ -679,6 +679,455 @@ fn list_systems(store: &mut Store, args: &Value) -> R<Value> {
     }))
 }
 
+fn upsert_conversation_graph(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let graph_id = req_id(&map, "graph_id")?;
+    let channel = req_enum(&map, "channel", &crate::convgraph::CHANNELS)?;
+    let document = req_obj(&map, "graph")?;
+    // A re-upsert whose canonical form equals the stored
+    // document's is a no-op success (reported, not hidden).
+    let canonical = crate::convgraph::canonical_dumps(&document);
+    let noop = find_by_id(state.doc("graph"), "conversation_graphs", &graph_id)
+        .and_then(|e| e.get("document"))
+        .is_some_and(|d| crate::convgraph::canonical_dumps(d) == canonical);
+    gated_write(
+        store,
+        &mut state,
+        Op::UpsertConversationGraph {
+            graph_id: graph_id.clone(),
+            channel: channel.clone(),
+            document,
+        },
+    )?;
+    Ok(json!({
+        "project": state.slug,
+        "graph_id": graph_id,
+        "channel": channel,
+        "stored": true,
+        "noop": noop,
+    }))
+}
+
+fn validate_conversation_graph(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, state) = load_project(store, &map)?;
+    let candidate = map.get("graph").filter(|v| v.is_object()).cloned();
+    let graph_id = opt_str(&map, "graph_id");
+    if candidate.is_some() && graph_id.is_some() {
+        return Err(ToolFailure::params(
+            "pass either graph_id (validate the stored graph) or graph (validate a candidate), not both",
+        ));
+    }
+    let document = match (candidate, graph_id) {
+        (Some(g), None) => g,
+        (None, Some(id)) => {
+            let Some(entry) = find_by_id(state.doc("graph"), "conversation_graphs", &id) else {
+                return Err(ToolFailure::domain(
+                    "unknown_conversation_graph",
+                    format!("no conversation graph '{id}' is stored in this project"),
+                ));
+            };
+            entry.get("document").cloned().unwrap_or(Value::Null)
+        }
+        _ => {
+            return Err(ToolFailure::params(
+                "validate_conversation_graph requires graph_id or graph",
+            ));
+        }
+    };
+    let refusals: Vec<Value> = crate::convgraph::validate(&document)
+        .iter()
+        .map(|r| json!({"code": r.code, "detail": r.detail}))
+        .collect();
+    Ok(json!({
+        "project": state.slug,
+        "valid": refusals.is_empty(),
+        "refusals": refusals,
+    }))
+}
+
+fn register_scene_command(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let command = req_obj(&map, "command")?;
+    let id = req_payload_id(&command, "scene command")?;
+    if command
+        .get("description")
+        .and_then(Value::as_str)
+        .is_none_or(|d| d.is_empty())
+    {
+        return Err(ToolFailure::params(
+            "scene command requires a non-empty 'description'",
+        ));
+    }
+    if !command.get("args_shape").is_some_and(Value::is_object) {
+        return Err(ToolFailure::params(
+            "scene command requires an 'args_shape' object (the argument shape, as data)",
+        ));
+    }
+    let noop = find_by_id(state.doc("graph"), "scene_commands", &id)
+        .is_some_and(|existing| {
+            crate::model::canonical(existing) == crate::model::canonical(&command)
+        });
+    gated_write(
+        store,
+        &mut state,
+        Op::RegisterSceneCommand {
+            command: command.clone(),
+        },
+    )?;
+    let stored = find_by_id(state.doc("graph"), "scene_commands", &id).cloned();
+    Ok(json!({"project": state.slug, "command": stored, "noop": noop}))
+}
+
+fn declare_conditional_dialogue(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let dialogue = req_obj(&map, "dialogue")?;
+    let id = req_payload_id(&dialogue, "conditional dialogue")?;
+    if dialogue
+        .get("character")
+        .and_then(Value::as_str)
+        .is_none_or(|c| c.is_empty())
+    {
+        return Err(ToolFailure::params(
+            "conditional dialogue requires a 'character' id",
+        ));
+    }
+    let kinds = dialogue.get("state_kinds").and_then(Value::as_array);
+    match kinds {
+        Some(list)
+            if !list.is_empty()
+                && list.iter().all(|k| k.as_str().is_some_and(|s| !s.is_empty()))
+                && {
+                    let mut seen = std::collections::HashSet::new();
+                    list.iter().all(|k| seen.insert(k.as_str().unwrap_or("")))
+                } => {}
+        _ => {
+            return Err(ToolFailure::params(
+                "conditional dialogue requires 'state_kinds': a non-empty array of unique non-empty strings (the declared set is config and travels with the record)",
+            ));
+        }
+    }
+    let Some(entries) = dialogue.get("entries").and_then(Value::as_array) else {
+        return Err(ToolFailure::params(
+            "conditional dialogue requires an 'entries' array",
+        ));
+    };
+    for entry in entries {
+        if !entry.is_object()
+            || entry.get("state_kind").and_then(Value::as_str).is_none()
+            || entry.get("repeat_count").and_then(Value::as_i64).is_none()
+            || entry.get("probability").and_then(Value::as_f64).is_none()
+        {
+            return Err(ToolFailure::params(
+                "each entry requires state_kind (string), repeat_count (integer) and probability (number)",
+            ));
+        }
+    }
+    gated_write(
+        store,
+        &mut state,
+        Op::DeclareConditionalDialogue {
+            dialogue: dialogue.clone(),
+        },
+    )?;
+    let stored = find_by_id(state.doc("graph"), "conditional_dialogues", &id).cloned();
+    Ok(json!({"project": state.slug, "dialogue": stored}))
+}
+
+// ---------- group 3: typed-form tables (Lane C) ----------
+
+/// One typed-form table write, shared by the eleven forms:
+/// structural validation (params) in `tables::validate`, then
+/// the gate's semantic decision, then apply + save through
+/// `gated_write` — a refusal leaves state byte-identical.
+fn typed_table(store: &mut Store, args: &Value, kind: &str, payload_key: &str) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let payload = req_obj(&map, payload_key)?;
+    crate::tables::validate(kind, &payload).map_err(ToolFailure::params)?;
+    let id = payload["id"].as_str().unwrap_or("").to_string();
+    let op = match kind {
+        "timetable" => Op::UpsertTimetable { timetable: payload.clone() },
+        "stat_block" => Op::DeclareStatBlock { stat_block: payload.clone() },
+        "schedule" => Op::UpsertSchedule { schedule: payload.clone() },
+        "minigame" => Op::DeclareMinigame { minigame: payload.clone() },
+        "threshold_events" => Op::DeclareThresholdEvents { threshold_events: payload.clone() },
+        "run_config" => Op::DeclareRunConfig { run_config: payload.clone() },
+        "wave_table" => Op::DeclareWaveTable { wave_table: payload.clone() },
+        "card_offer" => Op::DeclareCardOffer { card_offer: payload.clone() },
+        "text_table" => Op::DeclareTextTable { text_table: payload.clone() },
+        "card_table" => Op::DeclareCardTable { card_table: payload.clone() },
+        "chapter_hand" => Op::DeclareChapterHand { chapter_hand: payload.clone() },
+        _ => unreachable!("unknown typed-table kind"),
+    };
+    gated_write(store, &mut state, op)?;
+    let stored = find_by_id(state.doc("systems"), crate::tables::array_name(kind), &id).cloned();
+    let mut out = Map::new();
+    out.insert("project".to_string(), json!(state.slug));
+    out.insert(kind.to_string(), json!(stored));
+    if kind == "text_table" {
+        out.insert(
+            "fallback_gaps".to_string(),
+            json!(crate::tables::text_fallback_gaps(&payload)),
+        );
+    }
+    Ok(Value::Object(out))
+}
+
+fn upsert_timetable(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "timetable", "timetable")
+}
+
+fn declare_stat_block(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "stat_block", "stat_block")
+}
+
+fn upsert_schedule(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "schedule", "schedule")
+}
+
+fn declare_minigame(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "minigame", "minigame")
+}
+
+fn declare_threshold_events(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "threshold_events", "threshold_events")
+}
+
+fn declare_run_config(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "run_config", "run_config")
+}
+
+fn declare_wave_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "wave_table", "wave_table")
+}
+
+fn declare_card_offer(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "card_offer", "card_offer")
+}
+
+fn declare_text_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "text_table", "text_table")
+}
+
+fn declare_card_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "card_table", "card_table")
+}
+
+fn declare_chapter_hand(store: &mut Store, args: &Value) -> R<Value> {
+    typed_table(store, args, "chapter_hand", "chapter_hand")
+}
+
+// ---------- group 3: typed-form gates & galleries (Lane E) ----------
+
+/// One typed-form gate write, shared by the five forms:
+/// structural validation (params) in `gates::validate`, then
+/// the gate's semantic decision, then apply + save through
+/// `gated_write` — a refusal leaves state byte-identical.
+fn gated_form(store: &mut Store, args: &Value, kind: &str, payload_key: &str) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let payload = req_obj(&map, payload_key)?;
+    crate::gates::validate(kind, &payload).map_err(ToolFailure::params)?;
+    let id = payload["id"].as_str().unwrap_or("").to_string();
+    let op = match kind {
+        "unlock_gate" => Op::DeclareUnlockGate {
+            unlock_gate: payload.clone(),
+        },
+        "gallery" => Op::DeclareGallery {
+            gallery: payload.clone(),
+        },
+        "unlock_chain" => Op::DeclareUnlockChain {
+            unlock_chain: payload.clone(),
+        },
+        "age_gate" => Op::DeclareAgeGate {
+            age_gate: payload.clone(),
+        },
+        "stage_gate" => Op::DeclareStageGate {
+            stage_gate: payload.clone(),
+        },
+        _ => unreachable!("unknown typed-gate kind"),
+    };
+    gated_write(store, &mut state, op)?;
+    let stored = find_by_id(state.doc("systems"), crate::gates::array_name(kind), &id).cloned();
+    let mut out = Map::new();
+    out.insert("project".to_string(), json!(state.slug));
+    out.insert(kind.to_string(), json!(stored));
+    Ok(Value::Object(out))
+}
+
+fn declare_unlock_gate(store: &mut Store, args: &Value) -> R<Value> {
+    gated_form(store, args, "unlock_gate", "unlock_gate")
+}
+
+fn declare_gallery(store: &mut Store, args: &Value) -> R<Value> {
+    gated_form(store, args, "gallery", "gallery")
+}
+
+fn declare_unlock_chain(store: &mut Store, args: &Value) -> R<Value> {
+    gated_form(store, args, "unlock_chain", "unlock_chain")
+}
+
+fn declare_age_gate(store: &mut Store, args: &Value) -> R<Value> {
+    gated_form(store, args, "age_gate", "age_gate")
+}
+
+fn declare_stage_gate(store: &mut Store, args: &Value) -> R<Value> {
+    gated_form(store, args, "stage_gate", "stage_gate")
+}
+
+// ---------- typed-form faces (Lane F) ----------
+
+/// One typed-form face write, shared by the seventeen Lane F
+/// forms: structural validation (params) in `faces::validate`,
+/// then the gate's semantic decision, then apply + save through
+/// `gated_write` — a refusal leaves state byte-identical. The
+/// stored record is read back from the form's own document
+/// (systems, story, or cast, per `faces::doc_name`).
+fn typed_face(store: &mut Store, args: &Value, kind: &str, payload_key: &str) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let payload = req_obj(&map, payload_key)?;
+    crate::faces::validate(kind, &payload).map_err(ToolFailure::params)?;
+    let id = payload["id"].as_str().unwrap_or("").to_string();
+    let op = match kind {
+        "difficulty_table" => Op::DeclareDifficultyTable {
+            difficulty_table: payload.clone(),
+        },
+        "skill_table" => Op::DeclareSkillTable {
+            skill_table: payload.clone(),
+        },
+        "combo_table" => Op::DeclareComboTable {
+            combo_table: payload.clone(),
+        },
+        "effect_table" => Op::DeclareEffectTable {
+            effect_table: payload.clone(),
+        },
+        "battle_table" => Op::DeclareBattleTable {
+            battle_table: payload.clone(),
+        },
+        "buff_table" => Op::DeclareBuffTable {
+            buff_table: payload.clone(),
+        },
+        "enemy_table" => Op::DeclareEnemyTable {
+            enemy_table: payload.clone(),
+        },
+        "client_generator" => Op::DeclareClientGenerator {
+            client_generator: payload.clone(),
+        },
+        "settlement" => Op::DeclareSettlement {
+            settlement: payload.clone(),
+        },
+        "scene_table" => Op::DeclareSceneTable {
+            scene_table: payload.clone(),
+        },
+        "deduction_board" => Op::DeclareDeductionBoard {
+            deduction_board: payload.clone(),
+        },
+        "gauge_game" => Op::DeclareGaugeGame {
+            gauge_game: payload.clone(),
+        },
+        "timeline" => Op::DeclareTimeline {
+            timeline: payload.clone(),
+        },
+        "skill_tree" => Op::DeclareSkillTree {
+            skill_tree: payload.clone(),
+        },
+        "quest" => Op::UpsertQuest {
+            quest: payload.clone(),
+        },
+        "stage_sequence" => Op::DeclareStageSequence {
+            stage_sequence: payload.clone(),
+        },
+        "reaction_item" => Op::BindReactionItem {
+            reaction_item: payload.clone(),
+        },
+        _ => unreachable!("unknown typed-face kind"),
+    };
+    gated_write(store, &mut state, op)?;
+    let stored = find_by_id(
+        state.doc(crate::faces::doc_name(kind)),
+        crate::faces::array_name(kind),
+        &id,
+    )
+    .cloned();
+    let mut out = Map::new();
+    out.insert("project".to_string(), json!(state.slug));
+    out.insert(kind.to_string(), json!(stored));
+    Ok(Value::Object(out))
+}
+
+fn declare_difficulty_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "difficulty_table", "difficulty_table")
+}
+
+fn declare_skill_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "skill_table", "skill_table")
+}
+
+fn declare_combo_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "combo_table", "combo_table")
+}
+
+fn declare_effect_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "effect_table", "effect_table")
+}
+
+fn declare_battle_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "battle_table", "battle_table")
+}
+
+fn declare_buff_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "buff_table", "buff_table")
+}
+
+fn declare_enemy_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "enemy_table", "enemy_table")
+}
+
+fn declare_client_generator(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "client_generator", "client_generator")
+}
+
+fn declare_settlement(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "settlement", "settlement")
+}
+
+fn declare_scene_table(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "scene_table", "scene_table")
+}
+
+fn declare_deduction_board(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "deduction_board", "deduction_board")
+}
+
+fn declare_gauge_game(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "gauge_game", "gauge_game")
+}
+
+fn declare_timeline(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "timeline", "timeline")
+}
+
+fn declare_skill_tree(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "skill_tree", "skill_tree")
+}
+
+fn upsert_quest(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "quest", "quest")
+}
+
+fn declare_stage_sequence(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "stage_sequence", "stage_sequence")
+}
+
+fn bind_reaction_item(store: &mut Store, args: &Value) -> R<Value> {
+    typed_face(store, args, "reaction_item", "reaction_item")
+}
+
 // ---------- group 4: reaction profiles (dialogue lives in group 3) ----------
 
 fn set_reaction_profile(store: &mut Store, args: &Value) -> R<Value> {
@@ -904,13 +1353,82 @@ fn register_asset(store: &mut Store, args: &Value) -> R<Value> {
     req_payload_id(&asset, "asset")?;
     let kind = asset.get("kind").and_then(Value::as_str).unwrap_or("");
     if ![
-        "sprite", "model3d", "audio", "haptic", "text", "build", "other",
+        "sprite",
+        "model3d",
+        "audio",
+        "haptic",
+        "text",
+        "build",
+        "other",
+        "blueprint_image",
     ]
     .contains(&kind)
     {
         return Err(ToolFailure::params(
-            "asset kind must be sprite, model3d, audio, haptic, text, build or other",
+            "asset kind must be sprite, model3d, audio, haptic, text, build, other or blueprint_image",
         ));
+    }
+    if kind == "blueprint_image" {
+        // M-34: a blueprint image is the picture-is-the-save
+        // asset kind; its declared shape is the palette-group
+        // list of character/1 §4 — each group exactly
+        // {name, base, shade_1, shade_2} with canonical
+        // #RRGGBB uppercase hexes, pairwise distinct within a
+        // group, group names unique. The shape rides as the
+        // asset's own payload; no other kind carries it.
+        let groups = asset
+            .get("palette_groups")
+            .and_then(Value::as_array)
+            .filter(|g| !g.is_empty())
+            .ok_or_else(|| {
+                ToolFailure::params(
+                    "blueprint_image assets require a non-empty 'palette_groups' array (character/1 palette-group shape)",
+                )
+            })?;
+        let canonical_hex = |s: &str| {
+            s.len() == 7
+                && s.starts_with('#')
+                && s[1..]
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || ('A'..='F').contains(&c))
+        };
+        let mut names = std::collections::BTreeSet::new();
+        for g in groups {
+            let go = g.as_object().ok_or_else(|| {
+                ToolFailure::params("palette group must be an object")
+            })?;
+            if go.len() != 4
+                || !["name", "base", "shade_1", "shade_2"]
+                    .iter()
+                    .all(|k| go.contains_key(*k))
+            {
+                return Err(ToolFailure::params(
+                    "palette group carries exactly the fields name, base, shade_1, shade_2",
+                ));
+            }
+            let name = go["name"].as_str().filter(|s| !s.is_empty()).ok_or_else(|| {
+                ToolFailure::params("palette group requires a non-empty 'name'")
+            })?;
+            if !names.insert(name.to_string()) {
+                return Err(ToolFailure::params(format!(
+                    "palette group name '{name}' is duplicated"
+                )));
+            }
+            let mut hexes = std::collections::BTreeSet::new();
+            for k in ["base", "shade_1", "shade_2"] {
+                let h = go[k].as_str().unwrap_or("");
+                if !canonical_hex(h) {
+                    return Err(ToolFailure::params(format!(
+                        "palette group '{name}' field '{k}' must be a canonical #RRGGBB uppercase hex: {h}"
+                    )));
+                }
+                if !hexes.insert(h.to_string()) {
+                    return Err(ToolFailure::params(format!(
+                        "palette group '{name}' hexes must be pairwise distinct"
+                    )));
+                }
+            }
+        }
     }
     let route = asset.get("route_to").and_then(Value::as_str).unwrap_or("");
     if !["lumen", "torori", "ache", "neemu", "local", "unassigned"].contains(&route) {
@@ -2847,6 +3365,14 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "race_run_sequence" => crate::systems::race_run_sequence(arguments),
         "conversion_plan" => crate::systems::conversion_plan(arguments),
         "minigame_autoclear" => crate::systems::minigame_autoclear(arguments),
+        // group 20: editor session brokering (ardor T2) — live
+        // Godot editor sessions; handlers in crate::session.
+        "editor_session_describe" => crate::session::editor_session_describe(arguments),
+        "editor_session_query" => crate::session::editor_session_query(arguments),
+        "editor_session_execute" => crate::session::editor_session_execute(arguments),
+        "editor_session_undo" => crate::session::editor_session_undo(arguments),
+        "editor_session_redo" => crate::session::editor_session_redo(arguments),
+        "editor_session_stack" => crate::session::editor_session_stack(arguments),
         // group 17: VN / investigation authoring (AGW P3-2)
         "vn_branch_flowchart" => vn_branch_flowchart(store, arguments),
         "vn_case_mode" => vn_case_mode(store, arguments),
@@ -2923,13 +3449,50 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "preview_reaction" => preview_reaction(store, arguments),
         "set_reaction_profile" => set_reaction_profile(store, arguments),
         // group 3: scenes and systems
+        "declare_conditional_dialogue" => declare_conditional_dialogue(store, arguments),
         "declare_flag" => declare_flag(store, arguments),
         "get_node" => get_node(store, arguments),
         "list_nodes" => list_nodes(store, arguments),
         "list_systems" => list_systems(store, arguments),
+        "register_scene_command" => register_scene_command(store, arguments),
+        "upsert_conversation_graph" => upsert_conversation_graph(store, arguments),
         "upsert_dialogue" => upsert_node(store, arguments, true),
         "upsert_scene" => upsert_node(store, arguments, false),
         "upsert_system" => upsert_system(store, arguments),
+        "validate_conversation_graph" => validate_conversation_graph(store, arguments),
+        "declare_card_offer" => declare_card_offer(store, arguments),
+        "declare_card_table" => declare_card_table(store, arguments),
+        "declare_chapter_hand" => declare_chapter_hand(store, arguments),
+        "declare_minigame" => declare_minigame(store, arguments),
+        "declare_run_config" => declare_run_config(store, arguments),
+        "declare_stat_block" => declare_stat_block(store, arguments),
+        "declare_text_table" => declare_text_table(store, arguments),
+        "declare_threshold_events" => declare_threshold_events(store, arguments),
+        "declare_wave_table" => declare_wave_table(store, arguments),
+        "declare_age_gate" => declare_age_gate(store, arguments),
+        "declare_gallery" => declare_gallery(store, arguments),
+        "declare_stage_gate" => declare_stage_gate(store, arguments),
+        "declare_difficulty_table" => declare_difficulty_table(store, arguments),
+        "declare_skill_table" => declare_skill_table(store, arguments),
+        "declare_combo_table" => declare_combo_table(store, arguments),
+        "declare_effect_table" => declare_effect_table(store, arguments),
+        "declare_battle_table" => declare_battle_table(store, arguments),
+        "declare_buff_table" => declare_buff_table(store, arguments),
+        "declare_enemy_table" => declare_enemy_table(store, arguments),
+        "declare_client_generator" => declare_client_generator(store, arguments),
+        "declare_settlement" => declare_settlement(store, arguments),
+        "declare_scene_table" => declare_scene_table(store, arguments),
+        "declare_deduction_board" => declare_deduction_board(store, arguments),
+        "declare_gauge_game" => declare_gauge_game(store, arguments),
+        "declare_timeline" => declare_timeline(store, arguments),
+        "declare_skill_tree" => declare_skill_tree(store, arguments),
+        "upsert_quest" => upsert_quest(store, arguments),
+        "declare_stage_sequence" => declare_stage_sequence(store, arguments),
+        "bind_reaction_item" => bind_reaction_item(store, arguments),
+        "declare_unlock_chain" => declare_unlock_chain(store, arguments),
+        "declare_unlock_gate" => declare_unlock_gate(store, arguments),
+        "upsert_schedule" => upsert_schedule(store, arguments),
+        "upsert_timetable" => upsert_timetable(store, arguments),
         // group 2: cast and canon
         "add_canon_rule" => add_canon_rule(store, arguments),
         "check_canon" => check_canon(store, arguments),

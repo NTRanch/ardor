@@ -15,6 +15,7 @@ pub mod fill;
 pub mod gate;
 pub mod genesis;
 pub mod guard;
+pub mod localization_intake;
 pub mod model;
 pub mod playtest;
 pub mod pngcodec;

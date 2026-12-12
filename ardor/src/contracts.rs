@@ -1047,7 +1047,10 @@ fn build_contracts() -> Vec<ToolContract> {
         (
             "conversion_plan",
             "Two-phase resource conversion (read-only): apply conversion recipes in authored order against the phase-1 inventory (e.g. combat loot); each recipe runs as many full times as its inputs allow, consumes them, and adds outputs that may feed later recipes. Returns per-recipe runs, remaining inventory, and revenue.",
-            schema(&[("inventory", o()), ("recipes", a())], &["inventory", "recipes"]),
+            schema(
+                &[("inventory", o()), ("recipes", a())],
+                &["inventory", "recipes"],
+            ),
         ),
         (
             "minigame_autoclear",
@@ -1062,6 +1065,15 @@ fn build_contracts() -> Vec<ToolContract> {
                 ],
                 &["minigame", "manual_plays", "best_record"],
             ),
+        ),
+        // group 21: translation intake (STAGED for adoption by
+        // the localization programme) -- the ardor side of the
+        // fathom-translation-cue/1 handoff. One scan verb: spool
+        // in, work items out; the intake never starts translation.
+        (
+            "localization_intake_scan",
+            "Scan the fathom translation-cue spool and materialize one ardor-translation-work/1 work item per valid cue (format fathom-translation-cue/1, s3_status CLEARED, cue_id integrity recomputed and matched). Optional spool_dir / work_dir override the defaults under the server home (translation-cues / translation-work). Returns ingested, already_present, conflicts, and refused (file + code + message each); same cue_id is already_present and a different cue_id for a slug is a conflict -- existing work items are never overwritten.",
+            schema(&[("spool_dir", s()), ("work_dir", s())], &[]),
         ),
     ];
     specs

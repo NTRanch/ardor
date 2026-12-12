@@ -428,6 +428,13 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "localization_intake_scan": {
+  "properties": [
+   "spool_dir",
+   "work_dir"
+  ],
+  "required": []
+ },
  "lock_portrait": {
   "properties": [
    "character",

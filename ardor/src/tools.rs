@@ -2804,6 +2804,21 @@ fn vn_key_phrase_use(_store: &mut Store, args: &Value) -> R<Value> {
     vn_wrap(vn::key_phrase_use(args))
 }
 
+// ---------- group 21: translation intake (staged) ----------
+
+fn localization_intake_scan(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let spool_dir = match opt_str(&map, "spool_dir") {
+        Some(dir) => std::path::PathBuf::from(dir),
+        None => store.root().join("translation-cues"),
+    };
+    let work_dir = match opt_str(&map, "work_dir") {
+        Some(dir) => std::path::PathBuf::from(dir),
+        None => store.root().join("translation-work"),
+    };
+    Ok(crate::localization_intake::scan(&spool_dir, &work_dir))
+}
+
 // ---------- dispatch ----------
 
 /// Route one tool call. Unknown tools are params errors, as in
@@ -2822,6 +2837,9 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
     };
     strict_object(arguments, &contract.allowed())?;
     match name {
+        // group 21: translation intake (staged) — spool scan,
+        // no decide() gate: refusals ride in the report value.
+        "localization_intake_scan" => localization_intake_scan(store, arguments),
         // group 18: game-system pattern evaluators (AGW P3-3) —
         // read-only, pure, no decide() gate, no store state.
         "photo_score_submission" => crate::systems::photo_score_submission(arguments),

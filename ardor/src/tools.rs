@@ -2930,7 +2930,102 @@ fn loc_intake_scan(store: &mut Store, args: &Value) -> R<Value> {
         Some(dir) => std::path::PathBuf::from(dir),
         None => store.root().join("translation-work"),
     };
-    Ok(crate::localization_intake::scan(&spool_dir, &work_dir))
+    let report = crate::localization_intake::scan(&spool_dir, &work_dir);
+    // Tasks seeding (the JOIN): ingestion creates one
+    // census-pending Task per work item in the persisted Tasks
+    // store, findable via loc_job_status. The ensure helper is
+    // idempotent — re-ingestion never duplicates the Task.
+    let mut slugs: Vec<String> = Vec::new();
+    for key in ["ingested", "already_present"] {
+        if let Some(list) = report[key].as_array() {
+            slugs.extend(list.iter().filter_map(|v| v.as_str().map(str::to_string)));
+        }
+    }
+    for slug in &slugs {
+        loc_seed_work_item_task(store, &work_dir, slug, "loc_intake_scan")?;
+    }
+    Ok(report)
+}
+
+/// Ensure the work item at `slug` in the shared translation-work
+/// store carries exactly one census-pending Task in the
+/// persisted Tasks store, stamping the task id into the work
+/// item. Returns the task id in force.
+fn loc_seed_work_item_task(
+    store: &mut Store,
+    work_dir: &std::path::Path,
+    slug: &str,
+    tool: &str,
+) -> R<String> {
+    let item = crate::localization_intake::read_work_item(work_dir, slug);
+    if let Some(existing) = item
+        .as_ref()
+        .and_then(|i| i["task_id"].as_str().map(str::to_string))
+    {
+        let tasks = store.load_task_store()?;
+        if tasks.get(&existing).is_some() {
+            return Ok(existing);
+        }
+    }
+    let mut tasks = store.load_task_store()?;
+    let task_id = tasks.create(tool);
+    tasks
+        .set_stage(&task_id, "census-pending")
+        .map_err(|e| ToolFailure::domain("loc_task_failed", e))?;
+    store.save_task_store(&tasks)?;
+    if let Some(mut item) = item {
+        item["task_id"] = json!(task_id);
+        crate::localization_intake::write_work_item(work_dir, &item)
+            .map_err(|e| ToolFailure::domain("loc_task_failed", e))?;
+    }
+    Ok(task_id)
+}
+
+/// The workspace-shaped cue view of a shared-store work item
+/// (used when a direct cue re-delivers a scan-ingested item, or
+/// vice versa). The engine string derives from the cue's engine
+/// name/variant pair (name alone when the variant repeats it).
+fn loc_cue_view_from_work_item(item: &Value, task_id: &str) -> Value {
+    let seeded = &item["seeded"];
+    let (programme, placed_path, engine) = if let Some(programme) = seeded["programme"].as_str() {
+        (
+            programme.to_string(),
+            seeded["placed_path"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            seeded["engine"].as_str().unwrap_or_default().to_string(),
+        )
+    } else {
+        let name = seeded["engine"]["name"].as_str().unwrap_or_default();
+        let variant = seeded["engine"]["variant"].as_str().unwrap_or(name);
+        let engine = if variant == name {
+            name.to_string()
+        } else {
+            format!("{name}/{variant}")
+        };
+        (
+            seeded["manifest"]["path"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            seeded["game_dir"].as_str().unwrap_or_default().to_string(),
+            engine,
+        )
+    };
+    json!({
+        "id": task_id,
+        "job_id": task_id,
+        "programme": programme,
+        "line": item["manifest_line"],
+        "slug": item["slug"],
+        "placed_path": placed_path,
+        "census": seeded["census"],
+        "engine": engine,
+        "s3_status": seeded["s3_status"],
+        "stage": "census-pending",
+        "status": "census-pending",
+    })
 }
 
 fn loc_intake_cue(store: &mut Store, args: &Value) -> R<Value> {
@@ -2963,6 +3058,35 @@ fn loc_intake_cue(store: &mut Store, args: &Value) -> R<Value> {
     let census = req_obj(&map, "census")?;
     let engine = req_str(&map, "engine")?;
     let s3_status = req_str(&map, "s3_status")?;
+    // Cross-shape idempotency (the JOIN): the shared
+    // translation-work store is keyed by manifest line, and
+    // both entry shapes produce the same ardor-translation-work/1
+    // durable form. An item already materialized for this line
+    // and slug — by loc_intake_scan, or by a direct cue in
+    // another workspace — IS this cue's work item: return it
+    // unchanged, register the workspace view of it, and never
+    // duplicate its Task.
+    let work_dir = store.root().join("translation-work");
+    if let Some((found_slug, item)) =
+        crate::localization_intake::find_work_item_by_line(&work_dir, line)
+        && found_slug == slug
+    {
+        let task_id = loc_seed_work_item_task(store, &work_dir, &slug, "loc_intake_cue")?;
+        let cue = loc_cue_view_from_work_item(&item, &task_id);
+        let registered = ws["cues"].as_array().is_some_and(|cues| {
+            cues.iter()
+                .any(|c| c["id"].as_str() == Some(task_id.as_str()))
+        });
+        if !registered {
+            crate::loc::array_mut(&mut ws, "cues").push(cue.clone());
+            loc_save(store, &ws)?;
+        }
+        return Ok(json!({
+            "workspace": id,
+            "created": false,
+            "cue": cue,
+        }));
+    }
     // The cue is backed by the Tasks store: the handle is
     // created in `working` with the census-pending stage
     // recorded. It NEVER auto-starts census, translation, or
@@ -2988,6 +3112,25 @@ fn loc_intake_cue(store: &mut Store, args: &Value) -> R<Value> {
     });
     crate::loc::array_mut(&mut ws, "cues").push(cue.clone());
     loc_save(store, &ws)?;
+    // The shared durable form (the JOIN): the direct cue also
+    // materializes its ardor-translation-work/1 work item in the
+    // translation-work store, stamped with the backing Task id,
+    // so loc_intake_scan sees the same item (already_present)
+    // and a re-delivery in any workspace resolves to it.
+    // (Fields are read back from the built cue: the payload
+    // values moved into it above.)
+    let item = crate::localization_intake::direct_work_item(
+        cue["programme"].as_str().unwrap_or_default(),
+        line,
+        cue["slug"].as_str().unwrap_or_default(),
+        cue["placed_path"].as_str().unwrap_or_default(),
+        &cue["census"],
+        cue["engine"].as_str().unwrap_or_default(),
+        cue["s3_status"].as_str().unwrap_or_default(),
+        &task_id,
+    );
+    crate::localization_intake::write_work_item(&work_dir, &item)
+        .map_err(|e| ToolFailure::domain("loc_task_failed", e))?;
     Ok(json!({
         "workspace": id,
         "created": true,

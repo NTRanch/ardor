@@ -1,6 +1,11 @@
-//! Localization intake (group 21, STAGED for adoption by the
-//! localization programme): the ardor side of the
-//! `fathom-translation-cue/1` handoff.
+//! Localization intake (group 21, tool `loc_intake_scan`): the
+//! ardor side of the `fathom-translation-cue/1` handoff, joined
+//! into the localization programme's group 21 on
+//! `pax/ardor-localization-20261211` (the fathom-cue JOIN; the
+//! staged module was adopted whole from
+//! `pax/ardor-translation-intake-20261211` @ `a01ed66` and the
+//! tool renamed from `localization_intake_scan` into the group
+//! `loc_*` idiom).
 //!
 //! When fathom's extraction of a game completes and is placed +
 //! manifest-recorded with an S3 CLEARED gate, fathom emits one
@@ -251,6 +256,7 @@ pub fn work_item(cue: &Value, slug: &str, manifest_line: u64, cue_id: &str) -> V
         "manifest_line": manifest_line,
         "cue_id": cue_id,
         "state": INTAKE_STATE,
+        "origin": "spool",
         "seeded": cue,
         "history": [
             {"event": "cued", "unix": unix, "cue_id": cue_id}
@@ -269,6 +275,110 @@ fn write_atomic(dir: &Path, name: &str, value: &Value) -> Result<(), String> {
         .map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
     fs::rename(&tmp, &target).map_err(|e| format!("cannot replace {}: {e}", target.display()))?;
     Ok(())
+}
+
+/// Read one work item from the shared store by slug.
+pub fn read_work_item(work_dir: &Path, slug: &str) -> Option<Value> {
+    let text = fs::read_to_string(work_dir.join(format!("{slug}.json"))).ok()?;
+    let item: Value = serde_json::from_str(&text).ok()?;
+    if item.get("format").and_then(Value::as_str) == Some(WORK_FORMAT) {
+        Some(item)
+    } else {
+        None
+    }
+}
+
+/// Find a work item in the shared store by manifest line — the
+/// cross-shape idempotency key both entry shapes agree on
+/// (design §2.4's (programme, line), the programme being the
+/// manifest the cue's `manifest` object names). Returns the
+/// item and its slug.
+pub fn find_work_item_by_line(work_dir: &Path, line: u64) -> Option<(String, Value)> {
+    let mut names: Vec<String> = Vec::new();
+    if let Ok(entries) = fs::read_dir(work_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.ends_with(".json") && !name.starts_with('.') {
+                names.push(name);
+            }
+        }
+    }
+    names.sort();
+    for name in names {
+        let slug = name.trim_end_matches(".json").to_string();
+        if let Some(item) = read_work_item(work_dir, &slug)
+            && item.get("manifest_line").and_then(Value::as_u64) == Some(line)
+        {
+            return Some((slug, item));
+        }
+    }
+    None
+}
+
+/// Persist one work item into the shared store (atomic).
+pub fn write_work_item(work_dir: &Path, item: &Value) -> Result<(), String> {
+    let slug = item
+        .get("slug")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "work item has no slug".to_string())?;
+    write_atomic(work_dir, &format!("{slug}.json"), item)
+}
+
+/// Stamp the backing Tasks-store id into a work item that does
+/// not carry one yet; an item already stamped keeps its id
+/// (re-ingestion never duplicates the Task). Returns the id in
+/// force, or None when the item does not exist.
+pub fn stamp_task_id(work_dir: &Path, slug: &str, task_id: &str) -> Option<String> {
+    let mut item = read_work_item(work_dir, slug)?;
+    if let Some(existing) = item.get("task_id").and_then(Value::as_str) {
+        return Some(existing.to_string());
+    }
+    item["task_id"] = json!(task_id);
+    write_work_item(work_dir, &item).ok()?;
+    Some(task_id.to_string())
+}
+
+/// Build the work item for a direct `loc_intake_cue` payload
+/// (design §2.4's field shape). The durable form is the same
+/// `ardor-translation-work/1` the spool scan writes; `seeded`
+/// carries the delivered payload verbatim plus the cue-shape
+/// manifest mapping (programme <-> manifest {line, path}), and
+/// the item's `cue_id` is the canonical hash of that seeded
+/// payload — a direct item has no emitter-signed cue_id, so its
+/// integrity key is derived, and its `origin` says so.
+pub fn direct_work_item(
+    programme: &str,
+    line: u64,
+    slug: &str,
+    placed_path: &str,
+    census: &Value,
+    engine: &str,
+    s3_status: &str,
+    task_id: &str,
+) -> Value {
+    let seeded = json!({
+        "programme": programme,
+        "manifest": {"line": line, "path": programme},
+        "slug": slug,
+        "placed_path": placed_path,
+        "census": census,
+        "engine": engine,
+        "s3_status": s3_status,
+    });
+    let cue_id = sha256_hex(&canonical(&seeded));
+    json!({
+        "format": WORK_FORMAT,
+        "slug": slug,
+        "manifest_line": line,
+        "cue_id": cue_id,
+        "state": INTAKE_STATE,
+        "origin": "direct",
+        "task_id": task_id,
+        "seeded": seeded,
+        "history": [
+            {"event": "cued", "unix": 0, "cue_id": cue_id}
+        ],
+    })
 }
 
 /// Scan the spool directory and materialize work items.
@@ -327,12 +437,19 @@ pub fn scan(spool_dir: &Path, work_dir: &Path) -> Value {
         };
         let work_path = work_dir.join(format!("{slug}.json"));
         if work_path.is_file() {
-            let existing_id = fs::read_to_string(&work_path)
+            let existing = fs::read_to_string(&work_path)
                 .ok()
-                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                .and_then(|t| serde_json::from_str::<Value>(&t).ok());
+            let existing_id = existing
+                .as_ref()
                 .and_then(|v| v.get("cue_id").and_then(Value::as_str).map(str::to_string));
+            let cross_shape = existing.as_ref().is_some_and(|v| {
+                v.get("origin").and_then(Value::as_str) == Some("direct")
+                    && v.get("manifest_line").and_then(Value::as_u64) == Some(line)
+            });
             match existing_id {
                 Some(id) if id == cue_id => already_present.push(slug),
+                _ if cross_shape => already_present.push(slug),
                 _ => conflicts.push(slug),
             }
             continue;

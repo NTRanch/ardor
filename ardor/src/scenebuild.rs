@@ -5,23 +5,57 @@
 //! render. The document format is torogao's `scene-3d/1`
 //! (hierarchical nodes of kind piece / character / light /
 //! camera / anchor under one active camera), owned by the
-//! torogao scene runtime. CONTRACT NOTE (2026-12-11): the
-//! torogao lane's format document had not landed when this
-//! module was written, so the validator below is written
-//! against the format description in the clean-room programme
-//! record (hierarchical nodes; kinds piece/character/light/
-//! camera/anchor; fail-closed loader) and is PROVISIONAL until
-//! the torogao format of record lands and is diffed against
-//! it. Validation is fail-closed and structured: every defect
-//! is a named finding, never a panic and never a silent fix.
+//! torogao scene runtime. CONTRACT NOTE (2026-12-11,
+//! reconciled): this validator was first written against a
+//! prose description; it has since been diffed field-by-field
+//! against torogao's landed format of record
+//! (`crates/torogao-render3d/src/scene3d.rs` on
+//! `pax/scene3d-runtime-20261211` @ 86ab6ff7) and aligned: a
+//! document in RUNTIME shape (below) is validated under the
+//! loader's own rules, and the agreement is pinned by
+//! `tests/scene3d_agreement.rs` over the torogao lounge
+//! fixture plus an adversarial corpus whose every case is
+//! also refused by the torogao loader. Validation is
+//! fail-closed and structured: every defect is a named
+//! finding, never a panic and never a silent fix.
 //!
-//! A scene document:
-//! `{format: "scene-3d/1", id, title, active_camera,
-//!   nodes: [{id, kind, parent, name?, transform?,
-//!            piece?/character?/light?/camera?/anchor?}]}`.
-//! Each node carries exactly the block its kind names.
-//! Transforms are `{position: [x,y,z], rotation: [x,y,z],
-//! scale: [x,y,z]}` (metres, degrees, unit scale).
+//! Two shapes, one format — the seam is intentional:
+//! - RUNTIME shape (torogao's, of record): top-level
+//!   `{format, scene_id, render?, active_camera,
+//!   lighting_group?, world?, warm_cool?, nodes}`; nodes are
+//!   FLAT — `position` / `rotation_deg` (XYZ euler, degrees,
+//!   glTF space) / `scale` beside kind fields (`shape`/`glb`/
+//!   `material`/`toon` for pieces, `glb`/`pose` for a
+//!   character, `light_type`/`role`/`to_light`/`range`/
+//!   `inner_deg`/`outer_deg`/`look_at`/`group` for lights,
+//!   `eye`/`target`/`up`/`lens` for cameras). The runtime
+//!   rules include: exactly one sun (a fill is optional, at
+//!   most one), at most 16 local (point/spot) lights, at
+//!   most ONE character, a known `lighting_group`, and the
+//!   scene must stage at least one piece or character.
+//! - AUTHORING shape (ardor's build surface): top-level
+//!   `{format, id, title, active_camera, nodes}`; each node
+//!   carries a nested block named by its kind plus a
+//!   `transform` object. Scaffolds, `{param}` instantiation
+//!   and the `scene_build_apply` edits speak this shape. It
+//!   is a build-time surface, NOT a runtime document: it
+//!   admits an `ambient` light kind, carries no sun rule (a
+//!   scaffold is a partial set, not a lit scene), and names
+//!   assets instead of materials. Translating an authoring
+//!   document into runtime shape is the consumer's act;
+//!   `render_still` exports a runtime-shape document through
+//!   [`runtime_export`] (ardor bookkeeping stripped) and an
+//!   authoring-shape document unchanged, so a renderer
+//!   refusal on the latter is the honest outcome.
+//!
+//! Loader-only checks (no document-level counterpart, by
+//! design): torogao's loader reads the files a runtime
+//! document names — a missing GLB, a GLB with no meshes or
+//! no skin, a clip frame past the clip's end refuse THERE.
+//! This validator has no filesystem, so it refuses the
+//! document-level forms of the same defects (a piece with
+//! neither `shape` nor `glb`, a character with no `glb` or
+//! pose) and leaves file existence to the loader.
 //!
 //! Executable scaffolds live in `ardor/scaffolds/` (boudoir
 //! hybrid placement, Owner ruling 2026-12-07: executable
@@ -59,6 +93,56 @@ pub const LIGHT_KINDS: [&str; 4] = ["point", "spot", "directional", "ambient"];
 pub const JOB_STEPS: [&str; 2] = ["validate", "render_still"];
 /// Bounded scene size (nodes), named per fleet law.
 pub const MAX_NODES: usize = 4096;
+/// Local-light bound, mirroring torogao's packet bound
+/// (`MAX_LOCAL_LIGHTS` in torogao-render3d's backend).
+pub const MAX_LOCAL_LIGHTS: usize = 16;
+/// Top-level fields of a runtime-shape document (torogao's
+/// `SceneDoc`, `deny_unknown_fields`). Ardor bookkeeping
+/// keys (`id`, `title`, `jobs`) are tolerated on a held
+/// document and stripped at export by [`runtime_export`].
+const RUNTIME_TOP_FIELDS: [&str; 11] = [
+    "format",
+    "scene_id",
+    "render",
+    "active_camera",
+    "lighting_group",
+    "world",
+    "warm_cool",
+    "nodes",
+    "id",
+    "title",
+    "jobs",
+];
+/// Node fields of a runtime-shape document (torogao's
+/// `NodeSpec`, `deny_unknown_fields`).
+const RUNTIME_NODE_FIELDS: [&str; 26] = [
+    "id",
+    "kind",
+    "parent",
+    "position",
+    "rotation_deg",
+    "scale",
+    "shape",
+    "glb",
+    "tube_ratio",
+    "material",
+    "toon",
+    "pose",
+    "light_type",
+    "role",
+    "to_light",
+    "color",
+    "energy",
+    "range",
+    "inner_deg",
+    "outer_deg",
+    "look_at",
+    "group",
+    "eye",
+    "target",
+    "up",
+    "lens",
+];
 
 /// Scaffold names shipped in `ardor/scaffolds/`.
 pub const SCAFFOLDS: [&str; 2] = ["staging-lounge", "tutorial-overlay"];
@@ -238,6 +322,508 @@ fn check_camera(node_id: &str, camera: &Value, findings: &mut Vec<Value>) {
     }
 }
 
+/// A finite `[x, y, z]` of numbers, as a value triple.
+fn vec3_finite(v: &Value) -> Option<[f64; 3]> {
+    let a = v.as_array()?;
+    if a.len() != 3 {
+        return None;
+    }
+    let mut out = [0.0; 3];
+    for (i, c) in a.iter().enumerate() {
+        out[i] = c.as_f64().filter(|n| n.is_finite())?;
+    }
+    Some(out)
+}
+
+/// Running tallies a runtime-shape document accumulates
+/// while its nodes are checked (the loader's rig state).
+#[derive(Default)]
+struct RuntimeRig {
+    suns: usize,
+    fills: usize,
+    locals: usize,
+    pieces: usize,
+    characters: usize,
+    spot_look_ats: Vec<(String, String)>,
+}
+
+/// Validate a runtime-shape piece's material / toon blocks
+/// (torogao's `build_material` / `build_toon` ranges).
+fn check_runtime_material(node_id: &str, node: &Value, findings: &mut Vec<Value>) {
+    if let Some(m) = node.get("material") {
+        let Some(m) = m.as_object() else {
+            findings.push(finding(
+                "material_out_of_range",
+                Some(node_id),
+                format!("piece {node_id}: material must be an object"),
+            ));
+            return;
+        };
+        for key in m.keys() {
+            if !["albedo", "roughness", "emission", "emission_strength"].contains(&key.as_str()) {
+                findings.push(finding(
+                    "unknown_field",
+                    Some(node_id),
+                    format!("piece {node_id}: unknown material field {key:?}"),
+                ));
+            }
+        }
+        match m.get("albedo").and_then(vec3_finite) {
+            Some(a) if a.iter().all(|c| (0.0..=1.5).contains(c)) => {}
+            _ => findings.push(finding(
+                "material_out_of_range",
+                Some(node_id),
+                format!("piece {node_id}: material albedo must be [r, g, b] with each in [0, 1.5]"),
+            )),
+        }
+        match m.get("roughness").and_then(Value::as_f64) {
+            Some(n) if (0.0..=1.0).contains(&n) => {}
+            _ => findings.push(finding(
+                "material_out_of_range",
+                Some(node_id),
+                format!("piece {node_id}: material roughness is required and must be in [0, 1]"),
+            )),
+        }
+        if let Some(s) = m.get("emission_strength").and_then(Value::as_f64)
+            && !(0.0..=16.0).contains(&s)
+        {
+            findings.push(finding(
+                "material_out_of_range",
+                Some(node_id),
+                format!("piece {node_id}: material emission_strength {s} outside [0, 16]"),
+            ));
+        }
+    }
+    if let Some(t) = node.get("toon") {
+        let ok = t.as_object().is_some_and(|t| {
+            let id_ok = t
+                .get("material_id")
+                .and_then(Value::as_u64)
+                .is_some_and(|id| id <= 15 && id != 1 && id != 2);
+            let ranges_ok = ["ao", "spec", "metal"].iter().all(|k| {
+                t.get(*k)
+                    .and_then(Value::as_f64)
+                    .is_some_and(|n| (0.0..=1.0).contains(&n))
+            });
+            id_ok && ranges_ok
+        });
+        if !ok {
+            findings.push(finding(
+                "toon_out_of_range",
+                Some(node_id),
+                format!(
+                    "piece {node_id}: toon requires material_id in the set registry \
+                     (0..=15, never the character-only 1 or 2) and ao/spec/metal in [0, 1]"
+                ),
+            ));
+        }
+    }
+}
+
+/// Validate one runtime-shape node (torogao's flat
+/// `NodeSpec`): the loader's per-kind rules, as findings.
+fn check_runtime_node(
+    node_id: &str,
+    kind: &str,
+    node: &Value,
+    rig: &mut RuntimeRig,
+    findings: &mut Vec<Value>,
+) {
+    for key in node.as_object().map(|o| o.keys()).into_iter().flatten() {
+        if !RUNTIME_NODE_FIELDS.contains(&key.as_str()) {
+            findings.push(finding(
+                "unknown_field",
+                Some(node_id),
+                format!("node {node_id}: unknown field {key:?} (the runtime loader denies unknown fields)"),
+            ));
+        }
+    }
+    // Flat TRS: finite vectors; scale components nonzero
+    // (negative scale is the loader's business, zero is not).
+    for axis in ["position", "rotation_deg"] {
+        if let Some(v) = node.get(axis)
+            && vec3_finite(v).is_none()
+        {
+            findings.push(finding(
+                "bad_transform",
+                Some(node_id),
+                format!("node {node_id}: {axis} must be [x, y, z] finite numbers"),
+            ));
+        }
+    }
+    if let Some(v) = node.get("scale") {
+        match vec3_finite(v) {
+            Some(s) if s.iter().all(|c| *c != 0.0) => {}
+            _ => findings.push(finding(
+                "transform_out_of_range",
+                Some(node_id),
+                format!("node {node_id}: scale components must be nonzero and finite"),
+            )),
+        }
+    }
+    match kind {
+        "piece" => {
+            rig.pieces += 1;
+            let shape = node.get("shape").and_then(Value::as_str);
+            let glb = node.get("glb").and_then(Value::as_str);
+            match (shape, glb) {
+                (Some(_), Some(_)) => findings.push(finding(
+                    "bad_kind_block",
+                    Some(node_id),
+                    format!("piece {node_id}: shape and glb are alternatives, not both"),
+                )),
+                (None, None) => findings.push(finding(
+                    "missing_asset",
+                    Some(node_id),
+                    format!("piece {node_id}: a piece needs a shape or a glb"),
+                )),
+                (Some(shape), None) => {
+                    if !["box", "cylinder", "sphere", "torus"].contains(&shape) {
+                        findings.push(finding(
+                            "unknown_shape",
+                            Some(node_id),
+                            format!("piece {node_id}: unknown shape {shape:?} (box|cylinder|sphere|torus)"),
+                        ));
+                    }
+                    if shape != "torus" && node.get("tube_ratio").is_some() {
+                        findings.push(finding(
+                            "bad_kind_block",
+                            Some(node_id),
+                            format!("piece {node_id}: tube_ratio is torus-only"),
+                        ));
+                    }
+                    if shape == "torus"
+                        && let Some(t) = node.get("tube_ratio").and_then(Value::as_f64)
+                        && !(0.0..1.0).contains(&t)
+                    {
+                        findings.push(finding(
+                            "bad_kind_block",
+                            Some(node_id),
+                            format!("piece {node_id}: tube_ratio {t} outside [0, 1)"),
+                        ));
+                    }
+                    if node.get("material").is_none() {
+                        findings.push(finding(
+                            "missing_asset",
+                            Some(node_id),
+                            format!("piece {node_id}: material is required"),
+                        ));
+                    }
+                }
+                (None, Some(_)) => {
+                    if node.get("tube_ratio").is_some() {
+                        findings.push(finding(
+                            "bad_kind_block",
+                            Some(node_id),
+                            format!("piece {node_id}: tube_ratio belongs to procedural tori, not glb pieces"),
+                        ));
+                    }
+                }
+            }
+            check_runtime_material(node_id, node, findings);
+        }
+        "character" => {
+            rig.characters += 1;
+            if node
+                .get("glb")
+                .and_then(Value::as_str)
+                .is_none_or(str::is_empty)
+            {
+                findings.push(finding(
+                    "missing_asset",
+                    Some(node_id),
+                    format!("character {node_id}: glb is required"),
+                ));
+            }
+            match node.get("pose") {
+                Some(pose) if pose.is_object() => {
+                    let pose_kind = pose.get("kind").and_then(Value::as_str).unwrap_or("");
+                    match pose_kind {
+                        "rest" => {
+                            if ["clip", "skeleton", "channels"]
+                                .iter()
+                                .any(|k| pose.get(*k).is_some())
+                            {
+                                findings.push(finding(
+                                    "bad_kind_block",
+                                    Some(node_id),
+                                    format!(
+                                        "character {node_id}: the rest pose takes no clip/skeleton/channels"
+                                    ),
+                                ));
+                            }
+                        }
+                        "clip" => {
+                            if ["clip", "skeleton", "channels"].iter().any(|k| {
+                                pose.get(*k)
+                                    .and_then(Value::as_str)
+                                    .is_none_or(str::is_empty)
+                            }) {
+                                findings.push(finding(
+                                    "bad_kind_block",
+                                    Some(node_id),
+                                    format!(
+                                        "character {node_id}: a clip pose needs clip, skeleton and channels"
+                                    ),
+                                ));
+                            }
+                        }
+                        other => findings.push(finding(
+                            "bad_kind_block",
+                            Some(node_id),
+                            format!("character {node_id}: unknown pose kind {other:?} (rest|clip)"),
+                        )),
+                    }
+                }
+                _ => findings.push(finding(
+                    "bad_kind_block",
+                    Some(node_id),
+                    format!("character {node_id}: pose is required"),
+                )),
+            }
+        }
+        "light" => check_runtime_light(node_id, node, rig, findings),
+        "camera" => check_runtime_camera(node_id, node, findings),
+        _ => {}
+    }
+}
+
+/// Validate a runtime-shape light (torogao's `build_light`).
+fn check_runtime_light(
+    node_id: &str,
+    node: &Value,
+    rig: &mut RuntimeRig,
+    findings: &mut Vec<Value>,
+) {
+    let light_type = node.get("light_type").and_then(Value::as_str).unwrap_or("");
+    if !["directional", "point", "spot"].contains(&light_type) {
+        findings.push(finding(
+            "light_kind_unknown",
+            Some(node_id),
+            format!("light {node_id}: unknown light_type {light_type:?} (directional|point|spot)"),
+        ));
+        return;
+    }
+    if let Some(n) = node.get("energy").and_then(Value::as_f64)
+        && !(n.is_finite() && n >= 0.0)
+    {
+        findings.push(finding(
+            "light_out_of_range",
+            Some(node_id),
+            format!("light {node_id}: energy must be finite and >= 0"),
+        ));
+    }
+    if let Some(c) = node.get("color") {
+        match vec3_finite(c) {
+            Some(c) if c.iter().all(|x| (0.0..=16.0).contains(x)) => {}
+            _ => findings.push(finding(
+                "light_out_of_range",
+                Some(node_id),
+                format!("light {node_id}: color components must be finite and in [0, 16]"),
+            )),
+        }
+    }
+    if let Some(g) = node.get("group")
+        && g.as_u64().is_none_or(|g| g >= 16)
+    {
+        findings.push(finding(
+            "light_out_of_range",
+            Some(node_id),
+            format!("light {node_id}: group must be an integer in [0, 16)"),
+        ));
+    }
+    match light_type {
+        "directional" => {
+            let role = node.get("role").and_then(Value::as_str).unwrap_or("");
+            match role {
+                "sun" => {
+                    rig.suns += 1;
+                    if rig.suns > 1 {
+                        findings.push(finding(
+                            "duplicate_sun",
+                            Some(node_id),
+                            format!("light {node_id}: the scene already has a sun — one sun and one fill"),
+                        ));
+                    }
+                }
+                "fill" => {
+                    rig.fills += 1;
+                    if rig.fills > 1 {
+                        findings.push(finding(
+                            "duplicate_fill",
+                            Some(node_id),
+                            format!("light {node_id}: the scene already has a fill — one sun and one fill"),
+                        ));
+                    }
+                }
+                other => findings.push(finding(
+                    "light_kind_unknown",
+                    Some(node_id),
+                    format!(
+                        "light {node_id}: a directional needs a role (sun|fill), got {other:?}"
+                    ),
+                )),
+            }
+            match node.get("to_light") {
+                Some(v) => {
+                    if vec3_finite(v)
+                        .is_none_or(|t| (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt() < 1e-9)
+                    {
+                        findings.push(finding(
+                            "light_out_of_range",
+                            Some(node_id),
+                            format!("light {node_id}: to_light direction is degenerate"),
+                        ));
+                    }
+                }
+                None => findings.push(finding(
+                    "bad_kind_block",
+                    Some(node_id),
+                    format!("light {node_id}: a directional needs to_light"),
+                )),
+            }
+        }
+        "point" | "spot" => {
+            rig.locals += 1;
+            match node.get("range").and_then(Value::as_f64) {
+                Some(n) if n.is_finite() && n > 0.0 => {}
+                _ => findings.push(finding(
+                    "light_out_of_range",
+                    Some(node_id),
+                    format!("light {node_id}: a {light_type} needs a range, finite and > 0"),
+                )),
+            }
+            if light_type == "point" {
+                if ["inner_deg", "outer_deg", "look_at"]
+                    .iter()
+                    .any(|k| node.get(*k).is_some())
+                {
+                    findings.push(finding(
+                        "light_out_of_range",
+                        Some(node_id),
+                        format!("light {node_id}: cone angles and look_at are spot-only"),
+                    ));
+                }
+            } else {
+                let inner = node.get("inner_deg").and_then(Value::as_f64);
+                let outer = node.get("outer_deg").and_then(Value::as_f64);
+                match (inner, outer) {
+                    (Some(i), Some(o)) if (0.0..180.0).contains(&i) && o > i && o <= 180.0 => {}
+                    _ => findings.push(finding(
+                        "light_out_of_range",
+                        Some(node_id),
+                        format!("light {node_id}: spot angles need 0 <= inner < outer <= 180"),
+                    )),
+                }
+                if let Some(target) = node.get("look_at").and_then(Value::as_str) {
+                    rig.spot_look_ats
+                        .push((node_id.to_string(), target.to_string()));
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Validate a runtime-shape camera (torogao's
+/// `build_camera`): eye/target pairing, degenerate views,
+/// lens ranges. A camera with neither eye nor target is a
+/// transform camera and is valid.
+fn check_runtime_camera(node_id: &str, node: &Value, findings: &mut Vec<Value>) {
+    match (node.get("eye"), node.get("target")) {
+        (Some(eye), Some(target)) => {
+            let (Some(eye), Some(target)) = (vec3_finite(eye), vec3_finite(target)) else {
+                findings.push(finding(
+                    "camera_out_of_range",
+                    Some(node_id),
+                    format!("camera {node_id}: eye/target/up must be finite [x, y, z]"),
+                ));
+                return;
+            };
+            let up = node
+                .get("up")
+                .and_then(vec3_finite)
+                .unwrap_or([0.0, 1.0, 0.0]);
+            let f = [
+                target[0] - eye[0],
+                target[1] - eye[1],
+                target[2] - eye[2],
+            ];
+            let flen = (f[0] * f[0] + f[1] * f[1] + f[2] * f[2]).sqrt();
+            if flen < 1e-9 {
+                findings.push(finding(
+                    "camera_degenerate",
+                    Some(node_id),
+                    format!("camera {node_id}: eye and target coincide"),
+                ));
+                return;
+            }
+            let cross = [
+                f[1] * up[2] - f[2] * up[1],
+                f[2] * up[0] - f[0] * up[2],
+                f[0] * up[1] - f[1] * up[0],
+            ];
+            let clen = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
+            if clen < 1e-9 * flen {
+                findings.push(finding(
+                    "camera_degenerate",
+                    Some(node_id),
+                    format!("camera {node_id}: up is parallel to the view direction"),
+                ));
+            }
+        }
+        (None, None) => {}
+        _ => findings.push(finding(
+            "camera_out_of_range",
+            Some(node_id),
+            format!(
+                "camera {node_id}: eye and target come as a pair (or neither, for a transform camera)"
+            ),
+        )),
+    }
+    if let Some(lens) = node.get("lens") {
+        let Some(lens) = lens.as_object() else {
+            findings.push(finding(
+                "camera_out_of_range",
+                Some(node_id),
+                format!("camera {node_id}: lens must be an object"),
+            ));
+            return;
+        };
+        for key in lens.keys() {
+            if !["tan_half_x", "tan_half_y", "fov_y_deg"].contains(&key.as_str()) {
+                findings.push(finding(
+                    "unknown_field",
+                    Some(node_id),
+                    format!("camera {node_id}: unknown lens field {key:?}"),
+                ));
+            }
+        }
+        if let Some(fov) = lens.get("fov_y_deg") {
+            match fov.as_f64() {
+                Some(n) if n > 0.0 && n < 180.0 => {}
+                _ => findings.push(finding(
+                    "camera_out_of_range",
+                    Some(node_id),
+                    format!("camera {node_id}: fov_y_deg must be in (0, 180)"),
+                )),
+            }
+        }
+        for axis in ["tan_half_x", "tan_half_y"] {
+            if let Some(t) = lens.get(axis) {
+                match t.as_f64() {
+                    Some(n) if n > 0.0 && n.is_finite() => {}
+                    _ => findings.push(finding(
+                        "camera_out_of_range",
+                        Some(node_id),
+                        format!("camera {node_id}: lens {axis} must be positive and finite"),
+                    )),
+                }
+            }
+        }
+    }
+}
+
 /// Fail-closed validation of one scene-3d/1 document.
 /// Returns structured findings; an empty vec means the
 /// document is valid. Never panics on malformed input.
@@ -257,13 +843,75 @@ pub fn validate(doc: &Value) -> Vec<Value> {
             format!("document format must be {SCENE_FORMAT}"),
         ));
     }
-    match obj.get("id").and_then(Value::as_str) {
-        Some(id) if is_valid_id(id) => {}
-        _ => findings.push(finding(
-            "bad_id",
-            None,
-            "document id must be a lowercase slug".to_string(),
-        )),
+    // Runtime shape is keyed by `scene_id` (torogao's field);
+    // authoring shape by `id`. A held runtime document also
+    // carries ardor's `id` bookkeeping — both are admitted,
+    // and the runtime rules below key off `scene_id`.
+    let runtime = obj.contains_key("scene_id");
+    if runtime {
+        match obj.get("scene_id").and_then(Value::as_str) {
+            Some(id) if !id.is_empty() => {}
+            _ => findings.push(finding(
+                "bad_id",
+                None,
+                "document scene_id must be a non-empty string".to_string(),
+            )),
+        }
+        for key in obj.keys() {
+            if !RUNTIME_TOP_FIELDS.contains(&key.as_str()) {
+                findings.push(finding(
+                    "unknown_field",
+                    None,
+                    format!(
+                        "unknown top-level field {key:?} (the runtime loader denies unknown fields)"
+                    ),
+                ));
+            }
+        }
+        if let Some(render) = obj.get("render") {
+            let ok = render.as_object().is_some_and(|r| {
+                ["width", "height"].iter().all(|k| {
+                    r.get(*k)
+                        .and_then(Value::as_u64)
+                        .is_some_and(|n| (1..=4096).contains(&n))
+                })
+            });
+            if !ok {
+                findings.push(finding(
+                    "render_out_of_range",
+                    None,
+                    "render width/height must be integers in [1, 4096]".to_string(),
+                ));
+            }
+        }
+        if let Some(w) = obj.get("world") {
+            match vec3_finite(w) {
+                Some(w) if w.iter().all(|c| (0.0..=1.0).contains(c)) => {}
+                _ => findings.push(finding(
+                    "bad_document",
+                    None,
+                    "world components must be finite and in [0, 1]".to_string(),
+                )),
+            }
+        }
+        if let Some(wc) = obj.get("warm_cool").and_then(Value::as_f64)
+            && !(0.0..=1.0).contains(&wc)
+        {
+            findings.push(finding(
+                "bad_document",
+                None,
+                "warm_cool must be in [0, 1]".to_string(),
+            ));
+        }
+    } else {
+        match obj.get("id").and_then(Value::as_str) {
+            Some(id) if is_valid_id(id) => {}
+            _ => findings.push(finding(
+                "bad_id",
+                None,
+                "document id must be a lowercase slug".to_string(),
+            )),
+        }
     }
     let Some(nodes) = obj.get("nodes").and_then(Value::as_array) else {
         findings.push(finding(
@@ -273,6 +921,13 @@ pub fn validate(doc: &Value) -> Vec<Value> {
         ));
         return findings;
     };
+    if nodes.is_empty() {
+        findings.push(finding(
+            "empty_scene",
+            None,
+            "node list is empty — a scene with no nodes is not a scene".to_string(),
+        ));
+    }
     if nodes.len() > MAX_NODES {
         findings.push(finding(
             "too_many_nodes",
@@ -282,6 +937,7 @@ pub fn validate(doc: &Value) -> Vec<Value> {
     }
     // First pass: ids, kinds, per-kind blocks.
     let mut ids: BTreeMap<String, &Value> = BTreeMap::new();
+    let mut rig = RuntimeRig::default();
     for node in nodes {
         let Some(node_obj) = node.as_object() else {
             findings.push(finding(
@@ -319,6 +975,24 @@ pub fn validate(doc: &Value) -> Vec<Value> {
             ));
             continue;
         }
+        if runtime {
+            check_runtime_node(id, kind, node, &mut rig, &mut findings);
+        } else {
+            // Authoring-shape tallies for the shared bounds
+            // (one character; the local-light packet bound).
+            if kind == "character" {
+                rig.characters += 1;
+            }
+            if kind == "light"
+                && node_obj
+                    .get("light")
+                    .and_then(|l| l.get("light_kind"))
+                    .and_then(Value::as_str)
+                    .is_some_and(|k| k == "point" || k == "spot")
+            {
+                rig.locals += 1;
+            }
+        }
         // Exactly the block its kind names must be present;
         // a block of another kind is a defect, not decoration.
         for other in NODE_KINDS {
@@ -331,6 +1005,7 @@ pub fn validate(doc: &Value) -> Vec<Value> {
             }
         }
         match node_obj.get(kind) {
+            _ if runtime => {}
             Some(block) if block.is_object() => match kind {
                 "light" => check_light(id, block, &mut findings),
                 "camera" => check_camera(id, block, &mut findings),
@@ -364,7 +1039,7 @@ pub fn validate(doc: &Value) -> Vec<Value> {
                 format!("node {id} is a {kind} but carries no '{kind}' object block"),
             )),
         }
-        if let Some(t) = node_obj.get("transform") {
+        if !runtime && let Some(t) = node_obj.get("transform") {
             check_transform(id, t, &mut findings);
         }
         match node_obj.get("parent") {
@@ -438,6 +1113,66 @@ pub fn validate(doc: &Value) -> Vec<Value> {
             _ => {}
         },
     }
+    // Shared bounds (both shapes): the Phase-1 single
+    // character and the local-light packet bound.
+    if rig.characters > 1 {
+        findings.push(finding(
+            "second_character",
+            None,
+            "scene-3d/1 Phase 1 stages at most one character (multi-character staging is Phase 2)"
+                .to_string(),
+        ));
+    }
+    if rig.locals > MAX_LOCAL_LIGHTS {
+        findings.push(finding(
+            "too_many_local_lights",
+            None,
+            format!(
+                "more than {MAX_LOCAL_LIGHTS} local lights — the packet bound ({} present)",
+                rig.locals
+            ),
+        ));
+    }
+    // The lighting group, when named, must name a node.
+    if let Some(group) = obj.get("lighting_group") {
+        match group.as_str() {
+            Some(name) if ids.contains_key(name) => {}
+            _ => findings.push(finding(
+                "unknown_lighting_group",
+                None,
+                format!("lighting_group {group} names no node in the scene"),
+            )),
+        }
+    }
+    if runtime {
+        // The loader's scene-level rules: a sun is required,
+        // the scene must stage something, and every spot's
+        // look_at must name a node.
+        if rig.suns == 0 {
+            findings.push(finding(
+                "missing_sun",
+                None,
+                "the scene has no sun — a directional light with role \"sun\" is required"
+                    .to_string(),
+            ));
+        }
+        if rig.pieces == 0 && rig.characters == 0 {
+            findings.push(finding(
+                "stages_nothing",
+                None,
+                "the scene stages nothing: no pieces and no character".to_string(),
+            ));
+        }
+        for (light_id, target) in &rig.spot_look_ats {
+            if !ids.contains_key(target) {
+                findings.push(finding(
+                    "unknown_look_at",
+                    Some(light_id),
+                    format!("light {light_id}: look_at node {target:?} does not exist"),
+                ));
+            }
+        }
+    }
     findings
 }
 
@@ -456,13 +1191,32 @@ pub fn summary(doc: &Value) -> Value {
         }
     }
     json!({
-        "id": doc.get("id"),
+        "id": doc.get("id").or_else(|| doc.get("scene_id")),
+        "scene_id": doc.get("scene_id"),
         "title": doc.get("title"),
         "format": doc.get("format"),
         "nodes": total,
         "by_kind": by_kind,
         "active_camera": doc.get("active_camera"),
     })
+}
+
+/// The document as a runtime renderer must see it: a
+/// runtime-shape document with ardor's bookkeeping keys
+/// (`id`, `title`, `jobs`) stripped — the torogao loader
+/// denies unknown fields, and those keys are the store's,
+/// not the format's. An authoring-shape document passes
+/// through unchanged (see the module doc's seam note).
+pub fn runtime_export(doc: &Value) -> Value {
+    let mut out = doc.clone();
+    if out.get("scene_id").is_some()
+        && let Some(obj) = out.as_object_mut()
+    {
+        obj.remove("id");
+        obj.remove("title");
+        obj.remove("jobs");
+    }
+    out
 }
 
 fn find_node_mut<'a>(doc: &'a mut Value, id: &str) -> Option<&'a mut Value> {
@@ -842,6 +1596,68 @@ mod tests {
         let params: Map<String, Value> = serde_json::from_value(json!({"title": "T"})).unwrap();
         let err = instantiate(&template, &params).unwrap_err();
         assert!(err.contains("set_asset"), "{err}");
+    }
+
+    #[test]
+    fn runtime_shape_minimal_scene_validates() {
+        // The torogao runtime shape, minimal: one piece, the
+        // sun, one eye/target camera.
+        let doc = json!({
+            "format": "scene-3d/1", "scene_id": "test.room",
+            "active_camera": "main",
+            "nodes": [
+                {"id": "floor", "kind": "piece", "shape": "box",
+                 "position": [0.0, -0.05, 0.0], "scale": [2.6, 0.05, 2.3],
+                 "material": {"albedo": [0.16, 0.15, 0.14], "roughness": 0.9}},
+                {"id": "sun", "kind": "light", "light_type": "directional",
+                 "role": "sun", "to_light": [-0.55, 0.62, 0.45], "energy": 2.6},
+                {"id": "main", "kind": "camera",
+                 "eye": [0.0, 1.5, 4.0], "target": [0.0, 1.0, 0.0]},
+            ],
+        });
+        assert!(validate(&doc).is_empty(), "{:?}", validate(&doc));
+        // The same document with no sun refuses (missing_sun),
+        // and a second character refuses (second_character).
+        let mut no_sun = doc.clone();
+        no_sun["nodes"] = json!([
+            {"id": "floor", "kind": "piece", "shape": "box",
+             "material": {"albedo": [0.5, 0.5, 0.5], "roughness": 0.5}},
+            {"id": "main", "kind": "camera",
+             "eye": [0.0, 1.5, 4.0], "target": [0.0, 1.0, 0.0]},
+        ]);
+        let codes: Vec<String> = validate(&no_sun)
+            .into_iter()
+            .filter_map(|f| f["code"].as_str().map(str::to_string))
+            .collect();
+        assert!(codes.contains(&"missing_sun".to_string()), "{codes:?}");
+        let mut two_chars = doc.clone();
+        two_chars["nodes"].as_array_mut().unwrap().push(json!(
+            {"id": "a", "kind": "character", "glb": "a.glb", "pose": {"kind": "rest"}}
+        ));
+        two_chars["nodes"].as_array_mut().unwrap().push(json!(
+            {"id": "b", "kind": "character", "glb": "b.glb", "pose": {"kind": "rest"}}
+        ));
+        let codes: Vec<String> = validate(&two_chars)
+            .into_iter()
+            .filter_map(|f| f["code"].as_str().map(str::to_string))
+            .collect();
+        assert!(codes.contains(&"second_character".to_string()), "{codes:?}");
+    }
+
+    #[test]
+    fn runtime_export_strips_bookkeeping_only() {
+        let doc = json!({
+            "format": "scene-3d/1", "scene_id": "x", "id": "held", "title": "T",
+            "jobs": [], "active_camera": "main", "nodes": [],
+        });
+        let out = runtime_export(&doc);
+        assert!(out.get("id").is_none());
+        assert!(out.get("title").is_none());
+        assert!(out.get("jobs").is_none());
+        assert_eq!(out["scene_id"], "x");
+        // Authoring shape passes through untouched.
+        let authoring = blank_scene("demo", "Demo");
+        assert_eq!(runtime_export(&authoring), authoring);
     }
 
     #[test]

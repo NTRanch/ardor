@@ -3853,7 +3853,7 @@ fn scene_build_check(store: &mut Store, args: &Value) -> R<Value> {
     };
     let findings = crate::scenebuild::validate(&doc);
     Ok(json!({
-        "scene": doc.get("id"),
+        "scene": doc.get("id").or_else(|| doc.get("scene_id")),
         "valid": findings.is_empty(),
         "findings": findings,
         "summary": crate::scenebuild::summary(&doc),
@@ -3941,8 +3941,13 @@ fn scene_build_job(store: &mut Store, args: &Value) -> R<Value> {
                         if let Some(parent) = export.parent() {
                             let _ = std::fs::create_dir_all(parent);
                         }
-                        let text =
-                            serde_json::to_string_pretty(&doc).expect("scene document serializes");
+                        // The renderer sees the runtime export:
+                        // ardor bookkeeping (id/title/jobs) is
+                        // stripped for runtime-shape documents,
+                        // whose loader denies unknown fields.
+                        let export_doc = crate::scenebuild::runtime_export(&doc);
+                        let text = serde_json::to_string_pretty(&export_doc)
+                            .expect("scene document serializes");
                         std::fs::write(&export, format!("{text}\n")).map_err(|e| {
                             ToolFailure::domain(
                                 "scene_engine_failed",

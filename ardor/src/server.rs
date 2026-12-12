@@ -29,10 +29,11 @@ use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ExtensionCapabilities,
-    Implementation, InitializeResult, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
+    CallToolRequestParams, CallToolResponse, CallToolResult, CancelTaskParams, ContentBlock,
+    DetailedTask, ExtensionCapabilities, GetTaskParams, GetTaskResult, Implementation,
+    InitializeResult, InputRequests, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
     ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
-    ResourceContents, ServerCapabilities, Tool,
+    ResourceContents, ServerCapabilities, Task as WireTask, TaskPayload, Tool, UpdateTaskParams,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -85,6 +86,79 @@ impl ArdorServer {
     }
 }
 
+/// Project one core task handle (`tasks::Task`) onto the
+/// SEP-2663 wire shape. The core carries no wall-clock
+/// timestamps (this crate forbids ambient time: every record is
+/// reproducible from its inputs), and the wire requires
+/// created/updated stamps — so both ride the epoch, and the
+/// handle's own poll/TTL values carry the timing contract.
+fn detailed_task(task: &crate::tasks::Task) -> DetailedTask {
+    use crate::tasks::Status;
+    let payload = match task.status {
+        Status::Working => TaskPayload::Working,
+        Status::Cancelled => TaskPayload::Cancelled,
+        Status::Completed => {
+            let parsed: Value = task
+                .result
+                .as_deref()
+                .and_then(|r| serde_json::from_str(r).ok())
+                .unwrap_or(Value::Null);
+            let result = match parsed {
+                Value::Object(map) => map,
+                other => {
+                    let mut map = serde_json::Map::new();
+                    map.insert("result".to_string(), other);
+                    map
+                }
+            };
+            TaskPayload::Completed { result }
+        }
+        Status::Failed => {
+            let mut error = serde_json::Map::new();
+            error.insert("code".to_string(), json!(-32603));
+            error.insert(
+                "message".to_string(),
+                json!(task.error.as_deref().unwrap_or("task failed")),
+            );
+            TaskPayload::Failed { error }
+        }
+        Status::InputRequired => {
+            // The core's holds are (key, prompt) pairs; on the
+            // wire each becomes an elicitation request carrying
+            // the prompt. A shape the SDK cannot parse degrades
+            // to an empty request map, never a fabricated one.
+            let wire: Value = Value::Object(
+                task.input_requests
+                    .iter()
+                    .map(|(key, prompt)| {
+                        (
+                            key.clone(),
+                            json!({
+                                "method": "elicitation/create",
+                                "params": {
+                                    "message": prompt,
+                                    "requestedSchema": {"type": "object", "properties": {}}
+                                }
+                            }),
+                        )
+                    })
+                    .collect(),
+            );
+            let input_requests: InputRequests = serde_json::from_value(wire).unwrap_or_default();
+            TaskPayload::InputRequired { input_requests }
+        }
+    };
+    let wire = WireTask::new(
+        task.id.clone(),
+        payload.status(),
+        "1970-01-01T00:00:00Z",
+        "1970-01-01T00:00:00Z",
+    )
+    .with_ttl_ms(task.ttl_ms)
+    .with_poll_interval_ms(task.poll_ms);
+    DetailedTask::new(wire, payload)
+}
+
 impl ServerHandler for ArdorServer {
     fn get_info(&self) -> InitializeResult {
         let mut server_info = Implementation::default();
@@ -95,8 +169,12 @@ impl ServerHandler for ArdorServer {
         let mut capabilities = ServerCapabilities::builder()
             .enable_tools()
             .enable_resources()
+            .enable_tasks()
             .build();
-        let mut extensions = ExtensionCapabilities::new();
+        // The builder's enable_tasks() seeds the extensions map with
+        // the Tasks extension; the UI extension joins it in the same
+        // map -- neither lineage's advertised surface is dropped.
+        let mut extensions = capabilities.extensions.take().unwrap_or_default();
         extensions.insert(app::UI_EXTENSION_ID.to_string(), app::extension_settings());
         capabilities.extensions = Some(extensions);
         info.capabilities = capabilities;
@@ -198,5 +276,126 @@ impl ServerHandler for ArdorServer {
                 None,
             )),
         }
+    }
+
+    /// SEP-2663 `tasks/get`: the handle's current status view,
+    /// read from the persisted Tasks store — the same store the
+    /// in-band `loc_job_status` reads, so both paths agree.
+    async fn get_task(
+        &self,
+        request: GetTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<GetTaskResult, ErrorData> {
+        let store = self.store.lock().expect("store mutex poisoned");
+        let tasks = store
+            .load_task_store()
+            .map_err(|e| ErrorData::internal_error(e.message, None))?;
+        let Some(task) = tasks.get(&request.task_id) else {
+            return Err(ErrorData::invalid_params(
+                format!("unknown task {}", request.task_id),
+                None,
+            ));
+        };
+        Ok(GetTaskResult::new(detailed_task(&task)))
+    }
+
+    /// SEP-2663 `tasks/update`: supply the input an
+    /// `input_required` hold waits on; the handle returns to
+    /// `working`. Terminal and unknown handles refuse.
+    async fn update_task(
+        &self,
+        request: UpdateTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<(), ErrorData> {
+        let store = self.store.lock().expect("store mutex poisoned");
+        let mut tasks = store
+            .load_task_store()
+            .map_err(|e| ErrorData::internal_error(e.message, None))?;
+        tasks
+            .update(&request.task_id)
+            .map_err(|e| ErrorData::invalid_params(e, None))?;
+        store
+            .save_task_store(&tasks)
+            .map_err(|e| ErrorData::internal_error(e.message, None))?;
+        Ok(())
+    }
+
+    /// SEP-2663 `tasks/cancel`: cooperative cancellation.
+    /// Terminal handles refuse — a finished record is final.
+    async fn cancel_task(
+        &self,
+        request: CancelTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<(), ErrorData> {
+        let store = self.store.lock().expect("store mutex poisoned");
+        let mut tasks = store
+            .load_task_store()
+            .map_err(|e| ErrorData::internal_error(e.message, None))?;
+        tasks
+            .cancel(&request.task_id)
+            .map_err(|e| ErrorData::invalid_params(e, None))?;
+        store
+            .save_task_store(&tasks)
+            .map_err(|e| ErrorData::internal_error(e.message, None))?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_server(tag: &str) -> (ArdorServer, std::path::PathBuf) {
+        let dir =
+            std::env::temp_dir().join(format!("ardor-server-test-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open(&dir).unwrap();
+        (ArdorServer::new(store), dir)
+    }
+
+    // validation half
+    #[test]
+    fn get_info_advertises_the_tasks_extension() {
+        let (server, dir) = temp_server("info");
+        let info = server.get_info();
+        let caps = serde_json::to_value(&info.capabilities).unwrap();
+        assert_eq!(
+            caps["extensions"]["io.modelcontextprotocol/tasks"],
+            json!({}),
+            "tasks extension must ride beside the tools capability: {caps}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn detailed_task_projects_core_states() {
+        let mut store = crate::tasks::Store::new();
+        let id = store.create("loc_translate_job");
+        let view = serde_json::to_value(detailed_task(&store.get(&id).unwrap())).unwrap();
+        assert_eq!(view["taskId"], "task-1");
+        assert_eq!(view["status"], "working");
+        assert_eq!(view["pollIntervalMs"], 250);
+        store
+            .complete(&id, "{\"translated\":2}".to_string())
+            .unwrap();
+        let view = serde_json::to_value(detailed_task(&store.get(&id).unwrap())).unwrap();
+        assert_eq!(view["status"], "completed");
+        assert_eq!(view["result"]["translated"], 2);
+    }
+
+    // adversarial half
+    #[test]
+    fn detailed_task_input_required_carries_requests() {
+        let mut store = crate::tasks::Store::new();
+        let id = store.create("loc_translate_job");
+        store
+            .request_input(&id, "review", "review the drafts?")
+            .unwrap();
+        let view = serde_json::to_value(detailed_task(&store.get(&id).unwrap())).unwrap();
+        assert_eq!(view["status"], "input_required");
+        assert!(
+            view.get("inputRequests").is_some(),
+            "input_required wire shape requires inputRequests: {view}"
+        );
     }
 }

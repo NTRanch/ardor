@@ -146,7 +146,7 @@ fn dispatch_routes_scan_with_default_dirs_under_store_home() {
     let spool = store_root.join("translation-cues");
     fs::create_dir_all(&spool).unwrap();
     fs::write(spool.join(CUE_FILE), FIXTURE).unwrap();
-    let report = dispatch_ok(&mut store, "localization_intake_scan", &json!({}));
+    let report = dispatch_ok(&mut store, "loc_intake_scan", &json!({}));
     assert_eq!(report["ingested"], json!([SLUG]), "report: {report}");
     let item_path = store_root
         .join("translation-work")
@@ -159,7 +159,7 @@ fn dispatch_routes_scan_with_default_dirs_under_store_home() {
     fx.place_fixture();
     let report = dispatch_ok(
         &mut store,
-        "localization_intake_scan",
+        "loc_intake_scan",
         &json!({
             "spool_dir": fx.spool.to_str().unwrap(),
             "work_dir": fx.work.to_str().unwrap(),

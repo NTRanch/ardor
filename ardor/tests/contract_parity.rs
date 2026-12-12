@@ -793,12 +793,198 @@ const PIN: &str = r#"{
    "project"
   ]
  },
- "localization_intake_scan": {
+ "loc_artifact_register": {
+  "properties": [
+   "kind",
+   "path",
+   "workspace"
+  ],
+  "required": [
+   "kind",
+   "path",
+   "workspace"
+  ]
+ },
+ "loc_census": {
+  "properties": [
+   "cue_id",
+   "root",
+   "workspace"
+  ],
+  "required": [
+   "workspace"
+  ]
+ },
+ "loc_coverage": {
+  "properties": [
+   "overflow_ratio",
+   "workspace"
+  ],
+  "required": [
+   "workspace"
+  ]
+ },
+ "loc_glossary_check": {
+  "properties": [
+   "workspace"
+  ],
+  "required": [
+   "workspace"
+  ]
+ },
+ "loc_glossary_set": {
+  "properties": [
+   "entries",
+   "workspace"
+  ],
+  "required": [
+   "entries",
+   "workspace"
+  ]
+ },
+ "loc_image_pipeline_job": {
+  "properties": [
+   "dir",
+   "workspace"
+  ],
+  "required": [
+   "dir",
+   "workspace"
+  ]
+ },
+ "loc_intake_cue": {
+  "properties": [
+   "census",
+   "engine",
+   "line",
+   "placed_path",
+   "programme",
+   "s3_status",
+   "slug",
+   "workspace"
+  ],
+  "required": [
+   "census",
+   "engine",
+   "line",
+   "placed_path",
+   "programme",
+   "s3_status",
+   "slug",
+   "workspace"
+  ]
+ },
+ "loc_intake_scan": {
   "properties": [
    "spool_dir",
    "work_dir"
   ],
   "required": []
+ },
+ "loc_inventory": {
+  "properties": [
+   "carrier",
+   "scope",
+   "status",
+   "workspace"
+  ],
+  "required": [
+   "workspace"
+  ]
+ },
+ "loc_inventory_import": {
+  "properties": [
+   "entries",
+   "workspace"
+  ],
+  "required": [
+   "entries",
+   "workspace"
+  ]
+ },
+ "loc_job_result": {
+  "properties": [
+   "job_id",
+   "workspace"
+  ],
+  "required": [
+   "job_id"
+  ]
+ },
+ "loc_job_status": {
+  "properties": [
+   "job_id",
+   "workspace"
+  ],
+  "required": [
+   "job_id"
+  ]
+ },
+ "loc_ocr_image": {
+  "properties": [
+   "engine",
+   "image",
+   "workspace"
+  ],
+  "required": [
+   "image",
+   "workspace"
+  ]
+ },
+ "loc_open": {
+  "properties": [
+   "build_root",
+   "workspace"
+  ],
+  "required": [
+   "build_root"
+  ]
+ },
+ "loc_pack_xunity": {
+  "properties": [
+   "allow_partial",
+   "include_drafts",
+   "out_dir",
+   "workspace"
+  ],
+  "required": [
+   "out_dir",
+   "workspace"
+  ]
+ },
+ "loc_translate_job": {
+  "properties": [
+   "engine",
+   "scope",
+   "workspace"
+  ],
+  "required": [
+   "engine",
+   "workspace"
+  ]
+ },
+ "loc_translation_set": {
+  "properties": [
+   "id",
+   "reviewed",
+   "target",
+   "workspace"
+  ],
+  "required": [
+   "id",
+   "target",
+   "workspace"
+  ]
+ },
+ "loc_translations_import": {
+  "properties": [
+   "entries",
+   "workspace"
+  ],
+  "required": [
+   "entries",
+   "workspace"
+  ]
  },
  "lock_portrait": {
   "properties": [

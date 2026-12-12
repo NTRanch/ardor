@@ -16,9 +16,11 @@
 //!   process stay up, so a probe can continue with modern frames
 //! - unknown methods → `-32601`, answered here so the message text
 //!   matches the baseline exactly; only `server/discover`, `ping`,
-//!   `tools/list`, `resources/list`, and shape-validated
-//!   `tools/call` / `resources/read` frames are forwarded to the
-//!   SDK (the resources pair carries the MCP Apps surface)
+//!   `tools/list`, `resources/list`, the Tasks extension
+//!   methods (`tasks/get`, `tasks/cancel`, `tasks/update`,
+//!   SEP-2663), and shape-validated `tools/call` /
+//!   `resources/read` frames are forwarded to the SDK (the
+//!   resources pair carries the MCP Apps surface)
 //! - notifications (no `id`) are dropped silently, as before
 //!
 //! Forwarded frames pass through byte-for-byte except that a missing
@@ -165,7 +167,8 @@ fn classify(line: &[u8]) -> Action {
                 .map_or(Value::Null, |v| Value::String(v.to_string()));
             Action::Respond(unsupported_version_frame(id, requested))
         }
-        "server/discover" | "ping" | "tools/list" | "resources/list" => {
+        "server/discover" | "ping" | "tools/list" | "resources/list" | "tasks/get"
+        | "tasks/cancel" | "tasks/update" => {
             Action::Forward(normalize_params(value))
         }
         "tools/call" => match validate_call(object) {
@@ -434,6 +437,19 @@ mod tests {
                 assert_eq!(f["error"]["message"], "method not found");
             }
             other => panic!("expected respond, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn tasks_methods_are_forwarded() {
+        for method in ["tasks/get", "tasks/cancel", "tasks/update"] {
+            let frame = format!(
+                "{{\"id\":1,\"jsonrpc\":\"2.0\",\"method\":\"{method}\",\"params\":{{\"taskId\":\"task-1\"}}}}"
+            );
+            match classify_str(&frame) {
+                Action::Forward(_) => {}
+                other => panic!("{method} must forward, got {other:?}"),
+            }
         }
     }
 

@@ -3322,9 +3322,123 @@ fn vn_key_phrase_use(_store: &mut Store, args: &Value) -> R<Value> {
     vn_wrap(vn::key_phrase_use(args))
 }
 
-// ---------- group 21: translation intake (staged) ----------
+// ---------- group 21: localization ----------
+// Server-held localization workspaces (see `loc.rs` for the
+// domain machinery and the workspace document shape). Writes
+// persist the workspace document atomically through the store;
+// jobs ride the Tasks store (`tasks.rs`), created BEFORE the
+// work runs, and degrade in-band: the ordinary result carries
+// the job id and loc_job_status / loc_job_result read the same
+// store. Domain refusals use the standing codes:
+// loc_workspace_not_found, loc_engine_unconfigured,
+// loc_engine_config_refused, loc_pack_incomplete, ...
 
-fn localization_intake_scan(store: &mut Store, args: &Value) -> R<Value> {
+fn loc_load(store: &Store, map: &Map<String, Value>) -> R<(String, Value)> {
+    let id = req_id(map, "workspace")?;
+    let ws = store.load_loc_workspace(&id)?;
+    Ok((id, ws))
+}
+
+fn loc_save(store: &Store, ws: &Value) -> R<()> {
+    store.save_loc_workspace(ws)?;
+    Ok(())
+}
+
+/// The configured engines, parsed fresh per call so a config
+/// edit lands without a restart. An absent file is an empty
+/// config (every engine unconfigured); a malformed or fenced
+/// config is a refusal at load (design §1.4).
+fn loc_engines(store: &Store) -> R<crate::loc::EngineConfig> {
+    match store.load_loc_engines_text()? {
+        Some(text) => crate::loc::parse_engines(&text)
+            .map_err(|e| ToolFailure::domain("loc_engine_config_refused", e)),
+        None => Ok(crate::loc::EngineConfig::default()),
+    }
+}
+
+fn loc_engine_named<'a>(
+    config: &'a crate::loc::EngineConfig,
+    name: &str,
+) -> R<&'a crate::loc::Engine> {
+    config.by_name(name).ok_or_else(|| {
+        ToolFailure::domain(
+            "loc_engine_unconfigured",
+            format!("no local engine configured under the name '{name}'"),
+        )
+    })
+}
+
+fn loc_engine_kind<'a>(
+    config: &'a crate::loc::EngineConfig,
+    kind: &str,
+) -> R<&'a crate::loc::Engine> {
+    config.by_kind(kind).ok_or_else(|| {
+        ToolFailure::domain(
+            "loc_engine_unconfigured",
+            format!("no local engine configured for kind '{kind}'"),
+        )
+    })
+}
+
+fn loc_open(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let build_root = req_str(&map, "build_root")?;
+    let root = std::path::Path::new(&build_root);
+    if !root.is_dir() {
+        return Err(ToolFailure::domain(
+            "loc_build_root_missing",
+            format!("build root is not a directory: {build_root}"),
+        ));
+    }
+    let id = match opt_str(&map, "workspace") {
+        Some(w) => {
+            if !is_valid_id(&w) {
+                return Err(ToolFailure::params(
+                    "workspace must be a lowercase slug (a-z, 0-9, '_' or '-')",
+                ));
+            }
+            w
+        }
+        None => {
+            let base = root
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| "workspace".to_string());
+            let slug = slugify(&base);
+            if slug.is_empty() || !is_valid_id(&slug) {
+                "workspace".to_string()
+            } else {
+                slug
+            }
+        }
+    };
+    let fingerprint = crate::loc::fingerprint(root);
+    if let Ok(mut ws) = store.load_loc_workspace(&id) {
+        // Reopening refreshes the root + fingerprint and keeps
+        // every ledger the workspace already holds.
+        ws["build_root"] = json!(build_root);
+        ws["fingerprint"] = fingerprint.clone();
+        loc_save(store, &ws)?;
+        return Ok(json!({
+            "workspace": id,
+            "created": false,
+            "build_root": build_root,
+            "fingerprint": fingerprint,
+        }));
+    }
+    let ws = crate::loc::blank_workspace(&id, &build_root, &fingerprint);
+    loc_save(store, &ws)?;
+    Ok(json!({
+        "workspace": id,
+        "created": true,
+        "build_root": build_root,
+        "fingerprint": fingerprint,
+    }))
+}
+
+// ---------- group 21: fathom cue spool intake (the join) ----------
+
+fn loc_intake_scan(store: &mut Store, args: &Value) -> R<Value> {
     let map = args_object(args)?;
     let spool_dir = match opt_str(&map, "spool_dir") {
         Some(dir) => std::path::PathBuf::from(dir),
@@ -3334,7 +3448,949 @@ fn localization_intake_scan(store: &mut Store, args: &Value) -> R<Value> {
         Some(dir) => std::path::PathBuf::from(dir),
         None => store.root().join("translation-work"),
     };
-    Ok(crate::localization_intake::scan(&spool_dir, &work_dir))
+    let report = crate::localization_intake::scan(&spool_dir, &work_dir);
+    // Tasks seeding (the JOIN): ingestion creates one
+    // census-pending Task per work item in the persisted Tasks
+    // store, findable via loc_job_status. The ensure helper is
+    // idempotent — re-ingestion never duplicates the Task.
+    let mut slugs: Vec<String> = Vec::new();
+    for key in ["ingested", "already_present"] {
+        if let Some(list) = report[key].as_array() {
+            slugs.extend(list.iter().filter_map(|v| v.as_str().map(str::to_string)));
+        }
+    }
+    for slug in &slugs {
+        loc_seed_work_item_task(store, &work_dir, slug, "loc_intake_scan")?;
+    }
+    Ok(report)
+}
+
+/// Ensure the work item at `slug` in the shared translation-work
+/// store carries exactly one census-pending Task in the
+/// persisted Tasks store, stamping the task id into the work
+/// item. Returns the task id in force.
+fn loc_seed_work_item_task(
+    store: &mut Store,
+    work_dir: &std::path::Path,
+    slug: &str,
+    tool: &str,
+) -> R<String> {
+    let item = crate::localization_intake::read_work_item(work_dir, slug);
+    if let Some(existing) = item
+        .as_ref()
+        .and_then(|i| i["task_id"].as_str().map(str::to_string))
+    {
+        let tasks = store.load_task_store()?;
+        if tasks.get(&existing).is_some() {
+            return Ok(existing);
+        }
+    }
+    let mut tasks = store.load_task_store()?;
+    let task_id = tasks.create(tool);
+    tasks
+        .set_stage(&task_id, "census-pending")
+        .map_err(|e| ToolFailure::domain("loc_task_failed", e))?;
+    store.save_task_store(&tasks)?;
+    if let Some(mut item) = item {
+        item["task_id"] = json!(task_id);
+        crate::localization_intake::write_work_item(work_dir, &item)
+            .map_err(|e| ToolFailure::domain("loc_task_failed", e))?;
+    }
+    Ok(task_id)
+}
+
+/// The workspace-shaped cue view of a shared-store work item
+/// (used when a direct cue re-delivers a scan-ingested item, or
+/// vice versa). The engine string derives from the cue's engine
+/// name/variant pair (name alone when the variant repeats it).
+fn loc_cue_view_from_work_item(item: &Value, task_id: &str) -> Value {
+    let seeded = &item["seeded"];
+    let (programme, placed_path, engine) = if let Some(programme) = seeded["programme"].as_str() {
+        (
+            programme.to_string(),
+            seeded["placed_path"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            seeded["engine"].as_str().unwrap_or_default().to_string(),
+        )
+    } else {
+        let name = seeded["engine"]["name"].as_str().unwrap_or_default();
+        let variant = seeded["engine"]["variant"].as_str().unwrap_or(name);
+        let engine = if variant == name {
+            name.to_string()
+        } else {
+            format!("{name}/{variant}")
+        };
+        (
+            seeded["manifest"]["path"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            seeded["game_dir"].as_str().unwrap_or_default().to_string(),
+            engine,
+        )
+    };
+    json!({
+        "id": task_id,
+        "job_id": task_id,
+        "programme": programme,
+        "line": item["manifest_line"],
+        "slug": item["slug"],
+        "placed_path": placed_path,
+        "census": seeded["census"],
+        "engine": engine,
+        "s3_status": seeded["s3_status"],
+        "stage": "census-pending",
+        "status": "census-pending",
+    })
+}
+
+fn loc_intake_cue(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, mut ws) = loc_load(store, &map)?;
+    let programme = req_str(&map, "programme")?;
+    let line = map
+        .get("line")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| ToolFailure::params("missing or non-integer argument: line"))?;
+    // Idempotency (design §2.4): the work item is keyed by
+    // (programme, line); a replay returns the existing item
+    // unchanged — same id, same state.
+    if let Some(existing) = ws["cues"].as_array().and_then(|cues| {
+        cues.iter()
+            .find(|c| {
+                c["programme"].as_str() == Some(programme.as_str())
+                    && c["line"].as_u64() == Some(line)
+            })
+            .cloned()
+    }) {
+        return Ok(json!({
+            "workspace": id,
+            "created": false,
+            "cue": existing,
+        }));
+    }
+    let slug = req_str(&map, "slug")?;
+    let placed_path = req_str(&map, "placed_path")?;
+    let census = req_obj(&map, "census")?;
+    let engine = req_str(&map, "engine")?;
+    let s3_status = req_str(&map, "s3_status")?;
+    // Cross-shape idempotency (the JOIN): the shared
+    // translation-work store is keyed by manifest line, and
+    // both entry shapes produce the same ardor-translation-work/1
+    // durable form. An item already materialized for this line
+    // and slug — by loc_intake_scan, or by a direct cue in
+    // another workspace — IS this cue's work item: return it
+    // unchanged, register the workspace view of it, and never
+    // duplicate its Task.
+    let work_dir = store.root().join("translation-work");
+    if let Some((found_slug, item)) =
+        crate::localization_intake::find_work_item_by_line(&work_dir, line)
+        && found_slug == slug
+    {
+        let task_id = loc_seed_work_item_task(store, &work_dir, &slug, "loc_intake_cue")?;
+        let cue = loc_cue_view_from_work_item(&item, &task_id);
+        let registered = ws["cues"].as_array().is_some_and(|cues| {
+            cues.iter()
+                .any(|c| c["id"].as_str() == Some(task_id.as_str()))
+        });
+        if !registered {
+            crate::loc::array_mut(&mut ws, "cues").push(cue.clone());
+            loc_save(store, &ws)?;
+        }
+        return Ok(json!({
+            "workspace": id,
+            "created": false,
+            "cue": cue,
+        }));
+    }
+    // The cue is backed by the Tasks store: the handle is
+    // created in `working` with the census-pending stage
+    // recorded. It NEVER auto-starts census, translation, or
+    // any job — it is a work item, not a trigger.
+    let mut tasks = store.load_task_store()?;
+    let task_id = tasks.create("loc_intake_cue");
+    tasks
+        .set_stage(&task_id, "census-pending")
+        .map_err(|e| ToolFailure::domain("loc_task_failed", e))?;
+    store.save_task_store(&tasks)?;
+    let cue = json!({
+        "id": task_id,
+        "job_id": task_id,
+        "programme": programme,
+        "line": line,
+        "slug": slug,
+        "placed_path": placed_path,
+        "census": census,
+        "engine": engine,
+        "s3_status": s3_status,
+        "stage": "census-pending",
+        "status": "census-pending",
+    });
+    crate::loc::array_mut(&mut ws, "cues").push(cue.clone());
+    loc_save(store, &ws)?;
+    // The shared durable form (the JOIN): the direct cue also
+    // materializes its ardor-translation-work/1 work item in the
+    // translation-work store, stamped with the backing Task id,
+    // so loc_intake_scan sees the same item (already_present)
+    // and a re-delivery in any workspace resolves to it.
+    // (Fields are read back from the built cue: the payload
+    // values moved into it above.)
+    let item = crate::localization_intake::direct_work_item(
+        cue["programme"].as_str().unwrap_or_default(),
+        line,
+        cue["slug"].as_str().unwrap_or_default(),
+        cue["placed_path"].as_str().unwrap_or_default(),
+        &cue["census"],
+        cue["engine"].as_str().unwrap_or_default(),
+        cue["s3_status"].as_str().unwrap_or_default(),
+        &task_id,
+    );
+    crate::localization_intake::write_work_item(&work_dir, &item)
+        .map_err(|e| ToolFailure::domain("loc_task_failed", e))?;
+    Ok(json!({
+        "workspace": id,
+        "created": true,
+        "cue": cue,
+    }))
+}
+
+fn loc_census(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, mut ws) = loc_load(store, &map)?;
+    let mut root = opt_str(&map, "root")
+        .or_else(|| ws["build_root"].as_str().map(str::to_string))
+        .unwrap_or_default();
+    let cue_id = opt_str(&map, "cue_id");
+    if let Some(cue_id) = &cue_id {
+        let placed = ws["cues"].as_array().and_then(|cues| {
+            cues.iter()
+                .find(|c| c["id"].as_str() == Some(cue_id.as_str()))
+                .and_then(|c| c["placed_path"].as_str().map(str::to_string))
+        });
+        match placed {
+            Some(p) => root = p,
+            None => {
+                return Err(ToolFailure::domain(
+                    "loc_cue_not_found",
+                    format!("no cue {cue_id} in workspace {id}"),
+                ));
+            }
+        }
+    }
+    let census = crate::loc::census(std::path::Path::new(&root))
+        .map_err(|e| ToolFailure::domain("loc_census_failed", e))?;
+    ws["census"] = census.clone();
+    // Running the census against a cue's placed path advances
+    // the cue's stage (design §2.4), in the workspace and on
+    // the backing task handle.
+    if let Some(cue_id) = &cue_id {
+        if let Some(cue) = crate::loc::array_mut(&mut ws, "cues")
+            .iter_mut()
+            .find(|c| c["id"].as_str() == Some(cue_id.as_str()))
+        {
+            cue["stage"] = json!("censused");
+            cue["status"] = json!("censused");
+        }
+        let mut tasks = store.load_task_store()?;
+        if tasks.get(cue_id).is_some() {
+            tasks
+                .set_stage(cue_id, "censused")
+                .map_err(|e| ToolFailure::domain("loc_task_failed", e))?;
+            store.save_task_store(&tasks)?;
+        }
+    }
+    loc_save(store, &ws)?;
+    Ok(json!({
+        "workspace": id,
+        "cue_id": cue_id,
+        "census": census,
+    }))
+}
+
+fn loc_inventory_totals(inventory: &[Value]) -> Value {
+    let mut by_carrier = std::collections::BTreeMap::new();
+    let mut by_scope = std::collections::BTreeMap::new();
+    let mut by_status = std::collections::BTreeMap::new();
+    for entry in inventory {
+        for (key, slot) in [
+            ("carrier", &mut by_carrier),
+            ("scope", &mut by_scope),
+            ("status", &mut by_status),
+        ] {
+            if let Some(v) = entry.get(key).and_then(Value::as_str) {
+                *slot.entry(v.to_string()).or_insert(0u64) += 1;
+            }
+        }
+    }
+    json!({
+        "total": inventory.len(),
+        "by_carrier": by_carrier,
+        "by_scope": by_scope,
+        "by_status": by_status,
+    })
+}
+
+fn loc_inventory_import(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, mut ws) = loc_load(store, &map)?;
+    let Some(entries) = map.get("entries").and_then(Value::as_array) else {
+        return Err(ToolFailure::params(
+            "missing or non-array argument: entries",
+        ));
+    };
+    // Validate the whole workbook before anything lands: one
+    // misshapen entry refuses the import whole.
+    for (i, entry) in entries.iter().enumerate() {
+        let entry_id = entry.get("id").and_then(Value::as_str).unwrap_or("");
+        if !is_valid_id(entry_id) {
+            return Err(ToolFailure::params(format!(
+                "entries[{i}] requires an 'id' that is a lowercase slug"
+            )));
+        }
+        for field in ["source", "carrier", "scope"] {
+            if entry
+                .get(field)
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.is_empty())
+            {
+                return Err(ToolFailure::params(format!(
+                    "entries[{i}] requires a non-empty '{field}'"
+                )));
+            }
+        }
+    }
+    let inventory = crate::loc::array_mut(&mut ws, "inventory");
+    let mut imported = 0u64;
+    for entry in entries {
+        let entry_id = entry["id"].as_str().expect("validated above");
+        let record = json!({
+            "id": entry_id,
+            "source": entry["source"],
+            "carrier": entry["carrier"],
+            "scope": entry["scope"],
+            "object_path": entry.get("object_path").cloned().unwrap_or_else(|| json!("")),
+            "occurrences": entry.get("occurrences").cloned().unwrap_or_else(|| json!(1)),
+        });
+        match inventory
+            .iter_mut()
+            .find(|e| e["id"].as_str() == Some(entry_id))
+        {
+            // Re-import refreshes the source-side fields and
+            // keeps the translation state the entry already has.
+            Some(existing) => {
+                let status = existing["status"].clone();
+                let target = existing["target"].clone();
+                *existing = record;
+                existing["status"] = if status.is_null() {
+                    json!("missing")
+                } else {
+                    status
+                };
+                if !target.is_null() {
+                    existing["target"] = target;
+                }
+            }
+            None => {
+                let mut record = record;
+                record["status"] = json!("missing");
+                inventory.push(record);
+            }
+        }
+        imported += 1;
+    }
+    let totals = loc_inventory_totals(crate::loc::array_mut(&mut ws, "inventory"));
+    loc_save(store, &ws)?;
+    Ok(json!({
+        "workspace": id,
+        "imported": imported,
+        "totals": totals,
+    }))
+}
+
+fn loc_inventory(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, ws) = loc_load(store, &map)?;
+    let empty: Vec<Value> = Vec::new();
+    let inventory = ws["inventory"].as_array().unwrap_or(&empty);
+    let carrier = opt_str(&map, "carrier");
+    let scope = opt_str(&map, "scope");
+    let status = opt_str(&map, "status");
+    let slice: Vec<Value> = inventory
+        .iter()
+        .filter(|e| {
+            carrier
+                .as_deref()
+                .is_none_or(|c| e["carrier"].as_str() == Some(c))
+        })
+        .filter(|e| {
+            scope
+                .as_deref()
+                .is_none_or(|s| e["scope"].as_str() == Some(s))
+        })
+        .filter(|e| {
+            status
+                .as_deref()
+                .is_none_or(|s| e["status"].as_str() == Some(s))
+        })
+        .cloned()
+        .collect();
+    Ok(json!({
+        "workspace": id,
+        "totals": loc_inventory_totals(inventory),
+        "slice_count": slice.len(),
+        "entries": slice,
+    }))
+}
+
+fn loc_glossary_set(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, mut ws) = loc_load(store, &map)?;
+    let Some(entries) = map.get("entries").and_then(Value::as_array) else {
+        return Err(ToolFailure::params(
+            "missing or non-array argument: entries",
+        ));
+    };
+    for (i, entry) in entries.iter().enumerate() {
+        for field in ["source", "target"] {
+            if entry
+                .get(field)
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.is_empty())
+            {
+                return Err(ToolFailure::params(format!(
+                    "entries[{i}] requires a non-empty '{field}'"
+                )));
+            }
+        }
+    }
+    let glossary = crate::loc::array_mut(&mut ws, "glossary");
+    for entry in entries {
+        let record = json!({
+            "source": entry["source"],
+            "target": entry["target"],
+            "note": entry.get("note").cloned().unwrap_or_else(|| json!("")),
+        });
+        match glossary.iter_mut().find(|g| g["source"] == entry["source"]) {
+            Some(existing) => *existing = record,
+            None => glossary.push(record),
+        }
+    }
+    let count = glossary.len();
+    loc_save(store, &ws)?;
+    Ok(json!({"workspace": id, "glossary_terms": count}))
+}
+
+fn loc_glossary_check(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, ws) = loc_load(store, &map)?;
+    let empty: Vec<Value> = Vec::new();
+    let glossary = ws["glossary"].as_array().unwrap_or(&empty);
+    let inventory = ws["inventory"].as_array().unwrap_or(&empty);
+    let mut violations: Vec<Value> = Vec::new();
+    let mut checked = 0u64;
+    for entry in inventory {
+        let source = entry["source"].as_str().unwrap_or("");
+        let Some(target) = entry["target"].as_str() else {
+            continue;
+        };
+        checked += 1;
+        for term in glossary {
+            let term_source = term["source"].as_str().unwrap_or("");
+            let term_target = term["target"].as_str().unwrap_or("");
+            if !term_source.is_empty()
+                && source.contains(term_source)
+                && !target.contains(term_target)
+            {
+                violations.push(json!({
+                    "entry": entry["id"],
+                    "term": term_source,
+                    "expected": term_target,
+                    "target": target,
+                }));
+            }
+        }
+    }
+    Ok(json!({
+        "workspace": id,
+        "glossary_terms": glossary.len(),
+        "checked_entries": checked,
+        "violations": violations,
+        "verdict": if violations.is_empty() { "pass" } else { "fail" },
+    }))
+}
+
+fn loc_translate_job(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_id, mut ws) = loc_load(store, &map)?;
+    let engine_name = req_str(&map, "engine")?;
+    let config = loc_engines(store)?;
+    let engine = loc_engine_named(&config, &engine_name)?.clone();
+    if engine.kind != "translate" {
+        return Err(ToolFailure::domain(
+            "loc_engine_kind_mismatch",
+            format!(
+                "engine '{engine_name}' is kind '{}', not 'translate'",
+                engine.kind
+            ),
+        ));
+    }
+    let scope = opt_str(&map, "scope");
+    let pending: Vec<(String, String)> = ws["inventory"]
+        .as_array()
+        .map(|entries| {
+            entries
+                .iter()
+                .filter(|e| e["status"].as_str() == Some("missing"))
+                .filter(|e| {
+                    scope
+                        .as_deref()
+                        .is_none_or(|s| e["scope"].as_str() == Some(s))
+                })
+                .map(|e| {
+                    (
+                        e["id"].as_str().unwrap_or("").to_string(),
+                        e["source"].as_str().unwrap_or("").to_string(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    // The handle exists BEFORE the work runs (design §2); the
+    // work itself runs here on the blocking dispatch pool —
+    // ardor's async fabric for tool calls.
+    let mut tasks = store.load_task_store()?;
+    let job_id = tasks.create("loc_translate_job");
+    store.save_task_store(&tasks)?;
+    let outcome = crate::loc::run_translate_engine(&engine, &pending);
+    let mut tasks = store.load_task_store()?;
+    match outcome {
+        Ok(translated) => {
+            let inventory = crate::loc::array_mut(&mut ws, "inventory");
+            let mut done: Vec<String> = Vec::new();
+            for (entry_id, target) in &translated {
+                if let Some(entry) = inventory
+                    .iter_mut()
+                    .find(|e| e["id"].as_str() == Some(entry_id.as_str()))
+                {
+                    // Engine output lands as DRAFT only (§1.3):
+                    // review is a human gate, never the engine's.
+                    entry["target"] = json!(target);
+                    entry["status"] = json!("draft");
+                    done.push(entry_id.clone());
+                }
+            }
+            let result = json!({
+                "job_id": job_id,
+                "engine": engine_name,
+                "translated": done.len(),
+                "entries": done,
+                "status": "completed",
+                "note": "engine output landed as DRAFT; review via loc_translation_set or loc_translations_import",
+            });
+            tasks
+                .complete(&job_id, result.to_string())
+                .map_err(|e| ToolFailure::domain("loc_task_failed", e))?;
+            store.save_task_store(&tasks)?;
+            crate::loc::array_mut(&mut ws, "jobs").push(json!({
+                "job_id": job_id,
+                "kind": "translate",
+                "engine": engine_name,
+                "status": "completed",
+                "translated": result["translated"],
+            }));
+            loc_save(store, &ws)?;
+            Ok(result)
+        }
+        Err(e) => {
+            let _ = tasks.fail(&job_id, e.clone());
+            store.save_task_store(&tasks)?;
+            Err(ToolFailure::domain("loc_engine_failed", e))
+        }
+    }
+}
+
+/// One job's view, from the Tasks store first (handles created
+/// by the task-augmented tools and the cue intake), then the
+/// workspace's own job/cue records.
+fn loc_find_job(store: &Store, map: &Map<String, Value>) -> R<(String, Value)> {
+    let job_id = req_str(map, "job_id")?;
+    let tasks = store.load_task_store()?;
+    if let Some(task) = tasks.get(&job_id) {
+        return Ok((job_id.clone(), task.status_view()));
+    }
+    if let Some(workspace) = opt_str(map, "workspace") {
+        let ws = store.load_loc_workspace(&workspace)?;
+        for key in ["jobs", "cues"] {
+            if let Some(found) = ws[key].as_array().and_then(|items| {
+                items
+                    .iter()
+                    .find(|j| {
+                        j["job_id"].as_str() == Some(job_id.as_str())
+                            || j["id"].as_str() == Some(job_id.as_str())
+                    })
+                    .cloned()
+            }) {
+                return Ok((job_id.clone(), found));
+            }
+        }
+    }
+    Err(ToolFailure::domain(
+        "loc_job_not_found",
+        format!("no job {job_id} in the task store"),
+    ))
+}
+
+fn loc_job_status(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (job_id, view) = loc_find_job(store, &map)?;
+    Ok(json!({
+        "job_id": job_id,
+        "status": view["status"],
+        "stage": view["stage"],
+        "terminal": view["terminal"],
+        "view": view,
+    }))
+}
+
+fn loc_job_result(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (job_id, view) = loc_find_job(store, &map)?;
+    Ok(json!({
+        "job_id": job_id,
+        "status": view["status"],
+        "result": view["result"],
+        "error": view["error"],
+    }))
+}
+
+fn loc_translation_set(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, mut ws) = loc_load(store, &map)?;
+    let entry_id = req_str(&map, "id")?;
+    let target = req_str(&map, "target")?;
+    let reviewed = match map.get("reviewed") {
+        None => false,
+        Some(Value::Bool(b)) => *b,
+        _ => return Err(ToolFailure::params("reviewed must be boolean")),
+    };
+    let inventory = crate::loc::array_mut(&mut ws, "inventory");
+    let Some(entry) = inventory
+        .iter_mut()
+        .find(|e| e["id"].as_str() == Some(entry_id.as_str()))
+    else {
+        return Err(ToolFailure::domain(
+            "loc_entry_not_found",
+            format!("no inventory entry {entry_id} in workspace {id}"),
+        ));
+    };
+    entry["target"] = json!(target);
+    // Review marking lives here (design §1.3): this tool and
+    // loc_translations_import are the only paths to REVIEWED.
+    entry["status"] = json!(if reviewed { "reviewed" } else { "draft" });
+    let out = entry.clone();
+    loc_save(store, &ws)?;
+    Ok(json!({"workspace": id, "entry": out}))
+}
+
+fn loc_translations_import(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, mut ws) = loc_load(store, &map)?;
+    let Some(entries) = map.get("entries").and_then(Value::as_array) else {
+        return Err(ToolFailure::params(
+            "missing or non-array argument: entries",
+        ));
+    };
+    for (i, entry) in entries.iter().enumerate() {
+        for field in ["id", "target"] {
+            if entry
+                .get(field)
+                .and_then(Value::as_str)
+                .is_none_or(|s| s.is_empty())
+            {
+                return Err(ToolFailure::params(format!(
+                    "entries[{i}] requires a non-empty '{field}'"
+                )));
+            }
+        }
+    }
+    let inventory = crate::loc::array_mut(&mut ws, "inventory");
+    let mut imported = 0u64;
+    let mut rejected: Vec<String> = Vec::new();
+    for entry in entries {
+        let entry_id = entry["id"].as_str().expect("validated above");
+        match inventory
+            .iter_mut()
+            .find(|e| e["id"].as_str() == Some(entry_id))
+        {
+            Some(existing) => {
+                // A reviewed workbook import is a review path:
+                // imported translations land REVIEWED (§1.3).
+                existing["target"] = entry["target"].clone();
+                existing["status"] = json!("reviewed");
+                imported += 1;
+            }
+            None => rejected.push(entry_id.to_string()),
+        }
+    }
+    loc_save(store, &ws)?;
+    Ok(json!({
+        "workspace": id,
+        "imported": imported,
+        "rejected": rejected,
+    }))
+}
+
+fn loc_ocr_image(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, mut ws) = loc_load(store, &map)?;
+    let image = req_str(&map, "image")?;
+    let path = std::path::Path::new(&image);
+    if !path.is_file() {
+        return Err(ToolFailure::domain(
+            "loc_image_not_found",
+            format!("image is not a file: {image}"),
+        ));
+    }
+    let config = loc_engines(store)?;
+    let engine = match opt_str(&map, "engine") {
+        Some(name) => loc_engine_named(&config, &name)?.clone(),
+        None => loc_engine_kind(&config, "ocr")?.clone(),
+    };
+    let sha = crate::loc::sha256_file(path)
+        .map_err(|e| ToolFailure::domain("loc_image_unreadable", e))?;
+    let mut vars = std::collections::BTreeMap::new();
+    vars.insert("file", image.clone());
+    let text = crate::loc::run_engine(&engine, &vars, None)
+        .map_err(|e| ToolFailure::domain("loc_engine_failed", e))?;
+    let text = text.trim().to_string();
+    // The image is ledgered by SHA-256 and the reading lands
+    // UNVERIFIED (design §1.3 hallucination gate): the tooling
+    // never feeds UNVERIFIED OCR into a translation job.
+    let record = json!({
+        "path": image,
+        "sha256": sha,
+        "status": "unverified",
+        "engine": engine.name,
+        "ocr_text": text,
+    });
+    let images = crate::loc::array_mut(&mut ws, "images");
+    match images
+        .iter_mut()
+        .find(|i| i["sha256"].as_str() == Some(sha.as_str()))
+    {
+        Some(existing) => *existing = record.clone(),
+        None => images.push(record.clone()),
+    }
+    loc_save(store, &ws)?;
+    Ok(json!({
+        "workspace": id,
+        "image": record["path"],
+        "sha256": record["sha256"],
+        "status": "UNVERIFIED",
+        "text": text,
+        "ledgered": true,
+    }))
+}
+
+fn loc_image_pipeline_job(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_id, mut ws) = loc_load(store, &map)?;
+    let dir = req_str(&map, "dir")?;
+    let dir_path = std::path::Path::new(&dir);
+    if !dir_path.is_dir() {
+        return Err(ToolFailure::domain(
+            "loc_dir_not_found",
+            format!("pipeline dir is not a directory: {dir}"),
+        ));
+    }
+    let config = loc_engines(store)?;
+    let mut stage_engines: Vec<(String, crate::loc::Engine)> = Vec::new();
+    for stage in crate::loc::PIPELINE_STAGES {
+        if let Some(engine) = config.by_kind(stage) {
+            stage_engines.push((stage.to_string(), engine.clone()));
+        }
+    }
+    if stage_engines.is_empty() {
+        return Err(ToolFailure::domain(
+            "loc_engine_unconfigured",
+            "no pipeline stage engines configured (detect/ocr/translate/inpaint/typeset)",
+        ));
+    }
+    let mut images: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(dir_path) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let ext = path
+                .extension()
+                .map(|e| e.to_string_lossy().to_ascii_lowercase())
+                .unwrap_or_default();
+            if path.is_file() && crate::loc::IMAGE_EXTS.contains(&ext.as_str()) {
+                images.push(path);
+            }
+        }
+    }
+    images.sort();
+    // Handle before work (design §2), as with translate jobs.
+    let mut tasks = store.load_task_store()?;
+    let job_id = tasks.create("loc_image_pipeline_job");
+    store.save_task_store(&tasks)?;
+    let mut ledger: Vec<Value> = Vec::new();
+    let mut failure: Option<String> = None;
+    for path in &images {
+        let path_text = path.display().to_string();
+        let sha = match crate::loc::sha256_file(path) {
+            Ok(s) => s,
+            Err(e) => {
+                failure = Some(e);
+                break;
+            }
+        };
+        let mut vars = std::collections::BTreeMap::new();
+        vars.insert("file", path_text.clone());
+        vars.insert("dir", dir.clone());
+        vars.insert("out", format!("{path_text}.pipeline"));
+        let mut stages_run: Vec<String> = Vec::new();
+        let mut ocr_text: Option<String> = None;
+        let mut translated: Option<String> = None;
+        for (stage, engine) in &stage_engines {
+            if stage == "translate" {
+                // Translation consumes the OCR text of THIS
+                // image, named in the stage record — UNVERIFIED
+                // OCR never enters silently (§1.3).
+                let Some(text) = &ocr_text else { continue };
+                vars.insert("text", text.clone());
+            }
+            match crate::loc::run_engine(engine, &vars, None) {
+                Ok(out) => {
+                    stages_run.push(stage.clone());
+                    if stage == "ocr" {
+                        ocr_text = Some(out.trim().to_string());
+                    }
+                    if stage == "translate" {
+                        translated = Some(out.trim().to_string());
+                    }
+                }
+                Err(e) => {
+                    failure = Some(format!("stage {stage} on {path_text}: {e}"));
+                    break;
+                }
+            }
+        }
+        if failure.is_some() {
+            break;
+        }
+        ledger.push(json!({
+            "path": path_text,
+            "sha256": sha,
+            "stages_run": stages_run,
+            "ocr_text": ocr_text,
+            "ocr_status": if ocr_text.is_some() { "unverified" } else { "not_run" },
+            "translated_text": translated,
+            "status": "needs_review",
+        }));
+    }
+    let mut tasks = store.load_task_store()?;
+    if let Some(e) = failure {
+        let _ = tasks.fail(&job_id, e.clone());
+        store.save_task_store(&tasks)?;
+        return Err(ToolFailure::domain("loc_engine_failed", e));
+    }
+    for record in &ledger {
+        let images_arr = crate::loc::array_mut(&mut ws, "images");
+        match images_arr
+            .iter_mut()
+            .find(|i| i["sha256"] == record["sha256"])
+        {
+            Some(existing) => *existing = record.clone(),
+            None => images_arr.push(record.clone()),
+        }
+    }
+    let result = json!({
+        "job_id": job_id,
+        "processed": ledger.len(),
+        "images": ledger,
+        "status": "completed",
+        "note": "every image stays needs_review until a human-facing review step clears it",
+    });
+    tasks
+        .complete(&job_id, result.to_string())
+        .map_err(|e| ToolFailure::domain("loc_task_failed", e))?;
+    store.save_task_store(&tasks)?;
+    crate::loc::array_mut(&mut ws, "jobs").push(json!({
+        "job_id": job_id,
+        "kind": "image_pipeline",
+        "status": "completed",
+        "processed": result["processed"],
+    }));
+    loc_save(store, &ws)?;
+    Ok(result)
+}
+
+fn loc_artifact_register(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, mut ws) = loc_load(store, &map)?;
+    let path_text = req_str(&map, "path")?;
+    let kind = req_str(&map, "kind")?;
+    let path = std::path::Path::new(&path_text);
+    if !path.is_file() {
+        return Err(ToolFailure::domain(
+            "loc_artifact_not_found",
+            format!("artifact is not a file: {path_text}"),
+        ));
+    }
+    let sha = crate::loc::sha256_file(path)
+        .map_err(|e| ToolFailure::domain("loc_artifact_unreadable", e))?;
+    let record = json!({"path": path_text, "sha256": sha, "kind": kind});
+    let artifacts = crate::loc::array_mut(&mut ws, "artifacts");
+    match artifacts.iter_mut().find(|a| {
+        a["sha256"].as_str() == Some(sha.as_str()) && a["kind"].as_str() == Some(kind.as_str())
+    }) {
+        Some(existing) => *existing = record.clone(),
+        None => artifacts.push(record.clone()),
+    }
+    loc_save(store, &ws)?;
+    Ok(json!({"workspace": id, "artifact": record}))
+}
+
+fn loc_pack_xunity(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, ws) = loc_load(store, &map)?;
+    let out_dir = req_str(&map, "out_dir")?;
+    let flag = |key: &str| -> R<bool> {
+        match map.get(key) {
+            None => Ok(false),
+            Some(Value::Bool(b)) => Ok(*b),
+            _ => Err(ToolFailure::params(format!("{key} must be boolean"))),
+        }
+    };
+    let manifest = crate::loc::pack_xunity(
+        &ws,
+        std::path::Path::new(&out_dir),
+        flag("include_drafts")?,
+        flag("allow_partial")?,
+    )
+    .map_err(|e| ToolFailure::domain("loc_pack_incomplete", e))?;
+    Ok(json!({
+        "workspace": id,
+        "out_dir": out_dir,
+        "manifest": manifest,
+    }))
+}
+
+fn loc_coverage(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (id, ws) = loc_load(store, &map)?;
+    let ratio = match map.get("overflow_ratio") {
+        None => crate::loc::DEFAULT_OVERFLOW_RATIO,
+        Some(v) => v
+            .as_f64()
+            .ok_or_else(|| ToolFailure::params("overflow_ratio must be a number"))?,
+    };
+    let mut out = crate::loc::coverage(&ws, ratio);
+    out["workspace"] = json!(id);
+    Ok(out)
 }
 
 // ---------- dispatch ----------
@@ -3355,9 +4411,26 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
     };
     strict_object(arguments, &contract.allowed())?;
     match name {
-        // group 21: translation intake (staged) — spool scan,
-        // no decide() gate: refusals ride in the report value.
-        "localization_intake_scan" => localization_intake_scan(store, arguments),
+        // group 21: localization
+        "loc_open" => loc_open(store, arguments),
+        "loc_intake_scan" => loc_intake_scan(store, arguments),
+
+        "loc_intake_cue" => loc_intake_cue(store, arguments),
+        "loc_census" => loc_census(store, arguments),
+        "loc_inventory_import" => loc_inventory_import(store, arguments),
+        "loc_inventory" => loc_inventory(store, arguments),
+        "loc_glossary_set" => loc_glossary_set(store, arguments),
+        "loc_glossary_check" => loc_glossary_check(store, arguments),
+        "loc_translate_job" => loc_translate_job(store, arguments),
+        "loc_job_status" => loc_job_status(store, arguments),
+        "loc_job_result" => loc_job_result(store, arguments),
+        "loc_translation_set" => loc_translation_set(store, arguments),
+        "loc_translations_import" => loc_translations_import(store, arguments),
+        "loc_ocr_image" => loc_ocr_image(store, arguments),
+        "loc_image_pipeline_job" => loc_image_pipeline_job(store, arguments),
+        "loc_artifact_register" => loc_artifact_register(store, arguments),
+        "loc_pack_xunity" => loc_pack_xunity(store, arguments),
+        "loc_coverage" => loc_coverage(store, arguments),
         // group 18: game-system pattern evaluators (AGW P3-3) —
         // read-only, pure, no decide() gate, no store state.
         "photo_score_submission" => crate::systems::photo_score_submission(arguments),

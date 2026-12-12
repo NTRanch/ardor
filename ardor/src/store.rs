@@ -272,6 +272,122 @@ impl Store {
         Ok(())
     }
 
+    // ---------- localization workspaces + task store ----------
+    // Group 21 state, following the accounts precedent: JSON
+    // documents in the server home, written atomically
+    // (write-temp-then-rename). Workspaces live under
+    // `localization/<id>.json`; the Tasks store is the single
+    // `tasks.json` document; the engines config is the
+    // operator-owned `loc-engines.json`, read fresh per call.
+
+    fn loc_dir(&self) -> PathBuf {
+        self.root.join("localization")
+    }
+
+    /// Load one localization workspace document by id.
+    pub fn load_loc_workspace(&self, id: &str) -> Result<Value, StoreError> {
+        let path = self.loc_dir().join(format!("{id}.json"));
+        if !path.is_file() {
+            return Err(StoreError {
+                code: "loc_workspace_not_found",
+                message: format!("no localization workspace named {id}"),
+            });
+        }
+        let text = fs::read_to_string(&path)
+            .map_err(|e| io_error(&format!("cannot read {}", path.display()), e))?;
+        let parsed: Value = serde_json::from_str(&text).map_err(|e| StoreError {
+            code: "corrupt_state",
+            message: format!("{} is not valid JSON: {e}", path.display()),
+        })?;
+        if !parsed.is_object() {
+            return Err(StoreError {
+                code: "corrupt_state",
+                message: format!("{} must hold a JSON object", path.display()),
+            });
+        }
+        Ok(parsed)
+    }
+
+    /// Persist one localization workspace document atomically.
+    pub fn save_loc_workspace(&self, workspace: &Value) -> Result<(), StoreError> {
+        let Some(id) = workspace.get("id").and_then(Value::as_str) else {
+            return Err(StoreError {
+                code: "corrupt_state",
+                message: "localization workspace has no 'id'".to_string(),
+            });
+        };
+        let dir = self.loc_dir();
+        fs::create_dir_all(&dir).map_err(|e| io_error("cannot create localization dir", e))?;
+        let text = serde_json::to_string_pretty(workspace).expect("values serialize");
+        let tmp = dir.join(format!(".{id}.json.tmp"));
+        let target = dir.join(format!("{id}.json"));
+        fs::write(&tmp, format!("{text}\n"))
+            .map_err(|e| io_error(&format!("cannot write {}", tmp.display()), e))?;
+        fs::rename(&tmp, &target)
+            .map_err(|e| io_error(&format!("cannot replace {}", target.display()), e))?;
+        Ok(())
+    }
+
+    /// Ids of all localization workspaces present, sorted.
+    pub fn list_loc_workspaces(&self) -> Vec<String> {
+        let mut ids = Vec::new();
+        if let Ok(entries) = fs::read_dir(self.loc_dir()) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_file()
+                    && path.extension().is_some_and(|e| e == "json")
+                    && let Some(stem) = path.file_stem().and_then(|n| n.to_str())
+                {
+                    ids.push(stem.to_string());
+                }
+            }
+        }
+        ids.sort();
+        ids
+    }
+
+    /// The raw text of the operator's engines config
+    /// (`loc-engines.json` in the server home), or None when no
+    /// config exists — every engine unconfigured. Parsing and
+    /// the http(s) fence live in `loc::parse_engines`.
+    pub fn load_loc_engines_text(&self) -> Result<Option<String>, StoreError> {
+        let path = self.root.join("loc-engines.json");
+        if !path.is_file() {
+            return Ok(None);
+        }
+        let text = fs::read_to_string(&path)
+            .map_err(|e| io_error(&format!("cannot read {}", path.display()), e))?;
+        Ok(Some(text))
+    }
+
+    /// Load the persisted Tasks store (`tasks.json`); an absent
+    /// document is an empty store.
+    pub fn load_task_store(&self) -> Result<crate::tasks::Store, StoreError> {
+        let path = self.root.join("tasks.json");
+        if !path.is_file() {
+            return Ok(crate::tasks::Store::new());
+        }
+        let text = fs::read_to_string(&path)
+            .map_err(|e| io_error(&format!("cannot read {}", path.display()), e))?;
+        let parsed: Value = serde_json::from_str(&text).map_err(|e| StoreError {
+            code: "corrupt_state",
+            message: format!("{} is not valid JSON: {e}", path.display()),
+        })?;
+        Ok(crate::tasks::Store::from_json(&parsed))
+    }
+
+    /// Persist the Tasks store atomically.
+    pub fn save_task_store(&self, tasks: &crate::tasks::Store) -> Result<(), StoreError> {
+        let text = serde_json::to_string_pretty(&tasks.to_json()).expect("values serialize");
+        let tmp = self.root.join(".tasks.json.tmp");
+        let target = self.root.join("tasks.json");
+        fs::write(&tmp, format!("{text}\n"))
+            .map_err(|e| io_error(&format!("cannot write {}", tmp.display()), e))?;
+        fs::rename(&tmp, &target)
+            .map_err(|e| io_error(&format!("cannot replace {}", target.display()), e))?;
+        Ok(())
+    }
+
     /// Fresh document set for a new project (everything empty
     /// except what the caller fills in before the first save).
     pub fn blank_state(slug: &str) -> ProjectState {

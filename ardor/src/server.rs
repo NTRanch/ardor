@@ -418,7 +418,7 @@ mod tests {
         let mut store = crate::tasks::Store::new();
         let id = store.create("loc_translate_job");
         let view = serde_json::to_value(detailed_task(&store.get(&id).unwrap())).unwrap();
-        assert_eq!(view["taskId"], "task-1");
+        assert_eq!(view["taskId"], json!(id), "the projection carries the minted id");
         assert_eq!(view["status"], "working");
         assert_eq!(view["pollIntervalMs"], 250);
         store

@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/yew-web-app-core", "crates/yew-web-app-surface"]
+resolver = "2"

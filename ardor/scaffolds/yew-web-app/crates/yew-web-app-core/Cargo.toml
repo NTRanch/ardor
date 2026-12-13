@@ -1,0 +1,8 @@
+[package]
+name = "yew-web-app-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free core for the Yew web-app template: a bounded, validated in-memory item store"
+
+[dependencies]

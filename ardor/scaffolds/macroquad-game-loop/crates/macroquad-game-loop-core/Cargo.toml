@@ -1,0 +1,8 @@
+[package]
+name = "macroquad-game-loop-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free domain core for the macroquad game-loop template: a validated, bounded sprite store with the per-frame step transition and typed errors. No game framework (or any) dependency — enforced by the template grep gate."
+
+[dependencies]

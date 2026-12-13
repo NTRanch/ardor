@@ -1,0 +1,17 @@
+[package]
+name = "macroquad-game-loop-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "macroquad surface for the game-loop template: the only crate that depends on macroquad. Owns the #[macroquad::main] entry, window_conf, the frame loop and all draw calls; the per-frame transition is factored as GameApp::step_frame delegating to the framework-free core, which the headless step tests drive (window creation is the named headless limit)."
+
+# Census of record: CENSUS.md row 22 — macroquad 0.4.16, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "0.4.16").
+# No optional features (macroquad 0.4.16 has 6 flags, 0 default;
+# default enables nothing): the game loop needs no audio/log/serde
+# surface. See the local-macroquad docs digest, feature graph.
+# System prerequisite: the surface links miniquad's native backends
+# (X11/GL class libraries on Linux).
+[dependencies]
+macroquad = "=0.4.16"
+macroquad-game-loop-core = { path = "../macroquad-game-loop-core" }

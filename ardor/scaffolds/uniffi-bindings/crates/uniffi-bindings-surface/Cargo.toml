@@ -1,0 +1,31 @@
+[package]
+name = "uniffi-bindings-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "UniFFI surface for the bindings template: the only crate that depends on uniffi. Exposes the framework-free core store across the FFI boundary via the documented proc-macro route and generates foreign-language bindings with uniffi-bindgen (library mode)."
+
+# The surface builds as a cdylib for library-mode binding generation
+# (the proc-macro route's documented requirement) and as an rlib so
+# the workspace's own tests link it directly.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# The documented single-crate bindgen binary: its main calls
+# uniffi::uniffi_bindgen_main(). Run it with the generation command
+# in the scaffold README.
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+# Census of record: CENSUS.md row 18 — UniFFI 0.33.0, licence MPL-2.0
+# (crates.io "max_stable_version": "0.33.0"). Estate posture:
+# dependency-only — no UniFFI source is copied or vendored.
+# Feature set chosen against the digest's feature graph: default
+# features (cargo-metadata + macro-scaffolding) plus `cli`, so the
+# in-crate uniffi-bindgen binary above always builds; `build` is not
+# enabled (no UDL, no build.rs) and `tokio` is not enabled (the
+# exported API is synchronous).
+[dependencies]
+uniffi = { version = "=0.33.0", features = ["cli"] }
+uniffi-bindings-core = { path = "../uniffi-bindings-core" }

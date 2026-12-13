@@ -1,0 +1,8 @@
+# uniffi-bindings — UniFFI bindings in the estate core/surface shape.
+# Census of record: CENSUS.md row 18 — UniFFI 0.33.0, licence MPL-2.0
+# (crates.io "max_stable_version": "0.33.0"). Estate posture:
+# dependency-only — this workspace depends on the published `uniffi`
+# crate; no UniFFI source is copied or vendored.
+[workspace]
+members = ["crates/uniffi-bindings-core", "crates/uniffi-bindings-surface"]
+resolver = "2"

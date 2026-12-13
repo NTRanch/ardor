@@ -1,0 +1,24 @@
+[package]
+name = "tauri-desktop-app-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Tauri surface for the desktop-app template: the only crate that depends on the framework; follows the documented src-tauri app shape and exposes the framework-free core store through Tauri commands, exercised headlessly via tauri::test."
+
+# Census citation: framework tauri 2.13.1, licence Apache-2.0 OR MIT —
+# CENSUS.md row 13 (~/workspace/rust-framework-templates-20261212/CENSUS.md;
+# version quoted from the crates.io API field
+# "max_stable_version": "2.13.1", licence from the 2.13.1 version
+# object's "license": "Apache-2.0 OR MIT"). Companion tauri-build
+# 2.8.1 (crates.io API, same method, 2026-12-13).
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+tauri = "=2.13.1"
+tauri-desktop-app-core = { path = "../tauri-desktop-app-core" }
+
+[build-dependencies]
+tauri-build = "=2.8.1"
+
+[dev-dependencies]
+serde_json = "=1.0.157"
+tauri = { version = "=2.13.1", features = ["test"] }

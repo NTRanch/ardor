@@ -1,0 +1,25 @@
+# Census citation: Loco, crate `loco-rs`, version of record 1.4.0,
+# licence "Apache-2.0" — CENSUS.md row 8
+# (~/workspace/rust-framework-templates-20261212/CENSUS.md, crates.io API).
+[package]
+name = "loco-web-service-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Loco surface for the web-service template: the Hooks impl, controllers, config, and CLI binary over the framework-free core."
+
+[dependencies]
+# Loco's default features pull with-db (SeaORM + sqlx), auth, mailers
+# and generators; this DB-free service selects only what it uses.
+loco-rs = { version = "=1.4.0", default-features = false, features = ["cli", "cache_inmem"] }
+loco-web-service-core = { path = "../loco-web-service-core" }
+async-trait = "=0.1.92"
+serde = { version = "=1.0.230", features = ["derive"] }
+tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread"] }
+
+[dev-dependencies]
+# The documented request-test route (loco.rs/docs/how-to/request-tests):
+# the `testing` feature in dev-dependencies only, never in [dependencies].
+loco-rs = { version = "=1.4.0", default-features = false, features = ["testing"] }
+serde_json = "=1.0.157"
+serial_test = "=4.0.1"

@@ -1,0 +1,15 @@
+# Loco development environment. DB-free: no database section.
+logger:
+  enable: true
+  level: debug
+  format: compact
+
+server:
+  port: 5150
+  host: 127.0.0.1
+
+# No queue backend in this DB-free template: workers run in-process
+# (loco-rs WorkerMode::ForegroundBlocking). The default
+# BackgroundQueue mode refuses to boot without a queue section.
+workers:
+  mode: ForegroundBlocking

@@ -1,0 +1,16 @@
+# Loco test environment (booted by the request tests through
+# loco_rs::testing::request). DB-free: no database section.
+logger:
+  enable: false
+  level: error
+  format: compact
+
+server:
+  port: 5150
+  host: 127.0.0.1
+
+# No queue backend in this DB-free template: workers run in-process
+# (loco-rs WorkerMode::ForegroundBlocking). The default
+# BackgroundQueue mode refuses to boot without a queue section.
+workers:
+  mode: ForegroundBlocking

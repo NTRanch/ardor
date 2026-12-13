@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/loco-web-service-core", "crates/loco-web-service-surface"]
+resolver = "2"

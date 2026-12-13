@@ -1,0 +1,6 @@
+# bevy-game-scene — Bevy game scene in the estate core/surface shape.
+# Census of record: CENSUS.md row 21 — bevy 0.20.1, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "0.20.1").
+[workspace]
+members = ["crates/bevy-game-scene-core", "crates/bevy-game-scene-surface"]
+resolver = "2"

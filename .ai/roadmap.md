@@ -102,5 +102,6 @@ Curated 2026-10-28 (D-313 Phase 0 — NTRanch four → 1.0 program): canonical t
   - evidence: 1 verify commands, all exit 0 at 2026-10-29T05:37:43Z
 
 ## Phase 7 — Post-1.0 maker machinery
-- [~] R-701 Cyclops-adapted convex-block blockout crate (ardor-blockout): convex-block model, boolean merge/subtract/intersect, grid + vertex snapping, command-stack edits, blockout data format + standalone reader
+- [x] R-701 Cyclops-adapted convex-block blockout crate (ardor-blockout): convex-block model, boolean merge/subtract/intersect, grid + vertex snapping, command-stack edits, blockout data format + standalone reader
   - verify: cd ardor && cargo test -p ardor-blockout
+  - evidence: 1 verify commands, all exit 0 at 2026-12-13T01:10:56Z

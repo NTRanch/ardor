@@ -1,0 +1,17 @@
+[package]
+name = "yew-web-app-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Yew surface for the web-app template: renders the core item store as a page, SSR-tested headlessly"
+
+[dependencies]
+# Version of record: yew 0.23.0 — CENSUS.md row 11 (crates.io API,
+# "max_stable_version": "0.23.0", "license": "MIT OR Apache-2.0").
+# Feature set chosen against the digest's feature graph: `ssr` gates
+# ServerRenderer, the documented headless render route.
+yew = { version = "=0.23.0", features = ["ssr"] }
+# Companion of record: tokio 1.54.2 (crates.io API max_stable_version,
+# re-derived 2026-12-12) — the runtime for the async SSR render call.
+tokio = { version = "=1.54.2", features = ["macros", "rt"] }
+yew-web-app-core = { path = "../yew-web-app-core" }

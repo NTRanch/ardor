@@ -1,0 +1,21 @@
+[package]
+name = "warp-web-service-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Warp surface for the web-service template: the only crate that depends on warp. Composes the routes as Filters over the framework-free core store and serves them on tokio."
+
+# Census of record: CENSUS.md row 7 — Warp 0.4.4, licence MIT
+# (crates.io "max_stable_version": "0.4.4"). Warp 0.4.4 enables no
+# features by default: "server" provides warp::serve, "test" provides
+# the warp::test headless test route.
+[dependencies]
+warp = { version = "=0.4.4", features = ["server", "test"] }
+# Companion of record: tokio, warp's runtime — pinned at its current
+# stable per its crates.io record (tokio 1.54.2, MIT, 2026-12-11).
+tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread"] }
+# Wire DTO serialization, surface-only (crates.io records:
+# serde 1.0.230, serde_json 1.0.157, both MIT OR Apache-2.0).
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+warp-web-service-core = { path = "../warp-web-service-core" }

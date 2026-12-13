@@ -1,0 +1,6 @@
+# warp-web-service — Warp web service in the estate core/surface shape.
+# Census of record: CENSUS.md row 7 — Warp 0.4.4, licence MIT
+# (crates.io "max_stable_version": "0.4.4").
+[workspace]
+members = ["crates/warp-web-service-core", "crates/warp-web-service-surface"]
+resolver = "2"

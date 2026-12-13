@@ -1,0 +1,6 @@
+# egui-desktop-app — egui desktop app in the estate core/surface shape.
+# Census of record: CENSUS.md row 14 — egui 0.38.0, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "0.38.0").
+[workspace]
+members = ["crates/egui-desktop-app-core", "crates/egui-desktop-app-surface"]
+resolver = "2"

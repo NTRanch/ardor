@@ -1,0 +1,20 @@
+[package]
+name = "egui-desktop-app-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "egui surface for the desktop-app template: the only crate that depends on egui. Owns the DesktopApp type (an eframe::App implementation) presenting the framework-free core store's items in a central panel, exercised headlessly via Context::run_ui."
+
+# Census of record: CENSUS.md row 14 — egui 0.38.0, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "0.38.0").
+# egui is pinned directly (the template's pin of record) and also
+# arrives through the companion pin eframe = "=0.38.0" (crates.io:
+# eframe 0.38.0, MIT OR Apache-2.0), whose default features are kept
+# — eframe enables egui's default_fonts, which text layout needs.
+# No egui feature is selected directly: egui 0.38.0 has 15 feature
+# flags, 0 on by default. See the local-egui docs digest, feature
+# graph.
+[dependencies]
+egui = "=0.38.0"
+eframe = "=0.38.0"
+egui-desktop-app-core = { path = "../egui-desktop-app-core" }

@@ -1,0 +1,6 @@
+# sycamore-web-app — Sycamore web app in the estate core/surface shape.
+# Census of record: CENSUS.md row 12 — Sycamore 0.9.4, licence MIT
+# (crates.io "max_stable_version": "0.9.4").
+[workspace]
+members = ["crates/sycamore-web-app-core", "crates/sycamore-web-app-surface"]
+resolver = "2"

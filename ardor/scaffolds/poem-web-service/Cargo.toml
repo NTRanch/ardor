@@ -1,0 +1,7 @@
+# poem-web-service — a Poem web service in the estate core/surface
+# shape (framework-free core, Poem surface).
+# Census of record: CENSUS.md row 5 — Poem 3.1.12, licence
+# MIT OR Apache-2.0 (crates.io API, quoted in CENSUS.md).
+[workspace]
+members = ["crates/poem-web-service-core", "crates/poem-web-service-surface"]
+resolver = "2"

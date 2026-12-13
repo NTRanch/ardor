@@ -1,0 +1,7 @@
+# Build output
+/target
+/result
+**/*.rs.bk
+
+# Theodolite/bacon-ls producer output (regenerate with bacon --headless -j bacon-ls)
+.bacon-locations

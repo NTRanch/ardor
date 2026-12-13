@@ -1,0 +1,18 @@
+[package]
+name = "clap-cli-tool-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "clap surface for the cli-tool template: the only crate that depends on clap. Owns the Cli type (a clap Parser with a Subcommand enum: list / add) delegating every operation to the framework-free core store, exercised headlessly in-process via try_parse_from."
+
+# Census of record: CENSUS.md row 19 — clap 4.6.10, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "4.6.10").
+# Feature set chosen against the docs.rs feature graph for 4.6.10
+# (20 flags, 6 default: std, color, help, usage, suggestions,
+# error-context): default features plus `derive`, which gates the
+# Parser/Args/Subcommand/ValueEnum derives. No other feature is
+# selected — `env` and `cargo` stay off (see the local-clap docs
+# digest, feature graph).
+[dependencies]
+clap = { version = "=4.6.10", features = ["derive"] }
+clap-cli-tool-core = { path = "../clap-cli-tool-core" }

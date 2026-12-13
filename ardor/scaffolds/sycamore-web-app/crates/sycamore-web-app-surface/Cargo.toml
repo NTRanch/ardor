@@ -1,0 +1,15 @@
+[package]
+name = "sycamore-web-app-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Sycamore surface for the web-app template: the only crate that depends on sycamore. Owns the component tree that renders the framework-free core store's items as a page, exercised headlessly via render_to_string SSR."
+
+# Census of record: CENSUS.md row 12 — Sycamore 0.9.4, licence MIT
+# (crates.io "max_stable_version": "0.9.4"). Default features only
+# (web + wasm-bindgen-interning): the web backend selects SSR on
+# non-wasm targets, so the headless test route needs no optional
+# feature. See the local-sycamore docs digest, feature graph.
+[dependencies]
+sycamore = "=0.9.4"
+sycamore-web-app-core = { path = "../sycamore-web-app-core" }

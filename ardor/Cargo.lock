@@ -98,6 +98,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ardor-blockout"
+version = "0.1.0"
+
+[[package]]
 name = "ardor-tui"
 version = "0.3.0"
 dependencies = [

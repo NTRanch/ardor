@@ -1,0 +1,12 @@
+[package]
+name = "ardor-blockout"
+version = "0.1.0"
+edition = "2024"
+description = "Convex-block level blockout for ardor: convex volumes, half-space booleans, grid/vertex snapping, command-stack editing, and the ardor-blockout/1 data format. Clean-room adaptation of the Cyclops Level Builder design (MIT, Mark McKay)."
+license = "Apache-2.0"
+
+[dependencies]
+
+[[bin]]
+name = "blockout-read"
+path = "src/bin/blockout-read.rs"

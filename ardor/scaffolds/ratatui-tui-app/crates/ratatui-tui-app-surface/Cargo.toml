@@ -1,0 +1,20 @@
+[package]
+name = "ratatui-tui-app-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "ratatui surface for the tui-app template: the only crate that depends on ratatui. Owns the TuiApp type holding the framework-free core store, rendered as a widget tree (list + status bar) over a terminal backend, exercised headlessly via the TestBackend."
+
+# Census of record: CENSUS.md row 20 — ratatui 0.30.2, licence
+# MIT (crates.io "max_stable_version": "0.30.2").
+# The surface keeps ratatui's default features (docs.rs/ratatui
+# 0.30.2 features page: 21 flags, 7 on by default — default =
+# crossterm + underline-color + macros + layout-cache, plus std,
+# all-widgets, widget-calendar). The default crossterm backend
+# selects crossterm_0_29; event handling in main.rs uses the
+# crossterm re-export that backend provides. No optional feature
+# (serde, palette, termion, termina, termwiz, unstable-*) is
+# selected. See the local-ratatui docs digest, feature graph.
+[dependencies]
+ratatui = "=0.30.2"
+ratatui-tui-app-core = { path = "../ratatui-tui-app-core" }

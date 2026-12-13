@@ -1,0 +1,16 @@
+[package]
+name = "dioxus-web-app-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Dioxus surface for the web-app template: the only crate that depends on the framework; renders the framework-free core store as a Dioxus page, exercised headlessly via dioxus-ssr."
+
+# Census citation: framework dioxus 0.7.10, licence MIT OR Apache-2.0 —
+# CENSUS.md row 10 (~/workspace/rust-framework-templates-20261212/CENSUS.md;
+# version quoted from the crates.io API field
+# "max_stable_version": "0.7.10", licence from the 0.7.10 version
+# object's "license": "MIT OR Apache-2.0").
+[dependencies]
+dioxus = { version = "=0.7.10", features = ["third-party-renderer"] }
+dioxus-ssr = "=0.7.10"
+dioxus-web-app-core = { path = "../dioxus-web-app-core" }

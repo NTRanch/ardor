@@ -1,0 +1,11 @@
+[package]
+name = "salvo-web-service-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Salvo surface for the web-service template: the only crate that depends on Salvo. Census of record: CENSUS.md row 6 (~/workspace/rust-framework-templates-20261212/CENSUS.md) — Salvo 1.3.0, crates.io max_stable_version \"1.3.0\", licence \"Apache-2.0\"."
+
+[dependencies]
+salvo = "=1.3.0"
+salvo-web-service-core = { path = "../salvo-web-service-core" }
+tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread"] }

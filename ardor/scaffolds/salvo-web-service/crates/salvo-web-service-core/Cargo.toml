@@ -1,0 +1,8 @@
+[package]
+name = "salvo-web-service-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free domain core for the Salvo web-service template: a validated, bounded in-memory item store. No Salvo (or any web framework) dependency — enforced by the template grep gate."
+
+[dependencies]

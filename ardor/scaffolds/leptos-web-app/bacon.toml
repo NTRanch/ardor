@@ -1,0 +1,2 @@
+[jobs.check]
+command = ["cargo", "check", "--locked", "--all-targets"]

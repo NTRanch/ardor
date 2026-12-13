@@ -1,0 +1,8 @@
+[package]
+name = "loco-web-service-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free core of the Loco web-service template: a validated, bounded in-memory item store / domain service."
+
+[dependencies]

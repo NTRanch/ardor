@@ -1,0 +1,14 @@
+[package]
+name = "leptos-web-app-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Leptos surface for the web-app template: the only crate that depends on the framework; renders the framework-free core store as a Leptos component tree, exercised headlessly via SSR to_html."
+
+# Census citation: framework leptos 0.8.23, licence MIT — CENSUS.md row 9
+# (~/workspace/rust-framework-templates-20261212/CENSUS.md; version quoted
+# from the crates.io API field "max_stable_version": "0.8.23", licence
+# from the 0.8.23 version object's "license": "MIT").
+[dependencies]
+leptos = { version = "=0.8.23", features = ["ssr"] }
+leptos-web-app-core = { path = "../leptos-web-app-core" }

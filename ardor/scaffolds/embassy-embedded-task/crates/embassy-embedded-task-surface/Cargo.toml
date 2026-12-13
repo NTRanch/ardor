@@ -1,0 +1,26 @@
+[package]
+name = "embassy-embedded-task-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Embassy surface for the embedded-task template: the only crate that depends on Embassy. Owns the Executor bootstrap and the #[task] producer/consumer pair driving the framework-free core store over embassy-sync statics, exercised headlessly on the executor's std platform."
+
+# Census of record: CENSUS.md row 24 — embassy-executor 0.10.0,
+# licence MIT OR Apache-2.0 (crates.io "max_stable_version": "0.10.0").
+# Host route of record: features platform-std + executor-thread
+# (0.10.0 has no arch-* feature; see the local-embassy docs digest,
+# feature graph). Companion pins, each from its own crates.io record:
+# embassy-sync = "=0.9.0" (MIT OR Apache-2.0, 2026-12-07) and
+# embassy-time = "=0.5.2" (MIT OR Apache-2.0, 2026-12-07) with the
+# std time driver (feature "std"). critical-section = "=1.2.0"
+# (MIT OR Apache-2.0, crates.io record 2024-10-16) with feature
+# "std": the CriticalSectionRawMutex statics need a critical-section
+# implementation, and on the host that is critical-section's own
+# std implementation — without it the link fails with undefined
+# _critical_section_1_0_acquire/_release (build gate run 2).
+[dependencies]
+embassy-executor = { version = "=0.10.0", features = ["platform-std", "executor-thread"] }
+embassy-sync = "=0.9.0"
+embassy-time = { version = "=0.5.2", features = ["std"] }
+critical-section = { version = "=1.2.0", features = ["std"] }
+embassy-embedded-task-core = { path = "../embassy-embedded-task-core" }

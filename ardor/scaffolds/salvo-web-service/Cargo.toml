@@ -1,0 +1,6 @@
+# Salvo web service — estate template workspace (core/surface split).
+# Census of record: ~/workspace/rust-framework-templates-20261212/CENSUS.md
+# row 6 — Salvo 1.3.0, licence Apache-2.0 (crates.io API).
+[workspace]
+members = ["crates/salvo-web-service-core", "crates/salvo-web-service-surface"]
+resolver = "2"

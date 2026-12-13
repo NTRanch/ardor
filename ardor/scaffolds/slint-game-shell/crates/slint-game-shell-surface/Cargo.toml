@@ -1,0 +1,14 @@
+[package]
+name = "slint-game-shell-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Slint surface for the game shell template: the only crate that depends on Slint. Census of record: CENSUS.md row 1 (~/workspace/rust-framework-templates-20261212/CENSUS.md) — Slint 1.19.1, crates.io max_stable_version \"1.19.1\", licence \"GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0\"; estate relies on LicenseRef-Slint-Royalty-free-2.0."
+build = "build.rs"
+
+[dependencies]
+slint = "=1.19.1"
+slint-game-shell-core = { path = "../slint-game-shell-core" }
+
+[build-dependencies]
+slint-build = "=1.19.1"

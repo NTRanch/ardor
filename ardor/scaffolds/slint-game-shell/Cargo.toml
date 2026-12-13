@@ -1,0 +1,8 @@
+# Slint game shell — estate template workspace (core/surface split).
+# Census of record: ~/workspace/rust-framework-templates-20261212/CENSUS.md
+# row 1 — Slint 1.19.1, licence GPL-3.0-only OR
+# LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
+# (estate relies on LicenseRef-Slint-Royalty-free-2.0).
+[workspace]
+members = ["crates/slint-game-shell-core", "crates/slint-game-shell-surface"]
+resolver = "2"

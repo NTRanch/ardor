@@ -1,0 +1,50 @@
+// Slint game shell window — the estate game face, minimal form.
+// Root properties are the core -> surface direction (set from Rust via
+// the generated set_<name> accessors); callbacks are the surface ->
+// core direction (handled in Rust via the generated on_<name>).
+import { Button, VerticalBox } from "std-widgets.slint";
+
+export component AppWindow inherits Window {
+    title: "Slint Game Shell";
+    preferred-width: 420px;
+    preferred-height: 260px;
+
+    in-out property <string> phase-label: "title";
+    in-out property <int> tick-count: 0;
+    in-out property <int> score: 0;
+
+    callback start-requested;
+    callback pause-requested;
+    callback tick-step;
+    callback finish-requested;
+    callback reset-requested;
+
+    VerticalBox {
+        Text {
+            text: "Phase: " + root.phase-label;
+        }
+        Text {
+            text: "Ticks: " + root.tick-count + "  Score: " + root.score;
+        }
+        Button {
+            text: "Start / Resume";
+            clicked => { root.start-requested(); }
+        }
+        Button {
+            text: "Pause";
+            clicked => { root.pause-requested(); }
+        }
+        Button {
+            text: "Tick";
+            clicked => { root.tick-step(); }
+        }
+        Button {
+            text: "Finish";
+            clicked => { root.finish-requested(); }
+        }
+        Button {
+            text: "Reset";
+            clicked => { root.reset-requested(); }
+        }
+    }
+}

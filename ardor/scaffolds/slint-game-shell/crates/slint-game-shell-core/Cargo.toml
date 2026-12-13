@@ -1,0 +1,8 @@
+[package]
+name = "slint-game-shell-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free deterministic game-state core for the Slint game shell template: a bounded fixed-step state machine. No Slint (or any UI framework) dependency — enforced by the template grep gate."
+
+[dependencies]

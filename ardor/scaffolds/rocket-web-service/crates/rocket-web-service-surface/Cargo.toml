@@ -1,0 +1,13 @@
+# Census citation: Rocket, crate `rocket`, version of record 0.5.4,
+# licence "MIT OR Apache-2.0" — CENSUS.md row 4
+# (~/workspace/rust-framework-templates-20261212/CENSUS.md, crates.io API).
+[package]
+name = "rocket-web-service-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Rocket surface for the web-service template: builder, managed state, and route handlers over the framework-free core."
+
+[dependencies]
+rocket = "=0.5.4"
+rocket-web-service-core = { path = "../rocket-web-service-core" }

@@ -1,0 +1,10 @@
+[package]
+name = "fyrox-game-scene-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Fyrox surface for the game-scene template: a Scene whose node graph mirrors the core store, plus a plugin-shaped SceneController implementing the Plugin trait. Pins fyrox =1.0.1 (CENSUS.md row 23, licence MIT)."
+
+[dependencies]
+fyrox = "=1.0.1"
+fyrox-game-scene-core = { path = "../fyrox-game-scene-core" }

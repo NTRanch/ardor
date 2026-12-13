@@ -1,0 +1,32 @@
+[package]
+name = "rtic-embedded-task-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "RTIC surface for the embedded-task template: the only crate that depends on rtic. Owns the #[rtic::app] application for the book's lm3s6965 device class, sharing the framework-free core store as an RTIC resource between producer/consumer tasks, plus the host-testable task-logic helpers."
+build = "build.rs"
+
+# Census of record: CENSUS.md row 25 — RTIC 2.4.0, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "2.4.0").
+# Feature graph (docs.rs/crate/rtic/2.4.0/features): 8 flags, 0 on
+# by default — the backend selectors thumbv6/thumbv7/thumbv8base/
+# thumbv8main and four riscv backends. This surface selects exactly
+# one backend, thumbv7-backend, for its Cortex-M3 target. See the
+# local-rtic docs digest, feature graph.
+[dependencies]
+rtic-embedded-task-core = { path = "../rtic-embedded-task-core" }
+
+# Target-only: the RTIC backend, the PAC, and the runtime exist
+# only on the embedded target, so host builds/tests of the
+# workspace never pull them. Companion versions are the current
+# stable versions from their crates.io API records (quoted in the
+# local-rtic docs digest): lm3s6965 0.2.0, cortex-m 0.7.10,
+# cortex-m-rt 0.7.7, cortex-m-semihosting 0.6.0,
+# panic-semihosting 0.7.0 — all MIT OR Apache-2.0.
+[target.'cfg(all(target_arch = "arm", target_os = "none"))'.dependencies]
+rtic = { version = "=2.4.0", features = ["thumbv7-backend"] }
+lm3s6965 = "=0.2.0"
+cortex-m = { version = "=0.7.10", features = ["critical-section-single-core"] }
+cortex-m-rt = { version = "=0.7.7", features = ["device"] }
+cortex-m-semihosting = "=0.6.0"
+panic-semihosting = "=0.7.0"

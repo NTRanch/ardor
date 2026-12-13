@@ -1,0 +1,4 @@
+# Embedded target linker flag: cortex-m-rt's link.x includes the
+# memory.x that the surface crate's build.rs places in OUT_DIR.
+[target.thumbv7m-none-eabi]
+rustflags = ["-C", "link-arg=-Tlink.x"]

@@ -1,0 +1,22 @@
+[package]
+name = "iced-desktop-app-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Iced surface for the desktop-app template: the only crate that depends on iced. Owns the application state wrapping the framework-free core store, the Message enum, and the new/update/view triplet wired through the documented iced::application builder, exercised headlessly by driving update directly and through the documented iced_test Simulator."
+
+# Census of record: CENSUS.md row 15 — Iced 0.14.0, licence MIT
+# (crates.io "max_stable_version": "0.14.0"). Default features only
+# (crisp, linux-theme-detection, thread-pool, tiny-skia, wayland,
+# web-colors, wgpu, x11): no optional feature gates any API this
+# surface uses, and the headless tests start no renderer. See the
+# local-iced docs digest, feature graph.
+[dependencies]
+iced = "=0.14.0"
+iced-desktop-app-core = { path = "../iced-desktop-app-core" }
+
+# The documented headless test route (docs.iced.rs/iced_test):
+# iced_test 0.14.0, licence MIT (crates.io API record), released
+# 2025-12-07 alongside iced 0.14.0. Dev-only: no test code ships.
+[dev-dependencies]
+iced_test = "=0.14.0"

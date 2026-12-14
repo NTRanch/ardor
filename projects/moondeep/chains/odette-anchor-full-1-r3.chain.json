@@ -1,0 +1,62 @@
+{
+  "chain_format": "keeper-chain 1.0 (manual-intake form; ARDOR-GAP-1)",
+  "asset_id": "moondeep/odette-anchor-full-1-r3",
+  "record_id": "moondeep/chains/a-odette-anchor/odette-anchor-full-1-r3",
+  "game": "moondeep",
+  "kind": "anchor-candidate",
+  "chain_id": "a-odette-anchor",
+  "round": 3,
+  "derives_from": "odette-anchor-bust-2.chain.json / odette-anchor-full-1.chain.json (round-1 admitted anchors) + Owner canon 2026-11-26 21:45 (H cup; skin-tight) and 22:01 PT outfit ruling (warrior-monk religious cloth supersedes gown; garters; micro thong; matte register fix)",
+  "canon_references": [
+    {
+      "ref": "moondeep/canon/odette-identity",
+      "sha256": null,
+      "note": "identity record in this tree (canon/odette-identity.json), incl. Owner rulings 2026-11-26: admitted anchors (21:45) + outfit canon 22:01 PT (H cup firm, covered but shape-readable; WARRIOR-MONK religious cloth superseding the gown, Owner refinement same minute; garters; micro thong beneath; matte cloth register)"
+    },
+    {
+      "ref": "odette-anchor-bust-2.png (round-1, ADMITTED anchor)",
+      "sha256": "3c1e7b16ef63c7a7d52d895b2a5902b2f5458e8e445a9a513a2c768204ca8a9d",
+      "verdict": "admitted-identity-anchor"
+    },
+    {
+      "ref": "odette-anchor-full-1.png (round-1, ADMITTED anchor)",
+      "sha256": "71435a2d1e9da311cce7bc6d721d02f3a2e33fb1549d6e7a028e1376a042200a",
+      "verdict": "admitted-identity-anchor"
+    }
+  ],
+  "prompt_pair": {
+    "positive": "masterpiece, best quality, amazing quality, very aesthetic, 1girl, solo, long hair, purple hair, violet eyes, white feather hair ornament, gold jewelry, purple gemstone earrings, huge breasts, firm breasts, covered breasts, warrior monk outfit, religious garb, fitted tabard, surplice panels, burgundy and cream matte cloth, woven fabric, embroidered trim, reinforced seams, rope belt, sash, prayer beads, rosary, wrapped forearms, skin tight top, form-fitting cloth, high side slit, garter belt, garter straps on thighs, stockings, cloth leg wraps, micro thong visible at hip through side slit, full body, standing, hand on hip, confident pose, shrine courtyard, warm sunlight, painterly",
+    "negative": "lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry, loose dress, baggy clothes, flat chest, small breasts, sagging breasts, latex, vinyl, glossy fabric, shiny clothes, leather outfit, nun habit, veil, wimple, bare breasts, cleavage cutout, transparent clothes, long dress, flowing gown"
+  },
+  "checkpoint": {
+    "name": "waiIllustriousSDXL_v170.safetensors",
+    "sha256": "f116b0c78ff441467b0cdc8f1936e1ed18ea31e9997c7b132b1b8db533f0bd04",
+    "role": "generator of record (D-1525)"
+  },
+  "sampler": {
+    "name": "euler_ancestral",
+    "scheduler": "normal",
+    "steps": 28,
+    "cfg": 6.0,
+    "width": 1024,
+    "height": 1280
+  },
+  "seed": 2026112692,
+  "conditioning_models": [],
+  "generation_route": "torogao-gen seat (127.0.0.1:8192), job job-10, 2026-11-26",
+  "session_record": {
+    "state": "manual-intake",
+    "format": null,
+    "note": "ARDOR-GAP-3: seat emits renders, not torogao-scene-record/1 records"
+  },
+  "finish_operations": [],
+  "final_file": {
+    "file": "odette-anchor-full-1-r3.png",
+    "sha256": "97af27153b70fb9a080e8037ad63eb25896601985b86cbff1ab171163929735a",
+    "bytes": 1929580
+  },
+  "verdict": "candidate",
+  "ruling_source": "none — keeper is the Owner's eye on a D-629 verdict pack; agent inspection notes in the staging round-3 RECORD.md",
+  "inspection_note": "Garters + thong land clearly, matte cured; front fully open (thong frontal, not a reveal edge), rust-red/white miko palette, trailing train — superseded in practice by r3b corrective.",
+  "hf_backup": "see staging round-3 RECORD.md — target NiceThoughtsRanch/ntranch-game-assets moondeep/ardor-candidates-20261126/round-3/"
+}

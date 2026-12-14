@@ -1,0 +1,63 @@
+{
+ "chain_format": "keeper-chain 1.0 (manual-intake form; ARDOR-GAP-1)",
+ "asset_id": "moondeep/odette-anchor-bust-2-r4d2",
+ "record_id": "moondeep/chains/a-odette-anchor/odette-anchor-bust-2-r4d2",
+ "game": "moondeep",
+ "kind": "anchor-candidate",
+ "chain_id": "a-odette-anchor",
+ "round": "4-corrective",
+ "derives_from": "odette-anchor-bust-2-r4b.chain.json — Edit 1 (outfit) attempt 2: coverage + veil fix on attempt 1",
+ "canon_references": [
+  {
+   "ref": "moondeep/canon/odette-identity",
+   "sha256": null,
+   "note": "identity record in this tree (canon/odette-identity.json), incl. Owner rulings 2026-11-26: admitted anchors (21:45), outfit canon (22:01, struck 23:03), physique + thong silhouette (22:20), breast shape + nipple silhouette (23:01, commit a63a511), outfit supersession black-and-white nun warrior-monk / no cape / no bra / desire rationale / legs (23:03, commit d08a6bb), feather ornament REMOVED (23:28, commit 8dd24f8)"
+  },
+  {
+   "ref": "odette-anchor-bust-2.png (round-1, ADMITTED anchor)",
+   "sha256": "3c1e7b16ef63c7a7d52d895b2a5902b2f5458e8e445a9a513a2c768204ca8a9d",
+   "verdict": "admitted-identity-anchor"
+  },
+  {
+   "ref": "odette-anchor-full-1.png (round-1, ADMITTED anchor)",
+   "sha256": "71435a2d1e9da311cce7bc6d721d02f3a2e33fb1549d6e7a028e1376a042200a",
+   "verdict": "admitted-identity-anchor"
+  }
+ ],
+ "prompt_pair": {
+  "positive": "masterpiece, best quality, amazing quality, very aesthetic, 1girl, solo, very long hair, hair reaching waist, purple hair, side braid, violet eyes, white feather hair ornament with gold clasp, purple gemstone hair ornament, gold jewelry, purple gemstone earrings, athletic build, toned body, lean muscle, defined shoulders, huge breasts, firm breasts, fully covered breasts, bust fully covered by opaque cloth, closed front top, warrior monk outfit, religious garb, nun outfit, black and white habit, white headband, black tabard, white surplice panel, black and white matte cloth, woven fabric, embroidered trim, reinforced seams, fitted surplice panels, rope belt, sash, rosary with cross pendant, wooden prayer beads, wrapped forearms, gold bracers, skin tight top, form-fitting cloth, no bra under top, braless, upper body, three-quarter view, torso turned to the side, body angled away, head turned toward viewer, looking at viewer, proud expression, chin raised, confident, hand on hip, warm lighting, candlelight, painterly",
+  "negative": "lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry, loose dress, baggy clothes, flat chest, small breasts, sagging breasts, latex, vinyl, glossy fabric, shiny clothes, glossy skin, shiny skin, leather outfit, veil, wimple, bare breasts, cleavage cutout, transparent clothes, see-through clothes, long dress, flowing gown, miko, shrine maiden, white robe, open front, exposed underwear, visible underwear, visible thong, thong, panties, long train, trailing cloth, clasped hands, soft body, chubby, plump, skinny, frail body, weak build, front view, facing forward, straight-on view, symmetrical composition, symmetrical pose, bodybuilder, bulky muscles, huge muscles, massive arms, short hair, medium hair, bob cut, cape, cloak, hooded cloak, mantle, capelet, shawl, burgundy clothes, red clothes, cream clothes, bra, brassiere, bra strap, sideboob, underboob, side cutout, open sides, exposed breast, breast slip, head veil, long veil"
+ },
+ "checkpoint": {
+  "name": "waiIllustriousSDXL_v170.safetensors",
+  "sha256": "f116b0c78ff441467b0cdc8f1936e1ed18ea31e9997c7b132b1b8db533f0bd04",
+  "role": "generator of record (D-1525)"
+ },
+ "sampler": {
+  "name": "euler_ancestral",
+  "scheduler": "normal",
+  "steps": 28,
+  "cfg": 6.0,
+  "width": 1024,
+  "height": 1024
+ },
+ "seed": 2026112706,
+ "conditioning_models": [],
+ "generation_route": "torogao-gen seat (127.0.0.1:8192), job job-7, 2026-11-26",
+ "session_record": {
+  "state": "manual-intake",
+  "format": null,
+  "note": "ARDOR-GAP-3: seat emits renders, not torogao-scene-record/1 records"
+ },
+ "finish_operations": [],
+ "final_file": {
+  "file": "odette-anchor-bust-2-r4d2.png",
+  "sha256": "8a8626f17b6346eaa43da6d1e61b41ef09e4f65b42d4c77222fb9b5ea338430f",
+  "bytes": 1523563
+ },
+ "verdict": "candidate",
+ "chain_status": "edit-keeper (Edit 1)",
+ "ruling_source": "Owner rulings 2026-11-26 23:01 PT (breast shape), 23:03 PT (outfit supersession), 23:27 PT (Umbra branch opened), 23:28 PT (feather removal) — keeper/admission remains the Owner eye on a D-629 verdict pack",
+ "inspection_note": "Outfit keeper of Edit 1: black-and-white balance best of the outfit attempts (white collar panel, white wraps + gold bracers both arms, cross pendant, rope belt), face + proud read held. Standing defects carried: side cutout at the braid side, veil fall behind the shoulders, slight fabric sheen, three-quarter softer (more frontal).",
+ "hf_backup": "see staging round-4 CORRECTIVE.md — target NiceThoughtsRanch/ntranch-game-assets moondeep/ardor-candidates-20261126/round-4/"
+}

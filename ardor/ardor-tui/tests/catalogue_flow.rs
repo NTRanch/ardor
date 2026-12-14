@@ -50,7 +50,14 @@ const FACETS: &str = r#"{
 }"#;
 
 fn app_with_catalogue() -> (App<FakeFacade>, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("ardor-cat-test-{}", std::process::id()));
+    // One directory per call, not per process: the tests in this
+    // binary run in parallel threads of one process, and a shared
+    // pid-keyed directory let one test's cleanup delete another's
+    // catalogue mid-run (reproduced 2026-12-13: 2 of 3 parallel
+    // runs failed, serial always passed).
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("ardor-cat-test-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
     let manifest = dir.join("catalogue.json");
     let facets = dir.join("facets.json");
@@ -105,12 +112,13 @@ fn browse_filter_detail_select_emit_flow() {
     // The composed selection survives in the browser state and
     // restores into a fresh app over the same catalogue.
     let state = execute_line(&mut app, "catstate");
-    let (mut app2, _dir2) = app_with_catalogue();
+    let (mut app2, dir2) = app_with_catalogue();
     let out = execute_line(&mut app2, &format!("catrestore {}", state[0]));
     assert!(out[0].contains("restored"), "{out:?}");
     let config = execute_line(&mut app2, "config");
     assert!(config[0].contains("ardor-build-config/1"), "{config:?}");
     let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(dir2);
 }
 
 #[test]

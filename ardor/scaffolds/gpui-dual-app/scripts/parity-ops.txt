@@ -1,0 +1,17 @@
+# Parity operations of record for the gpui-dual-app template.
+# Every token below must be exercised by BOTH surfaces'
+# tests/parity.rs batteries (checked mechanically by
+# check-parity.sh), and every surface operation must exist in
+# BOTH surfaces' src/lib.rs with the same name. One token per
+# line; '#' starts a comment.
+# Core behaviour set (gpui-dual-app-core):
+insert
+get
+list
+remove
+len_items
+# Surface factored operations (identical on both surfaces):
+set_draft
+add_draft
+remove_by_id
+status_text

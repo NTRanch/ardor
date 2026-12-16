@@ -11,6 +11,7 @@ pub mod channels;
 pub mod checks2d;
 pub mod clipverify;
 pub mod colour;
+pub mod config;
 pub mod contracts;
 pub mod convgraph;
 pub mod faces;

@@ -278,8 +278,9 @@ fn run_capture(scratch: &Scratch, mut cmd: Command, timeout: u64, what: &str) ->
 }
 
 /// Resolve the Blender binary: explicit argument, then
-/// $ARDOR_BLENDER, then the official-build cache (the two-build
-/// rule: the Arch build segfaults on IK), then PATH (flagged).
+/// $ARDOR_BLENDER, then the config file's `blender`, then the
+/// official-build cache (the two-build rule: the Arch build
+/// segfaults on IK), then PATH (flagged).
 fn resolve_blender(arg: &Option<String>) -> (String, &'static str) {
     if let Some(bin) = arg {
         return (bin.clone(), "argument");
@@ -288,6 +289,11 @@ fn resolve_blender(arg: &Option<String>) -> (String, &'static str) {
         && !bin.is_empty()
     {
         return (bin, "env:ARDOR_BLENDER");
+    }
+    if let Some(bin) = crate::config::cached().blender.as_deref()
+        && !bin.is_empty()
+    {
+        return (bin.to_string(), "config:ardor.toml");
     }
     if let Some(home) = std::env::var_os("HOME") {
         let cache = Path::new(&home).join(".cache/azoth/blender-official");
@@ -338,7 +344,11 @@ fn run_python(
     timeout: u64,
     what: &str,
 ) -> R<String> {
-    let python = std::env::var("ARDOR_PYTHON3").unwrap_or_else(|_| "python3".to_string());
+    let python = std::env::var("ARDOR_PYTHON3")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| crate::config::cached().python3.clone())
+        .unwrap_or_else(|| "python3".to_string());
     let mut cmd = Command::new(python);
     cmd.arg(script).args(args);
     run_capture(scratch, cmd, timeout, what)

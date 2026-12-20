@@ -1,0 +1,19 @@
+# Census citation (ANATOMY (d)): framework Actix, crate of record
+# `actix-web`, version of record 4.23.0, licence "MIT OR Apache-2.0"
+# — CENSUS.md row 3 (crates.io API, quoted):
+# ~/workspace/rust-framework-templates-20261212/CENSUS.md
+# Companion pins, each cited to its crates.io record in the skill's
+# references/docs-digest.md (section 8): serde 1.0.230,
+# serde_json 1.0.157 (crates.io max_stable_version at lane date).
+[package]
+name = "actix-web-service-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Actix Web surface for the web-service template: the only crate that depends on actix-web; owns the App, handlers, extractors, shared state, and the core-error to HTTP-status mapping."
+
+[dependencies]
+actix-web = "=4.23.0"
+actix-web-service-core = { path = "../actix-web-service-core" }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"

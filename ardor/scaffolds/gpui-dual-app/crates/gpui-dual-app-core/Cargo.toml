@@ -1,0 +1,8 @@
+[package]
+name = "gpui-dual-app-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free domain core for the gpui dual-app template: a validated, bounded in-memory item store with typed errors. No UI framework (or any) dependency — enforced by the template grep gate. Both surfaces (GPUI desktop, ratatui TUI) drive this same core."
+
+[dependencies]

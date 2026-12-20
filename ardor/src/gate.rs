@@ -178,6 +178,116 @@ pub enum Op {
     UpsertSystem {
         system: Value,
     },
+    UpsertConversationGraph {
+        graph_id: String,
+        channel: String,
+        document: Value,
+    },
+    RegisterSceneCommand {
+        command: Value,
+    },
+    DeclareConditionalDialogue {
+        dialogue: Value,
+    },
+    UpsertTimetable {
+        timetable: Value,
+    },
+    DeclareStatBlock {
+        stat_block: Value,
+    },
+    UpsertSchedule {
+        schedule: Value,
+    },
+    DeclareMinigame {
+        minigame: Value,
+    },
+    DeclareThresholdEvents {
+        threshold_events: Value,
+    },
+    DeclareRunConfig {
+        run_config: Value,
+    },
+    DeclareWaveTable {
+        wave_table: Value,
+    },
+    DeclareCardOffer {
+        card_offer: Value,
+    },
+    DeclareTextTable {
+        text_table: Value,
+    },
+    DeclareCardTable {
+        card_table: Value,
+    },
+    DeclareChapterHand {
+        chapter_hand: Value,
+    },
+    DeclareUnlockGate {
+        unlock_gate: Value,
+    },
+    DeclareGallery {
+        gallery: Value,
+    },
+    DeclareUnlockChain {
+        unlock_chain: Value,
+    },
+    DeclareAgeGate {
+        age_gate: Value,
+    },
+    DeclareStageGate {
+        stage_gate: Value,
+    },
+    DeclareDifficultyTable {
+        difficulty_table: Value,
+    },
+    DeclareSkillTable {
+        skill_table: Value,
+    },
+    DeclareComboTable {
+        combo_table: Value,
+    },
+    DeclareEffectTable {
+        effect_table: Value,
+    },
+    DeclareBattleTable {
+        battle_table: Value,
+    },
+    DeclareBuffTable {
+        buff_table: Value,
+    },
+    DeclareEnemyTable {
+        enemy_table: Value,
+    },
+    DeclareClientGenerator {
+        client_generator: Value,
+    },
+    DeclareSettlement {
+        settlement: Value,
+    },
+    DeclareSceneTable {
+        scene_table: Value,
+    },
+    DeclareDeductionBoard {
+        deduction_board: Value,
+    },
+    DeclareGaugeGame {
+        gauge_game: Value,
+    },
+    DeclareTimeline {
+        timeline: Value,
+    },
+    DeclareSkillTree {
+        skill_tree: Value,
+    },
+    UpsertQuest {
+        quest: Value,
+    },
+    DeclareStageSequence {
+        stage_sequence: Value,
+    },
+    BindReactionItem {
+        reaction_item: Value,
+    },
 }
 
 /// Which documents an approved operation changes (for the store's
@@ -211,9 +321,12 @@ fn changed_docs(op: &Op) -> Vec<&'static str> {
             "story",
             "systems",
         ],
-        Op::DeclareFlag { .. } | Op::UpsertDialogue { .. } | Op::UpsertScene { .. } => {
-            vec!["graph"]
-        }
+        Op::DeclareFlag { .. }
+        | Op::UpsertDialogue { .. }
+        | Op::UpsertScene { .. }
+        | Op::UpsertConversationGraph { .. }
+        | Op::RegisterSceneCommand { .. }
+        | Op::DeclareConditionalDialogue { .. } => vec!["graph"],
         Op::PrepareHandoff { .. } => vec!["releases"],
         Op::RecordAssetHandoff { .. } | Op::RegisterAsset { .. } => vec!["assets"],
         Op::RegisterPortrait { .. } => vec!["assets", "portraits"],
@@ -228,7 +341,40 @@ fn changed_docs(op: &Op) -> Vec<&'static str> {
         Op::UpdateProjectMeta { .. } => vec!["project"],
         Op::UpsertArc { .. } => vec!["story"],
         Op::UpsertLevel { .. } => vec!["levels"],
-        Op::UpsertSystem { .. } => vec!["systems"],
+        Op::UpsertSystem { .. }
+        | Op::UpsertTimetable { .. }
+        | Op::DeclareStatBlock { .. }
+        | Op::UpsertSchedule { .. }
+        | Op::DeclareMinigame { .. }
+        | Op::DeclareThresholdEvents { .. }
+        | Op::DeclareRunConfig { .. }
+        | Op::DeclareWaveTable { .. }
+        | Op::DeclareCardOffer { .. }
+        | Op::DeclareTextTable { .. }
+        | Op::DeclareCardTable { .. }
+        | Op::DeclareChapterHand { .. }
+        | Op::DeclareUnlockGate { .. }
+        | Op::DeclareGallery { .. }
+        | Op::DeclareUnlockChain { .. }
+        | Op::DeclareAgeGate { .. }
+        | Op::DeclareStageGate { .. }
+        | Op::DeclareDifficultyTable { .. }
+        | Op::DeclareSkillTable { .. }
+        | Op::DeclareComboTable { .. }
+        | Op::DeclareEffectTable { .. }
+        | Op::DeclareBattleTable { .. }
+        | Op::DeclareBuffTable { .. }
+        | Op::DeclareEnemyTable { .. }
+        | Op::DeclareClientGenerator { .. }
+        | Op::DeclareSettlement { .. }
+        | Op::DeclareSceneTable { .. }
+        | Op::DeclareDeductionBoard { .. }
+        | Op::DeclareGaugeGame { .. } => vec!["systems"],
+        Op::DeclareTimeline { .. }
+        | Op::DeclareSkillTree { .. }
+        | Op::UpsertQuest { .. }
+        | Op::DeclareStageSequence { .. } => vec!["story"],
+        Op::BindReactionItem { .. } => vec!["cast"],
     }
 }
 
@@ -516,6 +662,175 @@ pub fn decide(state: &ProjectState, accounts: &Value, op: &Op) -> Result<(), Ref
                 return Err(refuse_safety_gating(&surface));
             }
             check_prerequisites(state, system)
+        }
+        Op::UpsertConversationGraph {
+            channel, document, ..
+        } => {
+            // The bundled spec validator judges the document
+            // before any write: same CG-* codes, same pinned
+            // order as the spec's reference validator; the first
+            // refusal is the refusal.
+            if let Some(first) = crate::convgraph::validate(document).into_iter().next() {
+                return Err(Refusal::new(first.code, first.detail));
+            }
+            let doc_channel = str_field(document, "channel").unwrap_or("");
+            if doc_channel != channel {
+                return Err(Refusal::new(
+                    "channel_mismatch",
+                    format!(
+                        "channel argument '{channel}' does not agree with the document's channel '{doc_channel}'"
+                    ),
+                ));
+            }
+            Ok(())
+        }
+        Op::RegisterSceneCommand { command } => {
+            let id = str_field(command, "id").unwrap_or("");
+            if let Some(existing) = find_by_id(state.doc("graph"), "scene_commands", id)
+                && crate::model::canonical(existing) != crate::model::canonical(command)
+            {
+                return Err(Refusal::new(
+                    "scene_command_conflict",
+                    format!(
+                        "scene command '{id}' is already registered with a different shape;                          re-registering the identical command is a no-op, a changed shape is refused"
+                    ),
+                ));
+            }
+            Ok(())
+        }
+        Op::DeclareConditionalDialogue { dialogue } => {
+            let character = str_field(dialogue, "character").unwrap_or("");
+            if !character_exists(state, character) {
+                return Err(Refusal::new(
+                    "unknown_character",
+                    format!("conditional dialogue for unknown character '{character}'"),
+                ));
+            }
+            let declared: Vec<&str> = arr(dialogue, "state_kinds")
+                .iter()
+                .filter_map(Value::as_str)
+                .collect();
+            for entry in arr(dialogue, "entries") {
+                let kind = str_field(entry, "state_kind").unwrap_or("");
+                if !declared.contains(&kind) {
+                    return Err(Refusal::new(
+                        "undeclared_state_kind",
+                        format!(
+                            "entry names state kind '{kind}', which is not in this declaration's declared state_kinds"
+                        ),
+                    ));
+                }
+                if let Some(rc) = entry.get("repeat_count").and_then(Value::as_i64)
+                    && rc < -1
+                {
+                    return Err(Refusal::new(
+                        "repeat_count_out_of_range",
+                        format!("repeat_count must be >= -1 (-1 = repeatable), got {rc}"),
+                    ));
+                }
+                if let Some(p) = entry.get("probability").and_then(Value::as_f64)
+                    && !(p > 0.0 && p <= 1.0)
+                {
+                    return Err(Refusal::new(
+                        "probability_out_of_range",
+                        format!("probability must be in (0, 1], got {p}"),
+                    ));
+                }
+            }
+            Ok(())
+        }
+        Op::UpsertTimetable { timetable } => {
+            crate::tables::decide(state, "timetable", timetable)
+        }
+        Op::DeclareStatBlock { stat_block } => {
+            crate::tables::decide(state, "stat_block", stat_block)
+        }
+        Op::UpsertSchedule { schedule } => {
+            crate::tables::decide(state, "schedule", schedule)
+        }
+        Op::DeclareMinigame { minigame } => {
+            crate::tables::decide(state, "minigame", minigame)
+        }
+        Op::DeclareThresholdEvents { threshold_events } => {
+            crate::tables::decide(state, "threshold_events", threshold_events)
+        }
+        Op::DeclareRunConfig { run_config } => {
+            crate::tables::decide(state, "run_config", run_config)
+        }
+        Op::DeclareWaveTable { wave_table } => {
+            crate::tables::decide(state, "wave_table", wave_table)
+        }
+        Op::DeclareCardOffer { card_offer } => {
+            crate::tables::decide(state, "card_offer", card_offer)
+        }
+        Op::DeclareTextTable { text_table } => {
+            crate::tables::decide(state, "text_table", text_table)
+        }
+        Op::DeclareCardTable { card_table } => {
+            crate::tables::decide(state, "card_table", card_table)
+        }
+        Op::DeclareChapterHand { chapter_hand } => {
+            crate::tables::decide(state, "chapter_hand", chapter_hand)
+        }
+        Op::DeclareUnlockGate { unlock_gate } => {
+            crate::gates::decide(state, "unlock_gate", unlock_gate)
+        }
+        Op::DeclareGallery { gallery } => crate::gates::decide(state, "gallery", gallery),
+        Op::DeclareUnlockChain { unlock_chain } => {
+            crate::gates::decide(state, "unlock_chain", unlock_chain)
+        }
+        Op::DeclareAgeGate { age_gate } => crate::gates::decide(state, "age_gate", age_gate),
+        Op::DeclareStageGate { stage_gate } => {
+            crate::gates::decide(state, "stage_gate", stage_gate)
+        }
+        Op::DeclareDifficultyTable { difficulty_table } => {
+            crate::faces::decide(state, "difficulty_table", difficulty_table)
+        }
+        Op::DeclareSkillTable { skill_table } => {
+            crate::faces::decide(state, "skill_table", skill_table)
+        }
+        Op::DeclareComboTable { combo_table } => {
+            crate::faces::decide(state, "combo_table", combo_table)
+        }
+        Op::DeclareEffectTable { effect_table } => {
+            crate::faces::decide(state, "effect_table", effect_table)
+        }
+        Op::DeclareBattleTable { battle_table } => {
+            crate::faces::decide(state, "battle_table", battle_table)
+        }
+        Op::DeclareBuffTable { buff_table } => {
+            crate::faces::decide(state, "buff_table", buff_table)
+        }
+        Op::DeclareEnemyTable { enemy_table } => {
+            crate::faces::decide(state, "enemy_table", enemy_table)
+        }
+        Op::DeclareClientGenerator { client_generator } => {
+            crate::faces::decide(state, "client_generator", client_generator)
+        }
+        Op::DeclareSettlement { settlement } => {
+            crate::faces::decide(state, "settlement", settlement)
+        }
+        Op::DeclareSceneTable { scene_table } => {
+            crate::faces::decide(state, "scene_table", scene_table)
+        }
+        Op::DeclareDeductionBoard { deduction_board } => {
+            crate::faces::decide(state, "deduction_board", deduction_board)
+        }
+        Op::DeclareGaugeGame { gauge_game } => {
+            crate::faces::decide(state, "gauge_game", gauge_game)
+        }
+        Op::DeclareTimeline { timeline } => {
+            crate::faces::decide(state, "timeline", timeline)
+        }
+        Op::DeclareSkillTree { skill_tree } => {
+            crate::faces::decide(state, "skill_tree", skill_tree)
+        }
+        Op::UpsertQuest { quest } => crate::faces::decide(state, "quest", quest),
+        Op::DeclareStageSequence { stage_sequence } => {
+            crate::faces::decide(state, "stage_sequence", stage_sequence)
+        }
+        Op::BindReactionItem { reaction_item } => {
+            crate::faces::decide(state, "reaction_item", reaction_item)
         }
         Op::SetReactionProfile {
             character_id,
@@ -1018,6 +1333,122 @@ pub fn apply(state: &mut ProjectState, op: Op) -> Vec<&'static str> {
                 Some(slot) => *slot = system,
                 None => crate::model::arr_mut(doc, "systems").push(system),
             }
+        }
+        Op::UpsertConversationGraph {
+            graph_id,
+            channel,
+            document,
+        } => {
+            let entry = json!({"id": graph_id, "channel": channel, "document": document});
+            let id = entry["id"].as_str().unwrap_or("").to_string();
+            let doc = state.doc_mut("graph");
+            match crate::model::find_by_id_mut(doc, "conversation_graphs", &id) {
+                Some(slot) => *slot = entry,
+                None => crate::model::arr_mut(doc, "conversation_graphs").push(entry),
+            }
+        }
+        Op::RegisterSceneCommand { command } => {
+            let id = str_field(&command, "id").unwrap_or("").to_string();
+            let doc = state.doc_mut("graph");
+            match crate::model::find_by_id_mut(doc, "scene_commands", &id) {
+                Some(slot) => *slot = command,
+                None => crate::model::arr_mut(doc, "scene_commands").push(command),
+            }
+        }
+        Op::DeclareConditionalDialogue { dialogue } => {
+            let id = str_field(&dialogue, "id").unwrap_or("").to_string();
+            let doc = state.doc_mut("graph");
+            match crate::model::find_by_id_mut(doc, "conditional_dialogues", &id) {
+                Some(slot) => *slot = dialogue,
+                None => crate::model::arr_mut(doc, "conditional_dialogues").push(dialogue),
+            }
+        }
+        Op::UpsertTimetable { timetable } => {
+            crate::tables::apply(state, "timetable", timetable)
+        }
+        Op::DeclareStatBlock { stat_block } => {
+            crate::tables::apply(state, "stat_block", stat_block)
+        }
+        Op::UpsertSchedule { schedule } => crate::tables::apply(state, "schedule", schedule),
+        Op::DeclareMinigame { minigame } => {
+            crate::tables::apply(state, "minigame", minigame)
+        }
+        Op::DeclareThresholdEvents { threshold_events } => {
+            crate::tables::apply(state, "threshold_events", threshold_events)
+        }
+        Op::DeclareRunConfig { run_config } => {
+            crate::tables::apply(state, "run_config", run_config)
+        }
+        Op::DeclareWaveTable { wave_table } => {
+            crate::tables::apply(state, "wave_table", wave_table)
+        }
+        Op::DeclareCardOffer { card_offer } => {
+            crate::tables::apply(state, "card_offer", card_offer)
+        }
+        Op::DeclareTextTable { text_table } => {
+            crate::tables::apply(state, "text_table", text_table)
+        }
+        Op::DeclareCardTable { card_table } => {
+            crate::tables::apply(state, "card_table", card_table)
+        }
+        Op::DeclareChapterHand { chapter_hand } => {
+            crate::tables::apply(state, "chapter_hand", chapter_hand)
+        }
+        Op::DeclareUnlockGate { unlock_gate } => {
+            crate::gates::apply(state, "unlock_gate", unlock_gate)
+        }
+        Op::DeclareGallery { gallery } => crate::gates::apply(state, "gallery", gallery),
+        Op::DeclareUnlockChain { unlock_chain } => {
+            crate::gates::apply(state, "unlock_chain", unlock_chain)
+        }
+        Op::DeclareAgeGate { age_gate } => crate::gates::apply(state, "age_gate", age_gate),
+        Op::DeclareStageGate { stage_gate } => {
+            crate::gates::apply(state, "stage_gate", stage_gate)
+        }
+        Op::DeclareDifficultyTable { difficulty_table } => {
+            crate::faces::apply(state, "difficulty_table", difficulty_table)
+        }
+        Op::DeclareSkillTable { skill_table } => {
+            crate::faces::apply(state, "skill_table", skill_table)
+        }
+        Op::DeclareComboTable { combo_table } => {
+            crate::faces::apply(state, "combo_table", combo_table)
+        }
+        Op::DeclareEffectTable { effect_table } => {
+            crate::faces::apply(state, "effect_table", effect_table)
+        }
+        Op::DeclareBattleTable { battle_table } => {
+            crate::faces::apply(state, "battle_table", battle_table)
+        }
+        Op::DeclareBuffTable { buff_table } => crate::faces::apply(state, "buff_table", buff_table),
+        Op::DeclareEnemyTable { enemy_table } => {
+            crate::faces::apply(state, "enemy_table", enemy_table)
+        }
+        Op::DeclareClientGenerator { client_generator } => {
+            crate::faces::apply(state, "client_generator", client_generator)
+        }
+        Op::DeclareSettlement { settlement } => {
+            crate::faces::apply(state, "settlement", settlement)
+        }
+        Op::DeclareSceneTable { scene_table } => {
+            crate::faces::apply(state, "scene_table", scene_table)
+        }
+        Op::DeclareDeductionBoard { deduction_board } => {
+            crate::faces::apply(state, "deduction_board", deduction_board)
+        }
+        Op::DeclareGaugeGame { gauge_game } => {
+            crate::faces::apply(state, "gauge_game", gauge_game)
+        }
+        Op::DeclareTimeline { timeline } => crate::faces::apply(state, "timeline", timeline),
+        Op::DeclareSkillTree { skill_tree } => {
+            crate::faces::apply(state, "skill_tree", skill_tree)
+        }
+        Op::UpsertQuest { quest } => crate::faces::apply(state, "quest", quest),
+        Op::DeclareStageSequence { stage_sequence } => {
+            crate::faces::apply(state, "stage_sequence", stage_sequence)
+        }
+        Op::BindReactionItem { reaction_item } => {
+            crate::faces::apply(state, "reaction_item", reaction_item)
         }
         Op::SetReactionProfile {
             character_id,

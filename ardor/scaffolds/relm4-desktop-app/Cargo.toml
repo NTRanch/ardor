@@ -1,0 +1,6 @@
+# relm4-desktop-app — Relm4 desktop app in the estate core/surface shape.
+# Census of record: CENSUS.md row 17 — Relm4 0.11.0, licence
+# Apache-2.0 OR MIT (crates.io "max_stable_version": "0.11.0").
+[workspace]
+members = ["crates/relm4-desktop-app-core", "crates/relm4-desktop-app-surface"]
+resolver = "2"

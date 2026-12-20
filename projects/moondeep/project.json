@@ -1,0 +1,28 @@
+{
+  "project_id": "moondeep",
+  "title": "MoonDeep",
+  "lane": "NTRanch",
+  "kind": "game",
+  "commission": {
+    "role": "Ardor is MoonDeep's authoring front-end",
+    "ruled_by": "Owner",
+    "date": "2026-11-26",
+    "record": "MoonDeep repo docs/ardor-commission.md @ pax/moondeep-slint-design-20261126"
+  },
+  "shells": ["moondeep-slint (Android-first)", "moondeep-app (Bevy, desktop)"],
+  "core": "moondeep-core (engine-free, authoritative)",
+  "governing_specs": [
+    "docs/art-bible-hoteltales-grammar.md",
+    "docs/design-contracts.md",
+    "docs/slint-android-architecture.md"
+  ],
+  "cast": ["odette", "odile"],
+  "tool_group_map": {
+    "project_scaffolding": "this record (group 1)",
+    "cast_and_canon": "canon/ (group 2)",
+    "asset_routing_and_provenance": "pipelines/ + chains/ (group 7, Pipeline 4)",
+    "playtest_and_qa": "not yet commissioned for MoonDeep",
+    "release_handoff": "not yet commissioned for MoonDeep"
+  },
+  "known_gaps": ["ARDOR-GAP-1 keeper-chain tools unbuilt (Stage 4); chains held as canonical-JSON records by file"]
+}

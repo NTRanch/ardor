@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tauri Desktop App</title>
+  </head>
+  <body>
+    <main>
+      <h1>Items</h1>
+      <ul id="items"></ul>
+      <form id="add-form">
+        <input id="name" type="text" placeholder="Item name" />
+        <button type="submit">Add</button>
+      </form>
+      <p id="error"></p>
+    </main>
+    <script>
+      const invoke = window.__TAURI__.core.invoke;
+
+      async function refresh() {
+        const items = await invoke("list_items");
+        const list = document.getElementById("items");
+        list.innerHTML = "";
+        for (const item of items) {
+          const li = document.createElement("li");
+          li.textContent = item.name;
+          list.appendChild(li);
+        }
+      }
+
+      document.getElementById("add-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const input = document.getElementById("name");
+        const error = document.getElementById("error");
+        try {
+          await invoke("add_item", { name: input.value });
+          input.value = "";
+          error.textContent = "";
+          await refresh();
+        } catch (message) {
+          error.textContent = String(message);
+        }
+      });
+
+      refresh();
+    </script>
+  </body>
+</html>

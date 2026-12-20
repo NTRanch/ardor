@@ -1,0 +1,8 @@
+[package]
+name = "bevy-game-scene-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free domain core for the Bevy game-scene template: a validated, bounded in-memory item store with typed errors. No game-engine (or any) dependency — enforced by the template grep gate."
+
+[dependencies]

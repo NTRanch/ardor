@@ -4,18 +4,24 @@
 //! library. The `ardor` binary is a thin shell over this crate.
 
 pub mod accounts;
+pub mod app;
 pub mod canon;
 pub mod chains;
 pub mod channels;
 pub mod checks2d;
 pub mod clipverify;
 pub mod colour;
+pub mod config;
 pub mod contracts;
+pub mod convgraph;
+pub mod faces;
 pub mod fill;
 pub mod gate;
+pub mod gates;
 pub mod genesis;
 pub mod guard;
 pub mod loc;
+pub mod localization_intake;
 pub mod model;
 pub mod playtest;
 pub mod pngcodec;
@@ -27,9 +33,11 @@ pub mod rig;
 pub mod scene_record;
 pub mod scenebuild;
 pub mod server;
+pub mod session;
 pub mod sheet;
 pub mod store;
 pub mod systems;
+pub mod tables;
 pub mod tasks;
 pub mod text;
 pub mod tools;

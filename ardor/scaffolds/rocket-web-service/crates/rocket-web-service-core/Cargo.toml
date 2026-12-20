@@ -1,0 +1,8 @@
+[package]
+name = "rocket-web-service-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free domain core for the Rocket web-service template: a validated, bounded in-memory item store."
+
+[dependencies]

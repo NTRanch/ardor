@@ -1,0 +1,20 @@
+[package]
+name = "axum-web-service-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Axum surface for the web-service template: the only crate that depends on the framework; binds the framework-free core store to HTTP routes."
+
+# Census citation: framework axum 0.8.9, licence MIT — CENSUS.md row 2
+# (~/workspace/rust-framework-templates-20261212/CENSUS.md; version quoted
+# from the crates.io API field "max_stable_version": "0.8.9", licence
+# from the 0.8.9 version object's "license": "MIT").
+[dependencies]
+axum = "=0.8.9"
+axum-web-service-core = { path = "../axum-web-service-core" }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread", "net"] }
+
+[dev-dependencies]
+tower = { version = "=0.5.3", features = ["util"] }

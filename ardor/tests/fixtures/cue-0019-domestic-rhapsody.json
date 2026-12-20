@@ -1,0 +1,34 @@
+{
+ "archive_bytes": 734003200,
+ "census": {
+  "extracted_bytes": 1503238553,
+  "extracted_files": 4211,
+  "proof_artefact": "/home/phaedrus/.local/share/ntranch-game-re/domestic-rhapsody/sibling-proof.json",
+  "screen_run": "screen-20261211",
+  "screen_verdict": "SCREEN PASS; sibling-identity proof OK; S3 CLEARED: all sexually involved participants are instructors, established 18 or over by the work's own evidence."
+ },
+ "cue_id": "7dbf971f8e47ec72c5e0ff4563f9b6b99ee3aa585b29ac7473d95037359e5080",
+ "declaration_sha256": "00ea8b69e53f4cab9fc42943720141e124398041c3f2eb2ac1ce98294778b35b",
+ "emitted_by": "fathom-intake cue (fixture)",
+ "emitted_unix": 1765500000,
+ "engine": {
+  "evidence": [
+   "globalgamemanagers head carries version 2020.3.45f1",
+   "Domestic_Rhapsody_Data/Managed present"
+  ],
+  "name": "unity",
+  "runtime_class": "mono",
+  "variant": "unity",
+  "version": "2020.3.45f1"
+ },
+ "format": "fathom-translation-cue/1",
+ "game_dir": "/home/phaedrus/.local/share/ntranch-game-re/domestic-rhapsody",
+ "manifest": {
+  "line": 19,
+  "path": "/home/phaedrus/.local/share/ntranch-game-re/manifest.jsonl"
+ },
+ "s3_status": "CLEARED",
+ "s3_text": "S3 CLEARED: all sexually involved participants are instructors, established 18 or over by the work's own evidence.",
+ "slug": "domestic-rhapsody",
+ "source_archive": "/home/phaedrus/.local/share/ntranch-game-re/archives/domestic-rhapsody.zip"
+}

@@ -1,0 +1,6 @@
+# macroquad-game-loop — macroquad game loop in the estate core/surface shape.
+# Census of record: CENSUS.md row 22 — macroquad 0.4.16, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "0.4.16").
+[workspace]
+members = ["crates/macroquad-game-loop-core", "crates/macroquad-game-loop-surface"]
+resolver = "2"

@@ -98,7 +98,7 @@ impl Store {
         })
     }
 
-    /// The server home this store is rooted at.
+    /// The server home this store was opened at.
     pub fn root(&self) -> &Path {
         &self.root
     }

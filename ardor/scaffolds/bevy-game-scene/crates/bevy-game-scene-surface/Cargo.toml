@@ -1,0 +1,19 @@
+[package]
+name = "bevy-game-scene-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Bevy surface for the game-scene template: the only crate that depends on Bevy. Owns the GameScenePlugin, the StoreResource wrapping the core store, and the sync system that spawns one entity per validated item, exercised headlessly via MinimalPlugins and counted App::update() calls."
+
+# Census of record: CENSUS.md row 21 — bevy 0.20.1, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "0.20.1").
+# Feature set: default-features off + the "default_app" collection,
+# documented on docs.rs/bevy ("Cargo Features") as "also useful as
+# a baseline feature set for scenarios like headless apps that
+# require no rendering". This excludes the default profile
+# (2d+3d+ui+audio) and the default_platform collection
+# (bevy_winit/x11/wayland/gilrs), so no windowing/render/audio
+# system libraries are needed. See the local-bevy docs digest §6.
+[dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = ["default_app"] }
+bevy-game-scene-core = { path = "../bevy-game-scene-core" }

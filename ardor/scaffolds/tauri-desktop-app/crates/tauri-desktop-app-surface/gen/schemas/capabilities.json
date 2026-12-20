@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Capability for the main window: the core default permission set plus the app's item-store commands.","local":true,"windows":["main"],"permissions":["core:default","allow-item-commands"]}}

@@ -1,0 +1,8 @@
+[package]
+name = "rtic-embedded-task-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free, no_std domain core for the RTIC embedded-task template: a validated, bounded, fixed-capacity item store with typed errors. No dependency of any kind — enforced by the template grep gate."
+
+[dependencies]

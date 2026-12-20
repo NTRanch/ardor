@@ -1,0 +1,6 @@
+# embassy-embedded-task — Embassy embedded-task app in the estate core/surface shape.
+# Census of record: CENSUS.md row 24 — embassy-executor 0.10.0, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "0.10.0").
+[workspace]
+members = ["crates/embassy-embedded-task-core", "crates/embassy-embedded-task-surface"]
+resolver = "2"

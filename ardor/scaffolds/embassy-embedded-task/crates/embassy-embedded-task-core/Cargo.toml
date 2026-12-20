@@ -1,0 +1,8 @@
+[package]
+name = "embassy-embedded-task-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free domain core for the Embassy embedded-task template: a validated, bounded in-memory item store with typed errors. No Embassy (or any) dependency — enforced by the template grep gate."
+
+[dependencies]

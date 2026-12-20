@@ -1,0 +1,39 @@
+{
+  "euler_transport": "crate",
+  "euler_transport_max_dev": 5.364418029785156e-07,
+  "instance_debug": [
+    {
+      "instance_object": "Surface",
+      "object": "Surface"
+    },
+    {
+      "instance_object": "Surface",
+      "object": "Surface"
+    },
+    {
+      "instance_object": "Surface",
+      "object": "Surface"
+    },
+    {
+      "instance_object": "Surface",
+      "object": "Surface"
+    }
+  ],
+  "instances_found": 25,
+  "max_pos_err": 3.977466677549554e-08,
+  "max_scale_err": 2.0066562389509102e-07,
+  "min_quat_dot": 0.9999995231628418,
+  "parity_pass": true,
+  "placements": 25,
+  "quat_dev": 4.76837158203125e-07,
+  "scatter_orientation": "normal+camera-azimuth",
+  "scatter_route_finite": true,
+  "scatter_route_instances": 23,
+  "scatter_route_smoke_pass": true,
+  "tolerances": {
+    "pos": 0.001,
+    "quat_dev": 1e-05,
+    "scale": 0.002
+  },
+  "unmatched_placements": 0
+}

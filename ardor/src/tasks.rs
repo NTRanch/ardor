@@ -22,6 +22,8 @@
 //! carries the job id and `loc_job_status` / `loc_job_result`
 //! read this same store.
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value, json};
 
@@ -150,9 +152,60 @@ impl Task {
     }
 }
 
+/// Source of fallback nonce material for task ids when the OS
+/// randomness source is unavailable (see [`mint_task_id`]).
+static FALLBACK_NONCE: AtomicU64 = AtomicU64::new(0);
+
+/// Mint an unguessable task id: `task-` plus 128 bits of
+/// randomness as hex. SEP-2663 (Final) requires task ids to
+/// be unguessable — there is no `tasks/list` precisely because
+/// ids cannot be enumerated — so an id must never be a
+/// sequence a client could predict or walk. This store
+/// originally minted `task-{counter}` ids from the persisted
+/// counter; those ids were enumerable, and this helper is the
+/// cure (2026-12-12, MCP Tasks wiring lane). The counter
+/// (`Store::next`) is retained in the persisted format as a
+/// creation count only; ids are never derived from it.
+fn mint_task_id() -> String {
+    let mut bytes = [0u8; 16];
+    let filled = std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| {
+            use std::io::Read;
+            f.read_exact(&mut bytes)
+        })
+        .is_ok();
+    if !filled {
+        // Fallback: SplitMix64 over time, pid, and a nonce —
+        // never sequential, never the counter itself.
+        let mut state = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0)
+            ^ (u64::from(std::process::id()) << 32)
+            ^ FALLBACK_NONCE
+                .fetch_add(1, Ordering::Relaxed)
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        for byte in &mut bytes {
+            state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            *byte = (z ^ (z >> 31)) as u8;
+        }
+    }
+    let mut id = String::with_capacity(37);
+    id.push_str("task-");
+    for byte in bytes {
+        id.push_str(&format!("{byte:02x}"));
+    }
+    id
+}
+
 #[derive(Default)]
 pub struct Store {
     tasks: Vec<Task>,
+    /// Creation count, persisted for format continuity. NOT
+    /// the id source (see [`mint_task_id`]).
     next: u64,
 }
 
@@ -164,7 +217,14 @@ impl Store {
     /// the work runs (the task exists before the response is sent).
     pub fn create(&mut self, tool: &str) -> String {
         self.next += 1;
-        let id = format!("task-{}", self.next);
+        // Unguessable id (see `mint_task_id`); re-mint on the
+        // astronomically unlikely collision with a live record.
+        let id = loop {
+            let candidate = mint_task_id();
+            if self.get(&candidate).is_none() {
+                break candidate;
+            }
+        };
         self.tasks.push(Task {
             id: id.clone(),
             tool: tool.to_string(),
@@ -270,8 +330,10 @@ impl Store {
     }
 
     /// Load the persisted form. A malformed task entry is
-    /// skipped, never guessed at; the counter never rewinds
-    /// below the highest surviving handle number.
+    /// skipped, never guessed at; the creation counter never
+    /// rewinds below the highest surviving legacy handle number
+    /// (pre-cure `task-{n}` ids; random ids do not parse and do
+    /// not need to — the counter no longer mints ids).
     pub fn from_json(value: &Value) -> Store {
         let mut store = Store::default();
         if let Some(items) = value.get("tasks").and_then(Value::as_array) {
@@ -352,7 +414,7 @@ mod tests {
         assert_eq!(call_tool(&mut s, "abc", false), "done:abc");
     }
     #[test]
-    fn persistence_round_trip_keeps_counter_and_stage() {
+    fn persistence_round_trip_keeps_stage_and_mints_fresh_ids() {
         let mut s = Store::new();
         let id = s.create("loc_intake_cue");
         s.set_stage(&id, "census-pending").unwrap();
@@ -361,7 +423,30 @@ mod tests {
         assert_eq!(t.stage.as_deref(), Some("census-pending"));
         assert_eq!(t.tool, "loc_intake_cue");
         let mut loaded = loaded;
-        assert_eq!(loaded.create("x"), "task-2");
+        let fresh = loaded.create("x");
+        assert_ne!(fresh, id, "a reloaded store must not reissue an id");
+        assert_eq!(loaded.get(&fresh).unwrap().tool, "x");
+    }
+    #[test]
+    fn minted_ids_are_unguessable_and_well_shaped() {
+        // SEP-2663: ids are unguessable — `task-` plus 128 bits
+        // of randomness as hex, never a sequence.
+        let mut s = Store::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..256 {
+            let id = s.create("long_work");
+            assert_eq!(id.len(), 37, "task- + 32 hex chars: {id}");
+            assert!(id.starts_with("task-"), "{id}");
+            assert!(
+                id[5..].chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
+                "lowercase hex body: {id}"
+            );
+            assert!(seen.insert(id), "ids must not repeat");
+        }
+        // Adversarial: the old counter shape (task-1, task-2, …)
+        // must be unreachable.
+        assert!(!seen.contains("task-1"));
+        assert!(!seen.contains("task-2"));
     }
     // adversarial half
     #[test]

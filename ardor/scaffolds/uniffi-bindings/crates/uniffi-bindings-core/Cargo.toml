@@ -1,0 +1,8 @@
+[package]
+name = "uniffi-bindings-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free domain core for the UniFFI bindings template: a validated, bounded in-memory item store with typed errors. No FFI framework (or any) dependency — enforced by the template grep gate."
+
+[dependencies]

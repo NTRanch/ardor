@@ -1,0 +1,10 @@
+# Permissions for the app's own commands (Tauri 2 ACL: application
+# commands are not plugins — they are authorized through an app
+# permission whose commands.allow names them, referenced by the
+# default capability). tauri-build folds this file into the
+# generated app ACL manifest (__app-acl__).
+
+[[permission]]
+identifier = "allow-item-commands"
+description = "Allow the app's windows to invoke the item-store commands (list_items, add_item)."
+commands.allow = ["list_items", "add_item"]

@@ -13,7 +13,9 @@
 //! never values, see `accounts`).
 //!
 //! Usage: `ardor [--home <dir>]`. The home defaults to
-//! `$ARDOR_HOME`, else `$HOME/.local/share/ardor`.
+//! `$ARDOR_HOME`, else the `home` setting of the XDG config
+//! file (`$XDG_CONFIG_HOME/ardor/ardor.toml`), else
+//! `$HOME/.local/share/ardor`.
 
 #![forbid(unsafe_code)]
 
@@ -52,10 +54,15 @@ fn parse_home(args: &[String]) -> Option<Option<String>> {
     Some(home)
 }
 
-/// The default server home: `$ARDOR_HOME`, else
-/// `$HOME/.local/share/ardor`.
+/// The default server home: `$ARDOR_HOME`, else the config
+/// file's `home`, else `$HOME/.local/share/ardor`.
 fn default_dir() -> std::path::PathBuf {
     if let Ok(dir) = std::env::var("ARDOR_HOME")
+        && !dir.is_empty()
+    {
+        return std::path::PathBuf::from(dir);
+    }
+    if let Some(dir) = ardor::config::cached().home.as_deref()
         && !dir.is_empty()
     {
         return std::path::PathBuf::from(dir);
@@ -126,6 +133,12 @@ fn main() -> ExitCode {
     let Some(home) = parse_home(&args) else {
         return ExitCode::from(2);
     };
+    // Validate the XDG config file up front: a malformed file
+    // is a startup refusal, never a silent default.
+    if let Err(e) = ardor::config::load() {
+        eprintln!("ardor: {e}");
+        return ExitCode::from(2);
+    }
     let dir = match home {
         Some(dir) => std::path::PathBuf::from(dir),
         None => default_dir(),

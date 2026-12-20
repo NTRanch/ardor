@@ -1,0 +1,25 @@
+[package]
+name = "poem-web-service-surface"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Poem surface for the web-service template: handlers, the Route table, shared-state wiring, and the server entry point. The only crate that depends on Poem."
+readme = "../../README.md"
+
+[dependencies]
+# Census of record: CENSUS.md row 5 — Poem 3.1.12
+# ("max_stable_version": "3.1.12", crates.io API), licence
+# MIT OR Apache-2.0. Exact pin per the fleet-pin discipline.
+# The "test" feature enables poem::test::TestClient, the documented
+# headless test route the surface tests use.
+poem = { version = "=3.1.12", features = ["test"] }
+# Companion pins, each cited to its crates.io record (read 2026-12-12):
+# tokio max_stable_version 1.54.2 (MIT); serde 1.0.230 with derive;
+# serde_json 1.0.157.
+tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+poem-web-service-core = { path = "../poem-web-service-core" }
+
+[lints.clippy]
+all = "warn"

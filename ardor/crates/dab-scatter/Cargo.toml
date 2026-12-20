@@ -1,0 +1,11 @@
+[package]
+name = "dab-scatter"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Deterministic surface-marking primitive: seeded, camera-facing dab (brush-mark) placements over a triangle surface, emitted as data. Clean-room adaptation of the dab-scatter mechanism measured in the tranche-2 #47 (Painting Layer) settling census; the original add-on's stock dab artwork does not transfer and is not used. Zero-dependency, deterministic."
+
+[dependencies]
+
+[profile.release]
+debug = 0

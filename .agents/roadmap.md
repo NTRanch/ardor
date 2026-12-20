@@ -100,3 +100,8 @@ Curated 2026-10-28 (D-313 Phase 0 — NTRanch four → 1.0 program): canonical t
 - [x] R-605 ardor 1.0.0 published to crates.io under the NTRanch account
   - verify: curl -sf -H "User-Agent: bloch-roadmap" https://crates.io/api/v1/crates/ardor/1.0.0 -o /dev/null
   - evidence: 1 verify commands, all exit 0 at 2026-10-29T05:37:43Z
+
+## Phase 7 — Post-1.0 maker machinery
+- [x] R-701 Cyclops-adapted convex-block blockout crate (ardor-blockout): convex-block model, boolean merge/subtract/intersect, grid + vertex snapping, command-stack edits, blockout data format + standalone reader
+  - verify: cd ardor && cargo test -p ardor-blockout
+  - evidence: 1 verify commands, all exit 0 at 2026-12-13T01:10:56Z

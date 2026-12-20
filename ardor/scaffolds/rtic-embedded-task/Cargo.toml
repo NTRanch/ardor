@@ -1,0 +1,6 @@
+# rtic-embedded-task — RTIC embedded app in the estate core/surface shape.
+# Census of record: CENSUS.md row 25 — RTIC 2.4.0, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "2.4.0").
+[workspace]
+members = ["crates/rtic-embedded-task-core", "crates/rtic-embedded-task-surface"]
+resolver = "2"

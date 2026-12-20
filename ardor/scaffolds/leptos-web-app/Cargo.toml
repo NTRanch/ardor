@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/leptos-web-app-core", "crates/leptos-web-app-surface"]
+resolver = "2"

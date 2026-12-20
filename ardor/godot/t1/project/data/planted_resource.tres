@@ -1,0 +1,9 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://planted_resource.gd" id="1_k88xc"]
+
+[resource]
+script = ExtResource("1_k88xc")
+planted_id = "PLANTED-RES-5b7d"
+planted_weight = 2.5
+planted_tags = ["alpha", "beta"]

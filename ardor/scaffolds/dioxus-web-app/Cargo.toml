@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/dioxus-web-app-core", "crates/dioxus-web-app-surface"]
+resolver = "2"

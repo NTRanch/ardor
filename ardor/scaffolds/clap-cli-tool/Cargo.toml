@@ -1,0 +1,6 @@
+# clap-cli-tool — clap CLI tool in the estate core/surface shape.
+# Census of record: CENSUS.md row 19 — clap 4.6.10, licence
+# MIT OR Apache-2.0 (crates.io "max_stable_version": "4.6.10").
+[workspace]
+members = ["crates/clap-cli-tool-core", "crates/clap-cli-tool-surface"]
+resolver = "2"

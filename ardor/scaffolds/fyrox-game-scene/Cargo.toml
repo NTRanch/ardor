@@ -1,0 +1,6 @@
+# fyrox-game-scene — Fyrox game scene in the estate core/surface shape.
+# Census of record: CENSUS.md row 23 — fyrox 1.0.1, licence MIT
+# (crates.io "max_stable_version": "1.0.1").
+[workspace]
+members = ["crates/fyrox-game-scene-core", "crates/fyrox-game-scene-surface"]
+resolver = "2"

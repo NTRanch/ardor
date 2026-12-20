@@ -1,0 +1,16 @@
+# Accumulation-field parameters for the consumer fixture.
+# Every value is the studied #41 value (see FALLOFF.md), except the
+# anchor: the studied Empty sat ~2.27 units from a ~3.9-unit model;
+# here it is re-placed on the same ray at 1.35 units from the unit
+# icosphere fixture, so the falloff gradient crosses the surface.
+anchor = -0.919, 0.157, 0.976
+width = 1.4514
+mix_factor = 0.45833334
+noise_offset = 0.4
+noise_seed = 0
+noise_scale = 4.0
+noise_detail = 4.5
+noise_roughness = 0.36666667
+noise_lacunarity = 2.0
+max_thickness = 0.04
+curve = 0:0, 0.14545478:0.7875005, 1:1

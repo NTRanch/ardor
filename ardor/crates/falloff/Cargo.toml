@@ -1,0 +1,11 @@
+[package]
+name = "falloff"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Accumulation field: anchor-anchored, noise-modulated coverage falloff as data. Clean-room estate primitive adapted from the tranche-2 #41 coating study (the falloff idea only). Zero-dependency, deterministic."
+
+[dependencies]
+
+[profile.release]
+debug = 0

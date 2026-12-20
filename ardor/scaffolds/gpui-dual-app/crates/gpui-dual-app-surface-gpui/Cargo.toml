@@ -1,0 +1,35 @@
+[package]
+name = "gpui-dual-app-surface-gpui"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "GPUI desktop surface for the gpui dual-app template: one of the two surface crates (ratatui TUI is the other). Owns the GpuiApp root view holding the framework-free core store, exercised headlessly via GPUI's TestAppContext route. Exposes the same factored operations as the TUI surface — the parity contract."
+
+# Census of record (this template's lane, 2026-12-15): GPUI 0.3.0 —
+# crates.io "max_stable_version": "0.3.0", published 2026-12-09,
+# licence Apache-2.0. GPUI split out of the zed monorepo into
+# zed-industries/gpui on 2026-12-09 and is consumed here the way
+# every estate framework template consumes its framework: an exact
+# crates.io pin (gpui + gpui_platform move together; mixing copies
+# yields duplicate App types), with the proven Cargo.lock committed.
+# A git-rev pin at the v0.3.0 release commit was attempted first
+# and is impossible: GitHub's upload-pack refuses the direct-SHA
+# fetch for that commit ("not our ref" — the release commit is not
+# reachable from any advertised ref), reproduced in the lane
+# record. The pin-exactness gate (scripts/check-gpui-pin.sh)
+# refuses any non-exact form by name.
+# gpui_platform is the platform companion crate (application entry
+# point, windowing); on Linux it needs exactly one of the wayland /
+# x11 features — this template enables both, and the runtime picks
+# Wayland when WAYLAND_DISPLAY is set, else X11 (gpui.rs platform
+# docs). No font-kit on Linux: the backend features pull the text
+# system in.
+[dependencies]
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+gpui-dual-app-core = { path = "../gpui-dual-app-core" }
+
+# The documented headless test route (gpui.rs testing guide):
+# test-support goes on the dev-dependency, same version as the app.
+[dev-dependencies]
+gpui = { version = "=0.3.0", features = ["test-support"] }

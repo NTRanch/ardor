@@ -1,0 +1,15 @@
+# gpui-dual-app — GPUI desktop app with a full ratatui TUI build over
+# one framework-free core, in the estate dual-surface shape.
+# Census of record: GPUI 0.3.0 (crates.io "max_stable_version":
+# "0.3.0", published 2026-12-09, licence Apache-2.0), consumed as
+# exact crates.io pins — see
+# crates/gpui-dual-app-surface-gpui/Cargo.toml for the census and
+# the reproduced reason a git-rev pin is impossible. ratatui:
+# CENSUS.md row 20 — 0.30.2, licence MIT.
+[workspace]
+members = [
+    "crates/gpui-dual-app-core",
+    "crates/gpui-dual-app-surface-gpui",
+    "crates/gpui-dual-app-surface-tui",
+]
+resolver = "2"

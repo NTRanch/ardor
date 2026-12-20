@@ -1,0 +1,13 @@
+[package]
+name = "poem-web-service-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Framework-free core for the Poem web-service template: a validated, bounded in-memory item store with typed errors and serde DTOs. No web-framework dependency — the surface crate owns all Poem contact."
+readme = "../../README.md"
+
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+
+[lints.clippy]
+all = "warn"

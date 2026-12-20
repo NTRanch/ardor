@@ -19,6 +19,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 cinematic-core = { path = "crates/cinematic-core" }
 sha2 = "0.10"
+schisma = { path = "../../../Qompass/schisma/crate" }
 # Image decoding (PNG/JPEG) for the colour measurement tools (M-2).
 image = "0.25"
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "rt-multi-thread", "sync"] }

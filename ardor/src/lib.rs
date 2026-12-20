@@ -21,6 +21,7 @@ pub mod playtest;
 pub mod pngcodec;
 pub mod portraits;
 pub mod projection;
+pub mod prove;
 pub mod raster;
 pub mod rig;
 pub mod scene_record;

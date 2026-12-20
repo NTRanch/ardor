@@ -3907,6 +3907,8 @@ fn scene_build_job(store: &mut Store, args: &Value) -> R<Value> {
     let mut step_results: Vec<Value> = Vec::new();
     let mut degraded = false;
     let mut failure: Option<String> = None;
+    let mut export_path: Option<std::path::PathBuf> = None;
+    let mut export_text: Option<String> = None;
     for step in &steps {
         match step.as_str() {
             "validate" => {
@@ -3954,6 +3956,8 @@ fn scene_build_job(store: &mut Store, args: &Value) -> R<Value> {
                                 format!("cannot export scene document: {e}"),
                             )
                         })?;
+                        export_path = Some(export.clone());
+                        export_text = Some(format!("{text}\n"));
                         let out_path = export.with_extension("still.txt");
                         match crate::scenebuild::run_render(
                             &command,
@@ -3987,13 +3991,40 @@ fn scene_build_job(store: &mut Store, args: &Value) -> R<Value> {
     } else {
         "completed"
     };
-    let result = json!({
+    // Schisma proving (tranche 2): prove the finished job in
+    // situ, on the success path and the failure path alike.
+    // Proving never masks the job's own outcome; ARDOR_PROVE=0
+    // skips it entirely (no block) for overhead measurement.
+    let proving = if std::env::var("ARDOR_PROVE").as_deref() == Ok("0") {
+        None
+    } else {
+        let input = crate::prove::SceneBuildProveInput {
+            doc: &doc,
+            steps: &step_results,
+            status,
+            failure: failure.as_deref(),
+            job_id: &job_id,
+            export_path,
+            export_text,
+        };
+        Some(crate::prove::prove_scene_build(
+            &input,
+            &store.proving_dir(),
+        ))
+    };
+    let mut result = json!({
         "job_id": job_id,
         "scene": id,
         "steps": step_results,
         "status": status,
         "degraded": degraded,
     });
+    if let Some(proving) = proving {
+        result["proving"] = match proving {
+            Ok(block) => block,
+            Err(e) => json!({"error": e}),
+        };
+    }
     match &failure {
         None => tasks
             .complete(&job_id, result.to_string())

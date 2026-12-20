@@ -98,6 +98,17 @@ impl Store {
         })
     }
 
+    /// The server home this store is rooted at.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The schisma proving store's directory: `proving/` under
+    /// the server home (see `prove.rs`).
+    pub fn proving_dir(&self) -> PathBuf {
+        self.root.join("proving")
+    }
+
     fn project_dir(&self, slug: &str) -> PathBuf {
         self.root.join(slug)
     }

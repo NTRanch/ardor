@@ -147,7 +147,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 /// unannotated by accident.
 pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
     let profile = match name {
-        // Reads (68): pure reads over server-held state or
+        // Reads (71): pure reads over server-held state or
         // deterministic computations over named inputs.
         "get_genesis_state"
         | "get_project"
@@ -216,8 +216,11 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "loc_glossary_check"
         | "loc_job_status"
         | "loc_job_result"
-        | "loc_coverage" => PROFILE_READ,
-        // Declarative writes (59): set a named record to the
+        | "loc_coverage"
+        | "scene_build_check"
+        | "scene_build_job_status"
+        | "scene_build_job_result" => PROFILE_READ,
+        // Declarative writes (61): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
         "upsert_character"
@@ -278,8 +281,10 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "loc_translation_set"
         | "loc_translations_import"
         | "loc_artifact_register"
-        | "loc_ocr_image" => PROFILE_DECLARATIVE_WRITE,
-        // Append / record writes (20): each call births a new
+        | "loc_ocr_image"
+        | "scene_build_open"
+        | "scene_build_apply" => PROFILE_DECLARATIVE_WRITE,
+        // Append / record writes (21): each call births a new
         // ledger entry, registration, prepared record, or
         // recorded run.
         "record_default_ruling"
@@ -301,7 +306,8 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "run_chain_validation"
         | "run_playtest"
         | "loc_translate_job"
-        | "loc_image_pipeline_job" => PROFILE_APPEND_WRITE,
+        | "loc_image_pipeline_job"
+        | "scene_build_job" => PROFILE_APPEND_WRITE,
         // Output builds (4): an artefact rebuilt from the same
         // inputs is reproduced, nothing else changes.
         "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" => {

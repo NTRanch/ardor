@@ -284,10 +284,11 @@ fn full_client_round_trip() {
         .collect();
     assert_eq!(
         names.len(),
-        119,
-        "119 tools across the twenty-one groups (118 + avatar_transfer, the folded core): {names:?}"
+        123,
+        "123 tools across the twenty-one groups (119 + the four sprite-motion panel tools): {names:?}"
     );
     for expected in [
+        "sprite_clip_sample",
         "create_project",
         "upsert_dialogue",
         "prepare_handoff",

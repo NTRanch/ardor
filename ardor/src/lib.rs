@@ -28,6 +28,7 @@ pub mod scene_record;
 pub mod scenebuild;
 pub mod server;
 pub mod sheet;
+pub mod spritemotion;
 pub mod store;
 pub mod systems;
 pub mod tasks;

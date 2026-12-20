@@ -1299,6 +1299,52 @@ fn build_contracts() -> Vec<ToolContract> {
                 &["assets", "source", "target"],
             ),
         ),
+        // Sprite-motion panel: ardor's in-tree sprite-motion-core
+        // as pure document transforms (the group-18 pattern) —
+        // the maker console's sprite-motion panel surface:
+        // presets, clip sampling, guide evaluation, inspection.
+        (
+            "sprite_preset_dump",
+            "Dump one built-in sprite-motion preset clip (Idle, Walk, Run, Jump, Attack) as a clips document: an array holding the single clip object, in the clip form the sampler and inspector consume.",
+            schema(&[("preset", s())], &["preset"]),
+        ),
+        (
+            "sprite_clip_sample",
+            "Sample one clip of a clips document (a clip object or an array of clip objects) at a frame index and fractional progress in [0, 1] through the core's Fritsch-Butland between sampler; returns {clip, frame, progress, pose}. Loop wraparound is on unless `loop` is false; `clip_index` selects among clips (default 0).",
+            schema(
+                &[
+                    ("clips", json!({"type": ["object", "array"]})),
+                    ("frame", i64()),
+                    (
+                        "progress",
+                        json!({"type": "number", "minimum": 0, "maximum": 1}),
+                    ),
+                    ("loop", json!({"type": "boolean"})),
+                    ("clip_index", i64()),
+                ],
+                &["clips", "frame", "progress"],
+            ),
+        ),
+        (
+            "sprite_guide_eval",
+            "Evaluate one channel of an OpenSprite motion-guide document (curves-1) at time `t` seconds through the core's open-track guide evaluation; returns {channel, t, value}.",
+            schema(
+                &[
+                    ("guide", json!({"type": "object"})),
+                    ("channel", i64()),
+                    ("t", json!({"type": "number"})),
+                ],
+                &["guide", "channel", "t"],
+            ),
+        ),
+        (
+            "sprite_clip_inspect",
+            "Summarize a clips document (a clip object or an array of clip objects): per clip its name, fps, frame and channel counts, trim window, and source tag; returns {clips, count}.",
+            schema(
+                &[("clips", json!({"type": ["object", "array"]}))],
+                &["clips"],
+            ),
+        ),
     ];
     specs
         .into_iter()

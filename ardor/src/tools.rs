@@ -4098,6 +4098,7 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "race_run_sequence" => crate::systems::race_run_sequence(arguments),
         "conversion_plan" => crate::systems::conversion_plan(arguments),
         "minigame_autoclear" => crate::systems::minigame_autoclear(arguments),
+        "avatar_transfer" => crate::avatar::transfer(arguments),
         // group 17: VN / investigation authoring (AGW P3-2)
         "vn_branch_flowchart" => vn_branch_flowchart(store, arguments),
         "vn_case_mode" => vn_case_mode(store, arguments),

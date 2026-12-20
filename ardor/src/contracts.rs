@@ -1283,6 +1283,22 @@ fn build_contracts() -> Vec<ToolContract> {
             "In-band result of one scene build job in the Tasks store: the completed job's step results, or its error, or its live status while it runs.",
             schema(&[("job_id", s())], &["job_id"]),
         ),
+        // Avatar transfer: the folded avatar-transfer-core, a pure
+        // document transform — read-only, no decide() gate, no
+        // store state (the group-18 pattern).
+        (
+            "avatar_transfer",
+            "Transfer one avatar's setup onto another: hierarchy matching, component and blendshape copy, controller adaptation. Pure document transform over ardor's in-tree avatar-transfer-core; returns the transfer report, the adapted target, and the adapted asset table.",
+            schema(
+                &[
+                    ("assets", json!({"type": "object"})),
+                    ("source", json!({"type": "object"})),
+                    ("target", json!({"type": "object"})),
+                    ("options", json!({"type": "object"})),
+                ],
+                &["assets", "source", "target"],
+            ),
+        ),
     ];
     specs
         .into_iter()

@@ -284,8 +284,8 @@ fn full_client_round_trip() {
         .collect();
     assert_eq!(
         names.len(),
-        118,
-        "118 tools across the twenty-one groups: {names:?}"
+        119,
+        "119 tools across the twenty-one groups (118 + avatar_transfer, the folded core): {names:?}"
     );
     for expected in [
         "create_project",

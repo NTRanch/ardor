@@ -64,6 +64,19 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "avatar_transfer": {
+  "properties": [
+   "assets",
+   "options",
+   "source",
+   "target"
+  ],
+  "required": [
+   "assets",
+   "source",
+   "target"
+  ]
+ },
  "check_canon": {
   "properties": [
    "project",

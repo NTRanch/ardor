@@ -288,7 +288,7 @@
   - **Append / record write:** F / F / F / F — 21 tools. Each call adds a new record, registration, or recorded run; a blind retry is a second record, not the same call.
   - **Output build:** F / F / T / F — 4 tools. Each writes an output artefact (a PNG, a contact sheet, a verdict-pack directory) that rebuilding from the same inputs reproduces.
   - **Specials:** 5 tools with individual rows (two replace/patch writes, one destructive editor write, undo/redo).
-- **openWorld F is recommended for all 162:** ardor interacts only with its own project store, the files a tool's arguments name on the server host, and a live editor session the caller names — never with an open set of external entities. Channel credentials are never touched (references and status only).
+- **openWorld F is recommended for all 167:** ardor interacts only with its own project store, the files a tool's arguments name on the server host, and a live editor session the caller names — never with an open set of external entities. Channel credentials are never touched (references and status only).
 - **Cite:** [MCP — Tools (annotations)](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - **What you enter — the read profile:**
 

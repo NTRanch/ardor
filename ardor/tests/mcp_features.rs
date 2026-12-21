@@ -120,11 +120,11 @@ fn feature_wave_wire_surface() {
         "UI extension still advertised: {extensions}"
     );
 
-    // 2. tools/list: 156 tools, annotations everywhere, schemas
+    // 2. tools/list: 162 tools, annotations everywhere, schemas
     // on exactly the pinned seven.
     let list = client.call("tools/list", json!({}));
     let tools = list["result"]["tools"].as_array().expect("tools array");
-    assert_eq!(tools.len(), 156, "the census of record");
+    assert_eq!(tools.len(), 162, "the census of record");
     let mut with_schema: Vec<&str> = Vec::new();
     for tool in tools {
         let ann = &tool["annotations"];

@@ -5,7 +5,7 @@
         "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
         "params": {
           "generatedFrom": {
-            "date": "2026-12-20",
+            "date": "2026-12-21",
             "generator": "gunsmith 0.13.0",
             "sourceCommit": "11c85c1"
           },
@@ -160,8 +160,10 @@
             "sheet_build",
             "sprite_clip_inspect",
             "sprite_clip_sample",
+            "sprite_get",
             "sprite_guide_eval",
             "sprite_preset_dump",
+            "sprite_register",
             "update_project_meta",
             "upsert_arc",
             "upsert_character",
@@ -370,7 +372,15 @@
       ]
     },
     {
-      "description": "avatar_transfer: Transfer one avatar's setup onto another: hierarchy matching, component and blendshape copy, controller adaptation; scene_build_apply: Apply one named edit to a held scene-3d/1 document, as data: add_node, remove_node, reparent, set_transform, set_light, set_camera, set_active_camera; scene_build_check: Fail-closed validation of a held scene (by id) or an explicit document against the scene-3d/1 contract: unknown node kinds, duplicate ids, unknown parents, parent cycles, missing or non-camera active camera, out-of-range light and camera parameters; scene_build_job: Submit a scene build as a job on the shared MCP Tasks store: a handle is created before the work runs and the job id rides in the ordinary result (in-band degradation); scene_build_job_result: In-band result of one scene build job in the Tasks store: the completed job's step results, or its error, or its live status while it runs; scene_build_job_status: In-band status view of one scene build job in the Tasks store (any client, Tasks-negotiating or not): status, stage, terminal flag; scene_build_open: Open a scene-3d/1 document in the project store: create a blank scene, instantiate a shipped scaffold (staging-lounge, tutorial-overlay) with named parameter substitution, or author from an explicit document; sprite_clip_inspect: Summarize a clips document (a clip object or an array of clip objects): per clip its name, fps, frame and channel counts, trim window, and source tag; returns {clips, count}; sprite_clip_sample: Sample one clip of a clips document (a clip object or an array of clip objects) at a frame index and fractional progress in [0, 1] through the core's Fritsch-Butland between sampler; returns {clip, frame, progress, pose}; sprite_guide_eval: Evaluate one channel of an OpenSprite motion-guide document (curves-1) at time `t` seconds through the core's open-track guide evaluation; returns {channel, t, value}; sprite_preset_dump: Dump one built-in sprite-motion preset clip (Idle, Walk, Run, Jump, Attack) as a clips document: an array holding the single clip object, in the clip form the sampler and inspector consume (avatar_transfer, scene_build_apply, scene_build_check, scene_build_job, scene_build_job_result, scene_build_job_status, scene_build_open, sprite_clip_inspect, sprite_clip_sample, sprite_guide_eval, sprite_preset_dump).",
+      "description": "avatar_transfer: Transfer one avatar's setup onto another: hierarchy matching, component and blendshape copy, controller adaptation; scene_build_apply: Apply one named edit to a held scene-3d/1 document, as data: add_node, remove_node, reparent, set_transform, set_light, set_camera, set_active_camera; scene_build_check: Fail-closed validation of a held scene (avatar_transfer, scene_build_apply, scene_build_check, scene_build_job, scene_build_job_result, scene_build_job_status, scene_build_open, sprite_clip_inspect, sprite_clip_sample, sprite_guide_eval, sprite_preset_dump).",
+      "id": "ardor-surface",
+      "name": "ardor surface",
+      "tags": [
+        "mcp"
+      ]
+    },
+    {
+      "description": "sprite_get: Read one character's DESIGN §7 sprite-motion registration back from the project spine: the manifest exactly as registered, with its record status; returns {project, character_id, status, manifest}; sprite_register: Register one DESIGN §7 sprite-motion manifest {kind, character_id, rig_hash, art_hashes, frozen_clip_hashes, content_label, provenance} for a character in the project's cast, persisted on the project spine as a candidate record: hashes must be sha256 digests, at least one art or frozen-clip hash is required, provenance is required, and the only content label admitted is nsfw (an sfw entry is refused lane_mismatch — its registry home is the meister store) (sprite_get, sprite_register).",
       "id": "ardor-surface",
       "name": "ardor surface",
       "tags": [

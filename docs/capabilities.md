@@ -1,6 +1,6 @@
 # Capability doc — ardor
 
-- **Server:** ardor 0.3.0 (`io.github.NTRanch/ardor`)
+- **Server:** ardor 0.4.0 (`io.github.NTRanch/ardor`)
 - **Implementation:** rmcp
 - **Protocol era:** 2026-07-28
 - **Transport:** stdio
@@ -27,7 +27,7 @@
     ```markdown
     # Capability doc — ardor
 
-    - **Server:** ardor 0.3.0 (`io.github.NTRanch/ardor`)
+    - **Server:** ardor 0.4.0 (`io.github.NTRanch/ardor`)
     - **Implementation:** rmcp
     - **Protocol era:** 2026-07-28
     - **Transport:** stdio

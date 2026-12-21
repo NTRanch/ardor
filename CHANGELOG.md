@@ -1,8 +1,12 @@
 # Changelog — Ardor
 
-## Unreleased — 2026-12-11
+## 0.4.0 — 2026-12-21
 
 - **Sprite-motion registry (DESIGN §7)** — the panel's stateful half lands in group 22: `sprite_register` persists one §7 manifest per character on the project spine (new store document `sprites`) through the decide() gate, under the same manifest rules meister's SFW-side registry enforces with the lane polarity reversed — the only label admitted is `nsfw`; an `sfw` entry is refused `lane_mismatch` — and `sprite_get` reads the registration back verbatim. Identical re-register is idempotent; a changed one is a `conflict`, never an overwrite. Surface: 169 tools in 22 groups.
+
+Released as 0.4.0 on 2026-12-21 (deploy round: brokered release build installed at /opt/ardor; agent card / server.json regenerated from the deployed binary).
+
+## Unreleased — 2026-12-11
 
 - Fleet shape cure (2026-12-11): canonical Apache-2.0 LICENSE (holder: Nice Thoughts Ranch); agent-card invocation now names the /opt install path of record; identity stamps restamped to the landing commit.
 

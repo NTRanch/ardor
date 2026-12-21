@@ -1,3 +1,5 @@
+# Architectural Decisions — ardor
+
 ---
 origin_lane: restricted
 content_label: nsfw

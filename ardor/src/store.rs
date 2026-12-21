@@ -388,6 +388,84 @@ impl Store {
         Ok(())
     }
 
+    // ---------- scene-building documents (group 22) ----------
+    // Scene-3d/1 documents in the server home under
+    // `scene-builds/<id>.json`, same atomic discipline; the
+    // still-renderer config is the operator-owned
+    // `scene-engines.json`, read fresh per call.
+
+    fn scene_dir(&self) -> PathBuf {
+        self.root.join("scene-builds")
+    }
+
+    /// Load one scene document by id.
+    pub fn load_scene_doc(&self, id: &str) -> Result<Value, StoreError> {
+        let path = self.scene_dir().join(format!("{id}.json"));
+        if !path.is_file() {
+            return Err(StoreError {
+                code: "scene_not_found",
+                message: format!("no scene named {id}"),
+            });
+        }
+        let text = fs::read_to_string(&path)
+            .map_err(|e| io_error(&format!("cannot read {}", path.display()), e))?;
+        let parsed: Value = serde_json::from_str(&text).map_err(|e| StoreError {
+            code: "corrupt_state",
+            message: format!("{} is not valid JSON: {e}", path.display()),
+        })?;
+        if !parsed.is_object() {
+            return Err(StoreError {
+                code: "corrupt_state",
+                message: format!("{} must hold a JSON object", path.display()),
+            });
+        }
+        Ok(parsed)
+    }
+
+    /// Persist one scene document atomically.
+    pub fn save_scene_doc(&self, doc: &Value) -> Result<(), StoreError> {
+        let Some(id) = doc.get("id").and_then(Value::as_str) else {
+            return Err(StoreError {
+                code: "corrupt_state",
+                message: "scene document has no 'id'".to_string(),
+            });
+        };
+        let dir = self.scene_dir();
+        fs::create_dir_all(&dir).map_err(|e| io_error("cannot create scene-builds dir", e))?;
+        let text = serde_json::to_string_pretty(doc).expect("values serialize");
+        let tmp = dir.join(format!(".{id}.json.tmp"));
+        let target = dir.join(format!("{id}.json"));
+        fs::write(&tmp, format!("{text}\n"))
+            .map_err(|e| io_error(&format!("cannot write {}", tmp.display()), e))?;
+        fs::rename(&tmp, &target)
+            .map_err(|e| io_error(&format!("cannot replace {}", target.display()), e))?;
+        Ok(())
+    }
+
+    /// The path a scene document exports to for a still render
+    /// (`scene-builds/<id>.scene.json` beside the held document
+    /// is avoided: exports live under `scene-builds/exports/`).
+    pub fn scene_export_path(&self, id: &str) -> PathBuf {
+        self.scene_dir()
+            .join("exports")
+            .join(format!("{id}.scene.json"))
+    }
+
+    /// The raw text of the operator's scene renderer config
+    /// (`scene-engines.json` in the server home), or None when
+    /// no config exists — the renderer is unconfigured and
+    /// render steps degrade in-band. Parsing and the http(s)
+    /// fence live in `scenebuild::parse_render_config`.
+    pub fn load_scene_engines_text(&self) -> Result<Option<String>, StoreError> {
+        let path = self.root.join("scene-engines.json");
+        if !path.is_file() {
+            return Ok(None);
+        }
+        let text = fs::read_to_string(&path)
+            .map_err(|e| io_error(&format!("cannot read {}", path.display()), e))?;
+        Ok(Some(text))
+    }
+
     /// Fresh document set for a new project (everything empty
     /// except what the caller fills in before the first save).
     pub fn blank_state(slug: &str) -> ProjectState {

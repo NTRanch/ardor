@@ -147,7 +147,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 /// unannotated by accident.
 pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
     let profile = match name {
-        // Reads (68): pure reads over server-held state or
+        // Reads (76): pure reads over server-held state or
         // deterministic computations over named inputs.
         "get_genesis_state"
         | "get_project"
@@ -216,8 +216,16 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "loc_glossary_check"
         | "loc_job_status"
         | "loc_job_result"
-        | "loc_coverage" => PROFILE_READ,
-        // Declarative writes (59): set a named record to the
+        | "loc_coverage"
+        | "scene_build_check"
+        | "scene_build_job_status"
+        | "scene_build_job_result"
+        | "avatar_transfer"
+        | "sprite_preset_dump"
+        | "sprite_clip_sample"
+        | "sprite_guide_eval"
+        | "sprite_clip_inspect" => PROFILE_READ,
+        // Declarative writes (61): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
         "upsert_character"
@@ -279,7 +287,8 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "loc_translations_import"
         | "loc_artifact_register"
         | "loc_ocr_image" => PROFILE_DECLARATIVE_WRITE,
-        // Append / record writes (20): each call births a new
+        "scene_build_open" | "scene_build_apply" => PROFILE_DECLARATIVE_WRITE,
+        // Append / record writes (21): each call births a new
         // ledger entry, registration, prepared record, or
         // recorded run.
         "record_default_ruling"
@@ -302,6 +311,7 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "run_playtest"
         | "loc_translate_job"
         | "loc_image_pipeline_job" => PROFILE_APPEND_WRITE,
+        "scene_build_job" => PROFILE_APPEND_WRITE,
         // Output builds (4): an artefact rebuilt from the same
         // inputs is reproduced, nothing else changes.
         "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" => {
@@ -1976,6 +1986,114 @@ fn build_contracts() -> Vec<ToolContract> {
                     ),
                 ],
                 &["workspace"],
+            ),
+        ),
+        // group 22: scene building (3D) — server-held
+        // scene-3d/1 documents: open, edit-as-data, fail-closed
+        // validation, and Tasks-backed build jobs whose
+        // render_still step runs a CONFIGURED local command
+        // (scene-engines.json) and degrades in-band when none
+        // is configured. Ardor builds the document; it does
+        // not render.
+        (
+            "scene_build_open",
+            "Open a scene-3d/1 document in the project store: create a blank scene, instantiate a shipped scaffold (staging-lounge, tutorial-overlay) with named parameter substitution, or author from an explicit document. The document validates fail-closed before it lands; a refused document leaves the store untouched. Returns the scene handle plus a summary. Reopening a held scene returns it unchanged.",
+            schema(
+                &[
+                    ("scene", s_max(64)),
+                    ("scaffold", en(&["staging-lounge", "tutorial-overlay"])),
+                    ("title", s()),
+                    ("params", o()),
+                    ("document", o()),
+                ],
+                &[],
+            ),
+        ),
+        (
+            "scene_build_apply",
+            "Apply one named edit to a held scene-3d/1 document, as data: add_node, remove_node, reparent, set_transform, set_light, set_camera, set_active_camera. The edit applies to a copy and commits only when the result validates clean — a refused edit (parent cycle, unknown node, invalid light/camera parameters) leaves the stored document byte-identical.",
+            schema(&[("scene", s_max(64)), ("edit", o())], &["scene", "edit"]),
+        ),
+        (
+            "scene_build_check",
+            "Fail-closed validation of a held scene (by id) or an explicit document against the scene-3d/1 contract: unknown node kinds, duplicate ids, unknown parents, parent cycles, missing or non-camera active camera, out-of-range light and camera parameters. Returns structured findings, never panics.",
+            schema(&[("scene", s_max(64)), ("document", o())], &[]),
+        ),
+        (
+            "scene_build_job",
+            "Submit a scene build as a job on the shared MCP Tasks store: a handle is created before the work runs and the job id rides in the ordinary result (in-band degradation). Steps as data: validate, then render_still via the configured local still-renderer command in scene-engines.json (the torogao scene3d-still/env-still path is configuration, not a dependency). With no renderer configured the render step degrades honestly in-band — the job completes marked degraded, never with a fake frame.",
+            schema(&[("scene", s_max(64)), ("steps", a())], &["scene"]),
+        ),
+        (
+            "scene_build_job_status",
+            "In-band status view of one scene build job in the Tasks store (any client, Tasks-negotiating or not): status, stage, terminal flag.",
+            schema(&[("job_id", s())], &["job_id"]),
+        ),
+        (
+            "scene_build_job_result",
+            "In-band result of one scene build job in the Tasks store: the completed job's step results, or its error, or its live status while it runs.",
+            schema(&[("job_id", s())], &["job_id"]),
+        ),
+        // Avatar transfer: the folded avatar-transfer-core, a pure
+        // document transform — read-only, no decide() gate, no
+        // store state (the group-18 pattern).
+        (
+            "avatar_transfer",
+            "Transfer one avatar's setup onto another: hierarchy matching, component and blendshape copy, controller adaptation. Pure document transform over ardor's in-tree avatar-transfer-core; returns the transfer report, the adapted target, and the adapted asset table.",
+            schema(
+                &[
+                    ("assets", json!({"type": "object"})),
+                    ("source", json!({"type": "object"})),
+                    ("target", json!({"type": "object"})),
+                    ("options", json!({"type": "object"})),
+                ],
+                &["assets", "source", "target"],
+            ),
+        ),
+        // Sprite-motion panel: ardor's in-tree sprite-motion-core
+        // as pure document transforms (the group-18 pattern) —
+        // the maker console's sprite-motion panel surface:
+        // presets, clip sampling, guide evaluation, inspection.
+        (
+            "sprite_preset_dump",
+            "Dump one built-in sprite-motion preset clip (Idle, Walk, Run, Jump, Attack) as a clips document: an array holding the single clip object, in the clip form the sampler and inspector consume.",
+            schema(&[("preset", s())], &["preset"]),
+        ),
+        (
+            "sprite_clip_sample",
+            "Sample one clip of a clips document (a clip object or an array of clip objects) at a frame index and fractional progress in [0, 1] through the core's Fritsch-Butland between sampler; returns {clip, frame, progress, pose}. Loop wraparound is on unless `loop` is false; `clip_index` selects among clips (default 0).",
+            schema(
+                &[
+                    ("clips", json!({"type": ["object", "array"]})),
+                    ("frame", i64()),
+                    (
+                        "progress",
+                        json!({"type": "number", "minimum": 0, "maximum": 1}),
+                    ),
+                    ("loop", json!({"type": "boolean"})),
+                    ("clip_index", i64()),
+                ],
+                &["clips", "frame", "progress"],
+            ),
+        ),
+        (
+            "sprite_guide_eval",
+            "Evaluate one channel of an OpenSprite motion-guide document (curves-1) at time `t` seconds through the core's open-track guide evaluation; returns {channel, t, value}.",
+            schema(
+                &[
+                    ("guide", json!({"type": "object"})),
+                    ("channel", i64()),
+                    ("t", json!({"type": "number"})),
+                ],
+                &["guide", "channel", "t"],
+            ),
+        ),
+        (
+            "sprite_clip_inspect",
+            "Summarize a clips document (a clip object or an array of clip objects): per clip its name, fps, frame and channel counts, trim window, and source tag; returns {clips, count}.",
+            schema(
+                &[("clips", json!({"type": ["object", "array"]}))],
+                &["clips"],
             ),
         ),
     ];

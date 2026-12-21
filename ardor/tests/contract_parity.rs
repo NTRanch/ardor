@@ -64,6 +64,19 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "avatar_transfer": {
+  "properties": [
+   "assets",
+   "options",
+   "source",
+   "target"
+  ],
+  "required": [
+   "assets",
+   "source",
+   "target"
+  ]
+ },
  "bind_reaction_item": {
   "properties": [
    "project",
@@ -1338,6 +1351,58 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "scene_build_apply": {
+  "properties": [
+   "edit",
+   "scene"
+  ],
+  "required": [
+   "edit",
+   "scene"
+  ]
+ },
+ "scene_build_check": {
+  "properties": [
+   "document",
+   "scene"
+  ],
+  "required": []
+ },
+ "scene_build_job": {
+  "properties": [
+   "scene",
+   "steps"
+  ],
+  "required": [
+   "scene"
+  ]
+ },
+ "scene_build_job_result": {
+  "properties": [
+   "job_id"
+  ],
+  "required": [
+   "job_id"
+  ]
+ },
+ "scene_build_job_status": {
+  "properties": [
+   "job_id"
+  ],
+  "required": [
+   "job_id"
+  ]
+ },
+ "scene_build_open": {
+  "properties": [
+   "document",
+   "params",
+   "scaffold",
+   "scene",
+   "title"
+  ],
+  "required": []
+ },
  "set_reaction_profile": {
   "properties": [
    "character",
@@ -1360,6 +1425,48 @@ const PIN: &str = r#"{
    "config",
    "project",
    "surface"
+  ]
+ },
+ "sprite_clip_inspect": {
+  "properties": [
+   "clips"
+  ],
+  "required": [
+   "clips"
+  ]
+ },
+ "sprite_clip_sample": {
+  "properties": [
+   "clip_index",
+   "clips",
+   "frame",
+   "loop",
+   "progress"
+  ],
+  "required": [
+   "clips",
+   "frame",
+   "progress"
+  ]
+ },
+ "sprite_guide_eval": {
+  "properties": [
+   "channel",
+   "guide",
+   "t"
+  ],
+  "required": [
+   "channel",
+   "guide",
+   "t"
+  ]
+ },
+ "sprite_preset_dump": {
+  "properties": [
+   "preset"
+  ],
+  "required": [
+   "preset"
   ]
  },
  "sheet_build": {

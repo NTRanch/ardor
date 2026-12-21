@@ -1344,6 +1344,56 @@ fn audit_safety(store: &mut Store, args: &Value) -> R<Value> {
     }))
 }
 
+// ---------- group 22: sprite-motion registry (DESIGN §7) ----------
+
+/// `sprite_register`: persist one DESIGN §7 sprite-motion
+/// manifest entry on the project spine (the `sprites`
+/// document), through the decide() gate. The manifest is the
+/// cross-lane §7 artefact verbatim — {kind, character_id,
+/// rig_hash, art_hashes, frozen_clip_hashes, content_label,
+/// provenance}; the gate judges it (see
+/// `gate::check_sprite_manifest`). Ardor is the NSFW lane: the
+/// only label admitted is `nsfw`; an `sfw` entry's registry
+/// home is the meister store. The record is born `candidate`
+/// with this lane's stamp.
+fn sprite_register(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, mut state) = load_project(store, &map)?;
+    let manifest = req_obj(&map, "manifest")?;
+    let character_id = manifest
+        .get("character_id")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    gated_write(store, &mut state, Op::RegisterSpriteMotion { manifest })?;
+    Ok(json!({
+        "project": state.slug,
+        "character_id": character_id,
+        "status": "candidate",
+    }))
+}
+
+/// `sprite_get`: read one character's sprite-motion
+/// registration back from the spine — the manifest exactly as
+/// registered, with its record status.
+fn sprite_get(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (_slug, state) = load_project(store, &map)?;
+    let character_id = req_id(&map, "character_id")?;
+    match gate::find_sprite_registration(&state, &character_id) {
+        Some(record) => Ok(json!({
+            "project": state.slug,
+            "character_id": character_id,
+            "status": record["status"].as_str().unwrap_or(""),
+            "manifest": record["manifest"].clone(),
+        })),
+        None => Err(ToolFailure::domain(
+            "not_found",
+            format!("no sprite-motion registration for {character_id} in this project"),
+        )),
+    }
+}
+
 // ---------- group 7: asset routing and provenance ----------
 
 fn register_asset(store: &mut Store, args: &Value) -> R<Value> {
@@ -4823,6 +4873,11 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "sprite_clip_sample" => crate::spritemotion::clip_sample(arguments),
         "sprite_guide_eval" => crate::spritemotion::guide_eval(arguments),
         "sprite_clip_inspect" => crate::spritemotion::clip_inspect(arguments),
+        // Sprite-motion registry (DESIGN §7): the panel's
+        // stateful half — registrations persisted on the
+        // project spine through the decide() gate (group 22).
+        "sprite_register" => sprite_register(store, arguments),
+        "sprite_get" => sprite_get(store, arguments),
 
         // group 17: VN / investigation authoring (AGW P3-2)
         "vn_branch_flowchart" => vn_branch_flowchart(store, arguments),

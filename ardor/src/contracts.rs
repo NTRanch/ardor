@@ -147,7 +147,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 /// unannotated by accident.
 pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
     let profile = match name {
-        // Reads (76): pure reads over server-held state or
+        // Reads (77): pure reads over server-held state or
         // deterministic computations over named inputs.
         "get_genesis_state"
         | "get_project"
@@ -224,8 +224,9 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "sprite_preset_dump"
         | "sprite_clip_sample"
         | "sprite_guide_eval"
-        | "sprite_clip_inspect" => PROFILE_READ,
-        // Declarative writes (61): set a named record to the
+        | "sprite_clip_inspect"
+        | "sprite_get" => PROFILE_READ,
+        // Declarative writes (62): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
         "upsert_character"
@@ -277,6 +278,7 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "set_safety_surface"
         | "register_chain"
         | "lock_portrait"
+        | "sprite_register"
         | "loc_open"
         | "loc_intake_cue"
         | "loc_intake_scan"
@@ -2094,6 +2096,28 @@ fn build_contracts() -> Vec<ToolContract> {
             schema(
                 &[("clips", json!({"type": ["object", "array"]}))],
                 &["clips"],
+            ),
+        ),
+        // Sprite-motion registry (DESIGN §7): the panel's
+        // stateful half. Registrations persist on the project
+        // spine through the decide() gate; the manifest is the
+        // cross-lane §7 artefact verbatim, and this store is
+        // its NSFW-lane home (an sfw entry's home is the
+        // meister store; the gate refuses it lane_mismatch).
+        (
+            "sprite_register",
+            "Register one DESIGN §7 sprite-motion manifest {kind, character_id, rig_hash, art_hashes, frozen_clip_hashes, content_label, provenance} for a character in the project's cast, persisted on the project spine as a candidate record: hashes must be sha256 digests, at least one art or frozen-clip hash is required, provenance is required, and the only content label admitted is nsfw (an sfw entry is refused lane_mismatch — its registry home is the meister store). Re-registering the identical manifest is idempotent; a changed one is a conflict, never an overwrite.",
+            schema(
+                &[("project", s()), ("manifest", json!({"type": "object"}))],
+                &["project", "manifest"],
+            ),
+        ),
+        (
+            "sprite_get",
+            "Read one character's DESIGN §7 sprite-motion registration back from the project spine: the manifest exactly as registered, with its record status; returns {project, character_id, status, manifest}.",
+            schema(
+                &[("project", s()), ("character_id", s())],
+                &["project", "character_id"],
             ),
         ),
     ];

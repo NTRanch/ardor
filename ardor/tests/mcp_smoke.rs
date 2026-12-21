@@ -284,11 +284,13 @@ fn full_client_round_trip() {
         .collect();
     assert_eq!(
         names.len(),
-        167,
-        "167 tools across the twenty-two groups: {names:?}"
+        169,
+        "169 tools across the twenty-two groups: {names:?}"
     );
     for expected in [
         "sprite_clip_sample",
+        "sprite_register",
+        "sprite_get",
         "create_project",
         "upsert_dialogue",
         "prepare_handoff",

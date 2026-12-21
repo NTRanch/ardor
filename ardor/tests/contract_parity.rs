@@ -1449,6 +1449,16 @@ const PIN: &str = r#"{
    "progress"
   ]
  },
+ "sprite_get": {
+  "properties": [
+   "character_id",
+   "project"
+  ],
+  "required": [
+   "character_id",
+   "project"
+  ]
+ },
  "sprite_guide_eval": {
   "properties": [
    "channel",
@@ -1467,6 +1477,16 @@ const PIN: &str = r#"{
   ],
   "required": [
    "preset"
+  ]
+ },
+ "sprite_register": {
+  "properties": [
+   "manifest",
+   "project"
+  ],
+  "required": [
+   "manifest",
+   "project"
   ]
  },
  "sheet_build": {

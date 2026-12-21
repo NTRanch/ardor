@@ -33,7 +33,7 @@
 
 use serde_json::{Value, json};
 
-use crate::model::{arr, find_by_id, find_by_id_mut, is_sha256_hex};
+use crate::model::{arr, find_by_id, find_by_id_mut, is_sha256_hex, is_valid_id};
 use crate::store::ProjectState;
 
 /// The five safety surfaces every project carries from scaffold.
@@ -49,6 +49,11 @@ pub const TERMINAL: &str = "END";
 /// at this intake that means refusal, never a silent stamp.
 pub const ORIGIN_LANES: [&str; 2] = ["ntranch", "qompassai"];
 pub const CONTENT_LABELS: [&str; 2] = ["nsfw", "sfw"];
+
+/// Bound on one hash array of a sprite-motion registration
+/// manifest (art or frozen clips) — the same bound meister's
+/// registry applies to the same manifest on its side.
+pub const MAX_SPRITE_HASHES: usize = 64;
 
 /// A typed gate refusal: a stable code plus a human message.
 #[derive(Debug)]
@@ -119,6 +124,9 @@ pub enum Op {
     },
     RegisterAsset {
         asset: Value,
+    },
+    RegisterSpriteMotion {
+        manifest: Value,
     },
     RegisterChain {
         chain: Value,
@@ -318,6 +326,7 @@ fn changed_docs(op: &Op) -> Vec<&'static str> {
             "qa",
             "releases",
             "safety",
+            "sprites",
             "story",
             "systems",
         ],
@@ -329,6 +338,7 @@ fn changed_docs(op: &Op) -> Vec<&'static str> {
         | Op::DeclareConditionalDialogue { .. } => vec!["graph"],
         Op::PrepareHandoff { .. } => vec!["releases"],
         Op::RecordAssetHandoff { .. } | Op::RegisterAsset { .. } => vec!["assets"],
+        Op::RegisterSpriteMotion { .. } => vec!["sprites"],
         Op::RegisterPortrait { .. } => vec!["assets", "portraits"],
         Op::LockPortrait { .. } => vec!["portraits"],
         Op::ActivateChain { .. }
@@ -541,6 +551,121 @@ pub(crate) fn check_asset_record(asset: &Value) -> Result<(), Refusal> {
             "an asset record must carry its lane stamp from birth: origin_lane \
              (ntranch or qompassai) and content_label (sfw or nsfw); unlabelled \
              assets do not enter a project",
+        ));
+    }
+    Ok(())
+}
+
+/// The stored sprite-motion registration for one character,
+/// if the project holds one (the `sprites` document's
+/// `registrations` array, keyed by character_id).
+pub(crate) fn find_sprite_registration<'a>(
+    state: &'a ProjectState,
+    character_id: &str,
+) -> Option<&'a Value> {
+    arr(state.doc("sprites"), "registrations")
+        .iter()
+        .find(|r| str_field(r, "character_id") == Some(character_id))
+}
+
+/// The DESIGN §7 sprite-motion manifest checks, judged by
+/// `decide` for `sprite_register` — the same manifest rules
+/// meister's registry enforces on its side of the lane line,
+/// with the lane polarity reversed: ardor is the NSFW lane, so
+/// an `sfw` entry is refused `lane_mismatch` (its registry home
+/// is the meister store, never ardor) and the only label this
+/// store admits is `nsfw`. The character must already be in
+/// the cast; hashes must be canonical sha256 digests, arrays
+/// bounded, at least one art or frozen-clip hash present, and
+/// provenance named. Re-registering the identical manifest is
+/// idempotent; a changed one is a `conflict`, never an
+/// overwrite (the identity-lock precedent).
+fn check_sprite_manifest(state: &ProjectState, manifest: &Value) -> Result<(), Refusal> {
+    let kind = str_field(manifest, "kind").unwrap_or("");
+    if kind != "sprite-motion" {
+        return Err(Refusal::new(
+            "invalid_record",
+            format!("manifest kind is {kind:?}, not \"sprite-motion\""),
+        ));
+    }
+    let character_id = str_field(manifest, "character_id").unwrap_or("");
+    if !is_valid_id(character_id) {
+        return Err(Refusal::new(
+            "invalid_record",
+            "manifest character_id must be a lowercase slug",
+        ));
+    }
+    if !character_exists(state, character_id) {
+        return Err(Refusal::new(
+            "unknown_character",
+            format!(
+                "sprite registration names character {character_id}, who is not in this project's cast"
+            ),
+        ));
+    }
+    let label = str_field(manifest, "content_label").unwrap_or("");
+    if label == "sfw" {
+        return Err(Refusal::new(
+            "lane_mismatch",
+            "sprite-motion entry is labelled sfw; its registry home is the meister store, never ardor",
+        ));
+    }
+    if label != "nsfw" {
+        return Err(Refusal::new(
+            "invalid_record",
+            format!("manifest content_label is {label:?}, not \"nsfw\""),
+        ));
+    }
+    let check_hash = |what: &str, hash: &str| -> Result<(), Refusal> {
+        if is_sha256_hex(hash) {
+            Ok(())
+        } else {
+            Err(Refusal::new(
+                "invalid_content_hash",
+                format!("{what} hash is not a sha256 hex digest: {hash:?}"),
+            ))
+        }
+    };
+    check_hash("rig_hash", str_field(manifest, "rig_hash").unwrap_or(""))?;
+    let mut registered_any = false;
+    for key in ["art_hashes", "frozen_clip_hashes"] {
+        let hashes = manifest.get(key).and_then(Value::as_array).ok_or_else(|| {
+            Refusal::new(
+                "invalid_record",
+                format!("manifest {key} is missing or not an array"),
+            )
+        })?;
+        if hashes.len() > MAX_SPRITE_HASHES {
+            return Err(Refusal::new(
+                "invalid_record",
+                format!("manifest {key} exceeds the {MAX_SPRITE_HASHES}-entry bound"),
+            ));
+        }
+        for hash in hashes {
+            check_hash(key, hash.as_str().unwrap_or(""))?;
+            registered_any = true;
+        }
+    }
+    if !registered_any {
+        return Err(Refusal::new(
+            "invalid_record",
+            "manifest registers no art and no frozen clips",
+        ));
+    }
+    if str_field(manifest, "provenance").unwrap_or("").is_empty() {
+        return Err(Refusal::new(
+            "provenance_required",
+            "a sprite-motion registration must name its provenance; unprovenanced registrations do not enter a project",
+        ));
+    }
+    if let Some(existing) = find_sprite_registration(state, character_id)
+        && existing["manifest"] != *manifest
+    {
+        return Err(Refusal::new(
+            "conflict",
+            format!(
+                "character {character_id} already carries a different sprite-motion registration in this project; a changed registration needs a new ruling, not an overwrite"
+            ),
         ));
     }
     Ok(())
@@ -911,6 +1036,7 @@ pub fn decide(state: &ProjectState, accounts: &Value, op: &Op) -> Result<(), Ref
             Ok(())
         }
         Op::RegisterAsset { asset } => check_asset_record(asset),
+        Op::RegisterSpriteMotion { manifest } => check_sprite_manifest(state, manifest),
         Op::RegisterPortrait { entry, asset } => {
             crate::portraits::decide_register(state, entry, asset)
         }
@@ -1505,6 +1631,29 @@ pub fn apply(state: &mut ProjectState, op: Op) -> Vec<&'static str> {
             match crate::model::find_by_id_mut(doc, "assets", &id) {
                 Some(slot) => *slot = asset,
                 None => crate::model::arr_mut(doc, "assets").push(asset),
+            }
+        }
+        Op::RegisterSpriteMotion { manifest } => {
+            let character_id = str_field(&manifest, "character_id")
+                .unwrap_or("")
+                .to_string();
+            let record = json!({
+                "record_type": "ardor_sprite_motion",
+                "schema_version": 1,
+                "character_id": character_id,
+                "status": "candidate",
+                "origin_lane": "ntranch",
+                "content_label": str_field(&manifest, "content_label").unwrap_or(""),
+                "manifest": manifest,
+            });
+            let doc = state.doc_mut("sprites");
+            let registrations = crate::model::arr_mut(doc, "registrations");
+            match registrations
+                .iter_mut()
+                .find(|r| str_field(r, "character_id") == Some(character_id.as_str()))
+            {
+                Some(slot) => *slot = record,
+                None => registrations.push(record),
             }
         }
         Op::RecordAssetHandoff { asset_id, target } => {

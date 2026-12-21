@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The twenty-two tool groups (167 tools)
+## The twenty-two tool groups (169 tools)
 
 The census of record is the contract table in
 `src/contracts.rs`: one table drives both the advertised
@@ -184,6 +184,15 @@ updating them by hand.
    not render (`scene_build_open`, `scene_build_apply`,
    `scene_build_check`, `scene_build_job`,
    `scene_build_job_status`, `scene_build_job_result`).
+   The group also carries avatar hierarchy transfer
+   (`avatar_transfer`), the maker console's sprite-motion
+   panel (`sprite_preset_dump`, `sprite_clip_sample`,
+   `sprite_guide_eval`, `sprite_clip_inspect`), and the
+   DESIGN §7 sprite-motion registry (`sprite_register`,
+   `sprite_get` — registrations persisted on the project
+   spine through the decide() gate; the NSFW-lane home of
+   the §7 manifest, the counterpart of meister's SFW-side
+   registry).
 
 ## The write gate
 

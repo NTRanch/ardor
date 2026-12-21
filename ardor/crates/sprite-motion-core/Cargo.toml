@@ -1,0 +1,31 @@
+[package]
+name = "sprite-motion-core"
+version = "0.1.0"
+edition = "2024"
+description = "Framework-free core for 2D sprite motion: rigs, calibration, motion filtering, clips, frame editing, and deterministic sprite-sheet/atlas export. Clean-room estate implementation."
+license = "MIT"
+
+[lib]
+name = "sprite_motion_core"
+path = "src/lib.rs"
+
+# Bundled-copy landing (pax/ardor-sprite-motion-panel-20261219),
+# following the avatar-transfer-core fold precedent in this tree:
+# ardor's own equivalent of the sprite-motion core, landed as a
+# workspace member under the engine separation doctrine
+# (2026-12-19) -- SFW and NSFW production stay separate, so ardor
+# carries no dependency into any qompassai or torogao tree. Every
+# source, test, and fixture file is byte-identical to torogao's
+# copy (primo torogao crates/torogao-sprite-motion-core at
+# pax/sprite-motion-separation-20261219, 846a10df), itself
+# byte-identical to the Qompass sprite-motion workspace's
+# sprite-motion-core at branch pax/leg4-build (4486eab). Named
+# differences, manifest-class only: this manifest (ardor
+# workspace-member shape; the torogao copy's standalone workspace
+# block and deny-level workspace lints do not carry — ardor's
+# warn-level lint posture governs its members), and no nested
+# rust-toolchain.toml (ardor's root pin governs the workspace).
+# The crate has no dependencies.
+
+[lints.clippy]
+all = "warn"

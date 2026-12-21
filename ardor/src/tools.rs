@@ -4815,6 +4815,15 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "editor_session_undo" => crate::session::editor_session_undo(arguments),
         "editor_session_redo" => crate::session::editor_session_redo(arguments),
         "editor_session_stack" => crate::session::editor_session_stack(arguments),
+        "avatar_transfer" => crate::avatar::transfer(arguments),
+        // Sprite-motion panel: pure document transforms over
+        // ardor's in-tree sprite-motion-core (the group-18
+        // pattern) — no decide() gate, no store state.
+        "sprite_preset_dump" => crate::spritemotion::preset_dump(arguments),
+        "sprite_clip_sample" => crate::spritemotion::clip_sample(arguments),
+        "sprite_guide_eval" => crate::spritemotion::guide_eval(arguments),
+        "sprite_clip_inspect" => crate::spritemotion::clip_inspect(arguments),
+
         // group 17: VN / investigation authoring (AGW P3-2)
         "vn_branch_flowchart" => vn_branch_flowchart(store, arguments),
         "vn_case_mode" => vn_case_mode(store, arguments),

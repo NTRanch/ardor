@@ -12,6 +12,7 @@
   - Adult-game project data appears only as shape evidence (tool names, payload shapes); no project content is reproduced.
 - **Scope:** this doc is descriptive and prescriptive only; it changes no code.
 - **Group-22 update (landed 2026-12-20, GQ-08 schisma-vendoring landing):** group 22 (scene building, 6 tools, marked ‡ below) joins the surface at this landing; the joined surface is **162 tools in 22 groups**. Group-22 rows are source-derived from the scene branch's contract table, now in this tree; no installed server carries group 22 yet, so no live probe of it exists. The reconciliation is recorded as §6 item 7.
+- **Avatar + sprite-motion panel update (landed 2026-12-20, panel landing):** `avatar_transfer` and the four sprite-motion panel tools (`sprite_preset_dump`, `sprite_clip_sample`, `sprite_guide_eval`, `sprite_clip_inspect`, marked ‡ below) join group 22 at this landing; the joined surface is **167 tools in 22 groups**. The panel rows are source-derived from the panel branch's contract table, now in this tree; no installed server carries them yet, so no live probe of them exists. The reconciliation is recorded as §6 item 8.
 
 ---
 
@@ -265,7 +266,7 @@
 - **Current:** declared `{}`
 - **Recommended:** keep `{}`
 - **Why:**
-  - Backed: 162 tools served from the single contract table in `ardor/src/contracts.rs` — the same table dispatch validates against (`ardor/src/tools.rs`, `dispatch`), so the advertised and enforced surfaces cannot drift apart. Group 21 (localization, 18 tools) is part of the table on `main` (landed 2026-12-11) and group 22 (scene building, 6 tools) joins at the 2026-12-20 landing; the surface is 162 tools in 22 groups.
+  - Backed: 167 tools served from the single contract table in `ardor/src/contracts.rs` — the same table dispatch validates against (`ardor/src/tools.rs`, `dispatch`), so the advertised and enforced surfaces cannot drift apart. Group 21 (localization, 18 tools) is part of the table on `main` (landed 2026-12-11), group 22 (scene building, 6 tools) joins at the 2026-12-20 schisma-vendoring landing, and avatar transfer + the sprite-motion panel (5 tools, group 22) join at the panel landing the same night; the surface is 167 tools in 22 groups.
   - No `listChanged` — the tool list cannot change within a build, so the flag's absence is accurate.
 - **Cite:** [MCP — Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 - **What you enter:**
@@ -276,10 +277,10 @@
 
 ## 3. Per-tool annotations
 
-- **Source:** the contract table of landed `main` — **162 tools**. Group 21's 18 tools (below, marked †) and group 22's 6 tools (below, marked ‡) are taken from the same table and its tool descriptions.
+- **Source:** the contract table of landed `main` — **167 tools**. Group 21's 18 tools (below, marked †) and group 22's 11 tools (below, marked ‡) are taken from the same table and its tool descriptions.
   - **LANDED (2026-12-11, MCP feature wave):** every tool now carries the §3 profile below — `annotation_profile()` in `ardor/src/contracts.rs` assigns each contract its family profile (the table refuses to build for an unprofiled name), and `tool_definitions()` (`ardor/src/server.rs`) projects all four hints explicitly into `tools/list`. The tables below stand as the profile of record; the pre-landing state was **unset → spec default** on all 156, which inverted reality for most of the surface.
 - **Grouping rule for this section (explicit, per the surface's size):**
-  - Justifications group by tool family where the recommended annotation profile is uniform; every family row enumerates all of its member tools by name, and every one of the 162 tools appears in exactly one row; group 21's rows follow the same rule.
+  - Justifications group by tool family where the recommended annotation profile is uniform; every family row enumerates all of its member tools by name, and every one of the 167 tools appears in exactly one row; group 21's rows follow the same rule.
   - Family membership and each family's read/write character are taken from the tools' own live descriptions.
 - **The four recommended profiles:**
   - **Read:** readOnly T / destructive F / idempotent T / openWorld F — 71 tools.
@@ -332,7 +333,7 @@
   - **Standing caveat (the schema's own note):** all annotation properties are *hints* — they are not guaranteed to faithfully describe tool behaviour, and clients should never make tool-use decisions based on annotations received from untrusted servers.
     - Cite: [MCP — Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 
-### Reads — current: unset → defaults (F / T / F / T); recommended: T / F / T / F for all 63 (68 with group 21, 71 with group 22)
+### Reads — current: unset → defaults (F / T / F / T); recommended: T / F / T / F for all 63 (68 with group 21, 71 with group 22, 76 with the avatar + sprite-motion panel)
 
 - **Verdict:** the spec defaults are wrong on three of four hints for every row below — each is a pure read over server-held state or a deterministic computation over named inputs, with no side effects.
 
@@ -354,6 +355,7 @@
 | Editor-session reads: `editor_session_describe`, `editor_session_query`, `editor_session_stack` | T | F | T | F | The read-only query surface of estate-editor-session/1 plus the command-stack read ("Read-only; the stack is the session's edit-history artefact"). |
 | Localization reads †: `loc_inventory`, `loc_glossary_check`, `loc_job_status`, `loc_job_result`, `loc_coverage` | T | F | T | F | Totals and slices over the workspace inventory; the glossary scan reports violations without writing; the two job tools are the in-band view of the Tasks store (the same store `tasks/get` reads); coverage is accounting + defect detection over stored state. |
 | Scene-building reads ‡: `scene_build_check`, `scene_build_job_status`, `scene_build_job_result` | T | F | T | F | Fail-closed validation over a held scene or a caller-supplied document — structured findings, no write; the two job tools are the in-band view of the same Tasks store the localization job tools read. |
+| Avatar & sprite-motion panel reads ‡: `avatar_transfer`, `sprite_preset_dump`, `sprite_clip_sample`, `sprite_guide_eval`, `sprite_clip_inspect` | T | F | T | F | Pure document transforms over caller-supplied documents through the in-tree avatar-transfer-core and sprite-motion-core (the group-18 pattern): hierarchy matching and transfer reporting, preset dump, clip sampling and inspection, guide evaluation — deterministic computations, no decide() gate, no store state. |
 
 ### Declarative writes — current: unset → defaults (F / T / F / T); recommended: F / F / T / F for all 49 (59 with group 21, 61 with group 22)
 
@@ -399,7 +401,7 @@
 | `editor_session_undo` | unset → F / T / F / T | F / F / F / F | Restores the most recent batch's exact before-values and moves the stack cursor; a second call undoes the *next* batch, so not idempotent. Destructive F: it restores, it does not delete. |
 | `editor_session_redo` | unset → F / T / F / T | F / F / F / F | Re-applies the next undone batch and moves the cursor; symmetric with undo. |
 
-- **Structural note:** every correction above is one mechanism — annotation profiles keyed by contract in `ardor/src/contracts.rs`, projected in `tool_definitions()` — **landed 2026-12-11** (gap 1 in §6). The per-family value census on the joined table: reads 71; declarative + output-build (F/F/T/F) 65; append + session-rewind (F/F/F/F) 23; destructive-idempotent (F/T/T/F) 2; destructive (F/T/F/F) 1 — the group-22 families ride the same `annotation_profile()` table the scene branch's contracts already carry.
+- **Structural note:** every correction above is one mechanism — annotation profiles keyed by contract in `ardor/src/contracts.rs`, projected in `tool_definitions()` — **landed 2026-12-11** (gap 1 in §6). The per-family value census on the joined table: reads 76; declarative + output-build (F/F/T/F) 65; append + session-rewind (F/F/F/F) 23; destructive-idempotent (F/T/T/F) 2; destructive (F/T/F/F) 1 — the group-22 families ride the same `annotation_profile()` table, extended at the panel landing for the avatar + sprite-motion panel reads.
 
 ## 4. Completions candidates
 
@@ -511,6 +513,9 @@
 - **7. Group 22 (scene building) — what it closes, and the reconciliation it creates.**
   - **Closed:** ardor had no 3D scene surface — group 22 adds the scene-3d/1 document tools (`scene_build_open`, `scene_build_apply`, `scene_build_check`) and the Tasks-backed build jobs (`scene_build_job`, `scene_build_job_status`, `scene_build_job_result`), with the schisma proving embedded in `scene_build_job` (tranche-2 proving; the vendored schisma crate rides this landing, GQ-08).
   - **Reconciled at landing (2026-12-20):** group 22 was built on branch lineage off `18c236b`, whose contract table carries 113 tools (118 on that lineage with group 22); this doc's base lineage carries 156. The landing joined the lineages on `main`: the contract census re-ran on the joined table (**162 tools in 22 groups**), §3's enumeration gains the three ‡ families (reads 71; declarative + output-build 65; append + session-rewind 23), and the smoke census pins 162.
+- **8. Avatar transfer + the sprite-motion panel — what it closes, and the reconciliation it creates.**
+  - **Closed:** ardor had no avatar or sprite-motion surface — the panel adds `avatar_transfer` (the folded avatar-transfer-core: hierarchy matching, component and blendshape copy, controller adaptation) and the maker console's sprite-motion panel (`sprite_preset_dump`, `sprite_clip_sample`, `sprite_guide_eval`, `sprite_clip_inspect` over the in-tree sprite-motion-core), all as pure document transforms in group 22.
+  - **Reconciled at landing (2026-12-20):** the panel was built on branch `pax/ardor-sprite-motion-panel-20261219` (the scene-build lineage off `18c236b`, 123 tools on that lineage); this doc's base lineage carries 156, joined to 162 by the group-22 landing (item 7). This landing joined the panel lineage on `main`: the contract census re-ran on the joined table (**167 tools in 22 groups**), §3's enumeration gains the avatar & sprite-motion panel reads family (reads 76; declarative + output-build 65; append + session-rewind 23), the annotation profiles for all eleven group-22 tools were written into `annotation_profile` at the join (the panel lineage predates the profile machinery), and the smoke census pins 167. This landing carries no schisma vendoring and no tranche-2 proving — those ride the GQ-08 landing (item 7).
   - **Open follow-on:** the §1 instructions string as landed carries no scene-building line; the scene branch's drafted line (see §1 drafting notes) is not wired into `ardor/src/instructions.md`. Wiring it means updating the string and re-pinning the limits-test counts — a named follow-on, not done by this landing.
 - **Everything else probed needs no work:**
   - The capability declarations (extensions, resources, tools — all backed live and in code)

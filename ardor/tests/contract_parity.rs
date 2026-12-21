@@ -64,6 +64,19 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "avatar_transfer": {
+  "properties": [
+   "assets",
+   "options",
+   "source",
+   "target"
+  ],
+  "required": [
+   "assets",
+   "source",
+   "target"
+  ]
+ },
  "bind_reaction_item": {
   "properties": [
    "project",
@@ -1412,6 +1425,48 @@ const PIN: &str = r#"{
    "config",
    "project",
    "surface"
+  ]
+ },
+ "sprite_clip_inspect": {
+  "properties": [
+   "clips"
+  ],
+  "required": [
+   "clips"
+  ]
+ },
+ "sprite_clip_sample": {
+  "properties": [
+   "clip_index",
+   "clips",
+   "frame",
+   "loop",
+   "progress"
+  ],
+  "required": [
+   "clips",
+   "frame",
+   "progress"
+  ]
+ },
+ "sprite_guide_eval": {
+  "properties": [
+   "channel",
+   "guide",
+   "t"
+  ],
+  "required": [
+   "channel",
+   "guide",
+   "t"
+  ]
+ },
+ "sprite_preset_dump": {
+  "properties": [
+   "preset"
+  ],
+  "required": [
+   "preset"
   ]
  },
  "sheet_build": {

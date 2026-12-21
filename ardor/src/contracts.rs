@@ -147,7 +147,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 /// unannotated by accident.
 pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
     let profile = match name {
-        // Reads (71): pure reads over server-held state or
+        // Reads (76): pure reads over server-held state or
         // deterministic computations over named inputs.
         "get_genesis_state"
         | "get_project"
@@ -219,7 +219,12 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "loc_coverage"
         | "scene_build_check"
         | "scene_build_job_status"
-        | "scene_build_job_result" => PROFILE_READ,
+        | "scene_build_job_result"
+        | "avatar_transfer"
+        | "sprite_preset_dump"
+        | "sprite_clip_sample"
+        | "sprite_guide_eval"
+        | "sprite_clip_inspect" => PROFILE_READ,
         // Declarative writes (61): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
@@ -281,9 +286,8 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "loc_translation_set"
         | "loc_translations_import"
         | "loc_artifact_register"
-        | "loc_ocr_image"
-        | "scene_build_open"
-        | "scene_build_apply" => PROFILE_DECLARATIVE_WRITE,
+        | "loc_ocr_image" => PROFILE_DECLARATIVE_WRITE,
+        "scene_build_open" | "scene_build_apply" => PROFILE_DECLARATIVE_WRITE,
         // Append / record writes (21): each call births a new
         // ledger entry, registration, prepared record, or
         // recorded run.
@@ -306,8 +310,8 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "run_chain_validation"
         | "run_playtest"
         | "loc_translate_job"
-        | "loc_image_pipeline_job"
-        | "scene_build_job" => PROFILE_APPEND_WRITE,
+        | "loc_image_pipeline_job" => PROFILE_APPEND_WRITE,
+        "scene_build_job" => PROFILE_APPEND_WRITE,
         // Output builds (4): an artefact rebuilt from the same
         // inputs is reproduced, nothing else changes.
         "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" => {
@@ -2029,6 +2033,68 @@ fn build_contracts() -> Vec<ToolContract> {
             "scene_build_job_result",
             "In-band result of one scene build job in the Tasks store: the completed job's step results, or its error, or its live status while it runs.",
             schema(&[("job_id", s())], &["job_id"]),
+        ),
+        // Avatar transfer: the folded avatar-transfer-core, a pure
+        // document transform — read-only, no decide() gate, no
+        // store state (the group-18 pattern).
+        (
+            "avatar_transfer",
+            "Transfer one avatar's setup onto another: hierarchy matching, component and blendshape copy, controller adaptation. Pure document transform over ardor's in-tree avatar-transfer-core; returns the transfer report, the adapted target, and the adapted asset table.",
+            schema(
+                &[
+                    ("assets", json!({"type": "object"})),
+                    ("source", json!({"type": "object"})),
+                    ("target", json!({"type": "object"})),
+                    ("options", json!({"type": "object"})),
+                ],
+                &["assets", "source", "target"],
+            ),
+        ),
+        // Sprite-motion panel: ardor's in-tree sprite-motion-core
+        // as pure document transforms (the group-18 pattern) —
+        // the maker console's sprite-motion panel surface:
+        // presets, clip sampling, guide evaluation, inspection.
+        (
+            "sprite_preset_dump",
+            "Dump one built-in sprite-motion preset clip (Idle, Walk, Run, Jump, Attack) as a clips document: an array holding the single clip object, in the clip form the sampler and inspector consume.",
+            schema(&[("preset", s())], &["preset"]),
+        ),
+        (
+            "sprite_clip_sample",
+            "Sample one clip of a clips document (a clip object or an array of clip objects) at a frame index and fractional progress in [0, 1] through the core's Fritsch-Butland between sampler; returns {clip, frame, progress, pose}. Loop wraparound is on unless `loop` is false; `clip_index` selects among clips (default 0).",
+            schema(
+                &[
+                    ("clips", json!({"type": ["object", "array"]})),
+                    ("frame", i64()),
+                    (
+                        "progress",
+                        json!({"type": "number", "minimum": 0, "maximum": 1}),
+                    ),
+                    ("loop", json!({"type": "boolean"})),
+                    ("clip_index", i64()),
+                ],
+                &["clips", "frame", "progress"],
+            ),
+        ),
+        (
+            "sprite_guide_eval",
+            "Evaluate one channel of an OpenSprite motion-guide document (curves-1) at time `t` seconds through the core's open-track guide evaluation; returns {channel, t, value}.",
+            schema(
+                &[
+                    ("guide", json!({"type": "object"})),
+                    ("channel", i64()),
+                    ("t", json!({"type": "number"})),
+                ],
+                &["guide", "channel", "t"],
+            ),
+        ),
+        (
+            "sprite_clip_inspect",
+            "Summarize a clips document (a clip object or an array of clip objects): per clip its name, fps, frame and channel counts, trim window, and source tag; returns {clips, count}.",
+            schema(
+                &[("clips", json!({"type": ["object", "array"]}))],
+                &["clips"],
+            ),
         ),
     ];
     specs

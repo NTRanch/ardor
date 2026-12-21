@@ -86,11 +86,13 @@ pub enum Group {
     PaintFill,
     /// 2D scene checks.
     SceneChecks,
+    /// sprite-motion panel.
+    SpriteMotion,
 }
 
 impl Group {
     /// All groups in display (server) order.
-    pub const ALL: [Group; 17] = [
+    pub const ALL: [Group; 18] = [
         Group::Projects,
         Group::CastCanon,
         Group::ScenesSystems,
@@ -108,6 +110,7 @@ impl Group {
         Group::VerdictPacks,
         Group::PaintFill,
         Group::SceneChecks,
+        Group::SpriteMotion,
     ];
 
     /// Short label for panels.
@@ -130,6 +133,7 @@ impl Group {
             Group::VerdictPacks => "verdict packs",
             Group::PaintFill => "paint fill",
             Group::SceneChecks => "2D scene checks",
+            Group::SpriteMotion => "sprite motion",
         }
     }
 }
@@ -894,6 +898,42 @@ pub fn catalogue() -> Vec<WorkflowDef> {
             plan_only: false,
             needs_project: false,
         },
+        WorkflowDef {
+            id: "sprite-preset-dump",
+            title: "Dump a built-in sprite-motion preset clip",
+            tool: "sprite_preset_dump",
+            group: Group::SpriteMotion,
+            consequential: false,
+            plan_only: false,
+            needs_project: false,
+        },
+        WorkflowDef {
+            id: "sprite-clip-inspect",
+            title: "Inspect a sprite-motion clips document",
+            tool: "sprite_clip_inspect",
+            group: Group::SpriteMotion,
+            consequential: false,
+            plan_only: false,
+            needs_project: false,
+        },
+        WorkflowDef {
+            id: "sprite-clip-sample",
+            title: "Sample a sprite-motion clip at fractional progress",
+            tool: "sprite_clip_sample",
+            group: Group::SpriteMotion,
+            consequential: false,
+            plan_only: false,
+            needs_project: false,
+        },
+        WorkflowDef {
+            id: "sprite-guide-eval",
+            title: "Evaluate a sprite-motion guide channel",
+            tool: "sprite_guide_eval",
+            group: Group::SpriteMotion,
+            consequential: false,
+            plan_only: false,
+            needs_project: false,
+        },
     ]
 }
 
@@ -947,7 +987,7 @@ mod tests {
     /// live-server test checks this same set against the
     /// server's own `tools/list`; this pin keeps the unit
     /// suite honest without a server.
-    const EXPECTED_TOOLS: [&str; 82] = [
+    const EXPECTED_TOOLS: [&str; 86] = [
         "get_genesis_state",
         "record_default_ruling",
         "record_clearance_sheet",
@@ -1030,6 +1070,10 @@ mod tests {
         "paint_check_unpainted",
         "paint_check_alpha",
         "vector_check_styles",
+        "sprite_preset_dump",
+        "sprite_clip_inspect",
+        "sprite_clip_sample",
+        "sprite_guide_eval",
     ];
 
     #[test]

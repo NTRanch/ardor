@@ -5,6 +5,7 @@
 
 pub mod accounts;
 pub mod app;
+pub mod avatar;
 pub mod canon;
 pub mod chains;
 pub mod channels;
@@ -35,6 +36,7 @@ pub mod scenebuild;
 pub mod server;
 pub mod session;
 pub mod sheet;
+pub mod spritemotion;
 pub mod store;
 pub mod systems;
 pub mod tables;

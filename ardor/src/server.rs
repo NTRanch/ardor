@@ -503,7 +503,7 @@ mod tests {
             PROFILE_DESTRUCTIVE_WRITE, PROFILE_OUTPUT_BUILD, PROFILE_READ, PROFILE_SESSION_REWIND,
         };
         let defs = tool_definitions();
-        assert_eq!(defs.len(), 162, "the census of record");
+        assert_eq!(defs.len(), 167, "the census of record");
         let (mut read, mut decl, mut append, mut output, mut dest_idem, mut dest, mut rewind) =
             (0, 0, 0, 0, 0, 0, 0);
         for tool in &defs {
@@ -551,10 +551,10 @@ mod tests {
         }
         // Capability doc §3 counts. Declarative and output-build
         // share hint values, as do append and session-rewind, so
-        // the value-level census is: reads 71; F/F/T/F 65
+        // the value-level census is: reads 76; F/F/T/F 65
         // (61 declarative + 4 output); F/F/F/F 23 (21 append +
         // 2 rewind); F/T/T/F 2; F/T/F/F 1.
-        assert_eq!(read, 71);
+        assert_eq!(read, 76);
         assert_eq!(decl + output, 65);
         assert_eq!(append + rewind, 23);
         assert_eq!(dest_idem, 2);

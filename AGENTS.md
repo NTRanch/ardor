@@ -16,7 +16,7 @@ This repository follows the estate repo standard
 Ardor is NTRanch's game/app maker MCP server — one authoring surface for building adult (18+) games and apps end to end: project scaffolding, cast and canon, scenes and systems, kink-legitimate dialogue as structured data, story and levels, content-safety systems, asset routing, deterministic playtest QA, release handoffs to 47 verified channels, and channel credential references (never values).
 
 - Modern MCP era only (2026-07-28). MCP Registry name: `io.github.NTRanch/ardor` (see `server.json`, version 0.3.0 at the evidence snapshot).
-- **162 tools in 22 groups** (groups 1–18 plus 7b, 20, group 21 localization, and group 22 scene building), counted from `ardor/src/contracts.rs` — **the contract table is the census of record for the tool surface.** If a count elsewhere disagrees with `contracts.rs`, `contracts.rs` wins and the other text is stale.
+- **167 tools in 22 groups** (groups 1–18 plus 7b, 20, group 21 localization, and group 22 scene building, avatar transfer and the sprite-motion panel), counted from `ardor/src/contracts.rs` — **the contract table is the census of record for the tool surface.** If a count elsewhere disagrees with `contracts.rs`, `contracts.rs` wins and the other text is stale.
 - Ardor holds authored project state across sessions and enforces canon and safety decisions through a decide()-class gate before canonical writes.
 - Stage 1 Genesis adds a ruled defaults ledger and evidence-graded name clearance; see `docs/GENESIS.md`.
 - License: Apache-2.0. Guide of record on the hero image: Valentina.

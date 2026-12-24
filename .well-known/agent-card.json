@@ -6,8 +6,8 @@
         "params": {
           "generatedFrom": {
             "date": "2026-12-24",
-            "generator": "gunsmith 0.15.0",
-            "sourceCommit": "11c85c1"
+            "generator": "gunsmith 0.16.0",
+            "sourceCommit": "d2b765f"
           },
           "implementation": "rmcp",
           "interface": "mcp",
@@ -389,7 +389,7 @@
       ]
     },
     {
-      "description": "scene_cel_census: The SK-0702 §9 value census over a rendered PNG (native pngcodec; ardor measures, it does not render): distinct subject values, the top-8 share, and per-material band presence against the cel materials declared by a held scene or an explicit document (scene_cel_census).",
+      "description": "scene_cel_census: The SK-0702 §9 value census over a rendered PNG (scene_cel_census).",
       "id": "ardor-surface",
       "name": "ardor surface",
       "tags": [

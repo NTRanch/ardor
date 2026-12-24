@@ -5,8 +5,8 @@
         "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
         "params": {
           "generatedFrom": {
-            "date": "2026-12-21",
-            "generator": "gunsmith 0.13.0",
+            "date": "2026-12-24",
+            "generator": "gunsmith 0.15.0",
             "sourceCommit": "11c85c1"
           },
           "implementation": "rmcp",
@@ -155,6 +155,7 @@
             "scene_build_job_result",
             "scene_build_job_status",
             "scene_build_open",
+            "scene_cel_census",
             "set_reaction_profile",
             "set_safety_surface",
             "sheet_build",
@@ -380,7 +381,15 @@
       ]
     },
     {
-      "description": "sprite_get: Read one character's DESIGN §7 sprite-motion registration back from the project spine: the manifest exactly as registered, with its record status; returns {project, character_id, status, manifest}; sprite_register: Register one DESIGN §7 sprite-motion manifest {kind, character_id, rig_hash, art_hashes, frozen_clip_hashes, content_label, provenance} for a character in the project's cast, persisted on the project spine as a candidate record: hashes must be sha256 digests, at least one art or frozen-clip hash is required, provenance is required, and the only content label admitted is nsfw (an sfw entry is refused lane_mismatch — its registry home is the meister store) (sprite_get, sprite_register).",
+      "description": "sprite_get: Read one character's DESIGN §7 sprite-motion registration back from the project spine: the manifest exactly as registered, with its record status; returns {project, character_id, status, manifest}; sprite_register: Register one DESIGN §7 sprite-motion manifest {kind, character_id, rig_hash, art_hashes, frozen_clip_hashes, content_label, provenance} for a character in the project's cast, persisted on the project spine as a candidate record: hashes must be sha256 digests, at least one art or frozen-clip hash is required, provenance is required, and the only content label admitted is nsfw (sprite_get, sprite_register).",
+      "id": "ardor-surface",
+      "name": "ardor surface",
+      "tags": [
+        "mcp"
+      ]
+    },
+    {
+      "description": "scene_cel_census: The SK-0702 §9 value census over a rendered PNG (native pngcodec; ardor measures, it does not render): distinct subject values, the top-8 share, and per-material band presence against the cel materials declared by a held scene or an explicit document (scene_cel_census).",
       "id": "ardor-surface",
       "name": "ardor surface",
       "tags": [

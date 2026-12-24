@@ -1,5 +1,11 @@
 # Changelog — Ardor
 
+## 0.5.0 — 2026-12-24
+
+- **Cel capability (SK-0702 law)** — group 22 learns cel authoring and the cel gate. A scene-3d/1 material may carry the frozen cel spec (`cel: {base, steps, thresholds, gain, ratios, outline}`) as data, in the authoring piece/character block or the runtime material object; `validate()` enforces the measured law as named findings: steps ∈ {2,3,4}; thresholds the normalised tables ({0.18} / {0.12, 0.30} / {0.12, 0.22, 0.38}) or strictly increasing values in (0,1); gain > 0; band ratios lit 1.00 / mid 0.78 / shadow 0.58 / deep 0.36 unless an explicit `ratios_override`; SSS and gradient terms forbidden on cel materials; a single key light in a cel scene; outline width 0.4–1.0 % of the declared subject height. The `cel-stage` scaffold (single key, three cel materials, hull-outlined subjects) instantiates through `scene_build_open`; `runtime_export()` emits the cel block unchanged — the export a torogao cel route consumes. New tool `scene_cel_census` runs the §9 value census over a rendered PNG (native pngcodec): distinct subject values, top-8 share, per-material band presence — PASS at ≤ 40 distinct values, top-8 share ≥ 0.95, ≥ 2 band colours per material, with a gradient melt named on failure. Surface: 170 tools in 22 groups.
+
+Landed on main 2026-12-24 via the `ntranch` remote; the /opt deploy round (installed binary + gunsmith card regeneration) follows separately.
+
 ## 0.4.0 — 2026-12-21
 
 - **Sprite-motion registry (DESIGN §7)** — the panel's stateful half lands in group 22: `sprite_register` persists one §7 manifest per character on the project spine (new store document `sprites`) through the decide() gate, under the same manifest rules meister's SFW-side registry enforces with the lane polarity reversed — the only label admitted is `nsfw`; an `sfw` entry is refused `lane_mismatch` — and `sprite_get` reads the registration back verbatim. Identical re-register is idempotent; a changed one is a `conflict`, never an overwrite. Surface: 169 tools in 22 groups.

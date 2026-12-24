@@ -418,7 +418,11 @@ mod tests {
         let mut store = crate::tasks::Store::new();
         let id = store.create("loc_translate_job");
         let view = serde_json::to_value(detailed_task(&store.get(&id).unwrap())).unwrap();
-        assert_eq!(view["taskId"], json!(id), "the projection carries the minted id");
+        assert_eq!(
+            view["taskId"],
+            json!(id),
+            "the projection carries the minted id"
+        );
         assert_eq!(view["status"], "working");
         assert_eq!(view["pollIntervalMs"], 250);
         store
@@ -503,7 +507,7 @@ mod tests {
             PROFILE_DESTRUCTIVE_WRITE, PROFILE_OUTPUT_BUILD, PROFILE_READ, PROFILE_SESSION_REWIND,
         };
         let defs = tool_definitions();
-        assert_eq!(defs.len(), 169, "the census of record");
+        assert_eq!(defs.len(), 170, "the census of record");
         let (mut read, mut decl, mut append, mut output, mut dest_idem, mut dest, mut rewind) =
             (0, 0, 0, 0, 0, 0, 0);
         for tool in &defs {
@@ -551,10 +555,10 @@ mod tests {
         }
         // Capability doc §3 counts. Declarative and output-build
         // share hint values, as do append and session-rewind, so
-        // the value-level census is: reads 77; F/F/T/F 66
+        // the value-level census is: reads 78; F/F/T/F 66
         // (62 declarative + 4 output); F/F/F/F 23 (21 append +
         // 2 rewind); F/T/T/F 2; F/T/F/F 1.
-        assert_eq!(read, 77);
+        assert_eq!(read, 78);
         assert_eq!(decl + output, 66);
         assert_eq!(append + rewind, 23);
         assert_eq!(dest_idem, 2);

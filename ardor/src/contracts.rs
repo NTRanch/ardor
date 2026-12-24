@@ -220,6 +220,7 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "scene_build_check"
         | "scene_build_job_status"
         | "scene_build_job_result"
+        | "scene_cel_census"
         | "avatar_transfer"
         | "sprite_preset_dump"
         | "sprite_clip_sample"
@@ -1999,11 +2000,14 @@ fn build_contracts() -> Vec<ToolContract> {
         // not render.
         (
             "scene_build_open",
-            "Open a scene-3d/1 document in the project store: create a blank scene, instantiate a shipped scaffold (staging-lounge, tutorial-overlay) with named parameter substitution, or author from an explicit document. The document validates fail-closed before it lands; a refused document leaves the store untouched. Returns the scene handle plus a summary. Reopening a held scene returns it unchanged.",
+            "Open a scene-3d/1 document in the project store: create a blank scene, instantiate a shipped scaffold (staging-lounge, tutorial-overlay, cel-stage) with named parameter substitution, or author from an explicit document. The document validates fail-closed before it lands; a refused document leaves the store untouched. Returns the scene handle plus a summary. Reopening a held scene returns it unchanged.",
             schema(
                 &[
                     ("scene", s_max(64)),
-                    ("scaffold", en(&["staging-lounge", "tutorial-overlay"])),
+                    (
+                        "scaffold",
+                        en(&["staging-lounge", "tutorial-overlay", "cel-stage"]),
+                    ),
                     ("title", s()),
                     ("params", o()),
                     ("document", o()),
@@ -2035,6 +2039,19 @@ fn build_contracts() -> Vec<ToolContract> {
             "scene_build_job_result",
             "In-band result of one scene build job in the Tasks store: the completed job's step results, or its error, or its live status while it runs.",
             schema(&[("job_id", s())], &["job_id"]),
+        ),
+        (
+            "scene_cel_census",
+            "The SK-0702 §9 value census over a rendered PNG (native pngcodec; ardor measures, it does not render): distinct subject values, the top-8 share, and per-material band presence against the cel materials declared by a held scene or an explicit document. PASS = at most 40 distinct subject values, top-8 share at least 0.95, and at least 2 band colours present per declared cel material; a gradient melt is named in the findings. The subject is the pixels differing from the background (the caller's background, else the corners' majority colour). Returns the census with a pass/fail verdict — a failed census is a measurement, not a refusal; an unreadable or non-PNG file refuses.",
+            schema(
+                &[
+                    ("path", s()),
+                    ("scene", s_max(64)),
+                    ("document", o()),
+                    ("background", a()),
+                ],
+                &["path"],
+            ),
         ),
         // Avatar transfer: the folded avatar-transfer-core, a pure
         // document transform — read-only, no decide() gate, no

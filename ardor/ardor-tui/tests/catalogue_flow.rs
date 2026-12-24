@@ -50,7 +50,13 @@ const FACETS: &str = r#"{
 }"#;
 
 fn app_with_catalogue() -> (App<FakeFacade>, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("ardor-cat-test-{}", std::process::id()));
+    // One scratch dir per call: the tests in this binary run in
+    // parallel threads of one process, and a pid-only key made
+    // them share (and remove) a single catalogue directory —
+    // the standing catalogue_flow flake, cured 2026-12-24.
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("ardor-cat-test-{}-{seq}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
     let manifest = dir.join("catalogue.json");
     let facets = dir.join("facets.json");

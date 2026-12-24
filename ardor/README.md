@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The twenty-two tool groups (169 tools)
+## The twenty-two tool groups (170 tools)
 
 The census of record is the contract table in
 `src/contracts.rs`: one table drives both the advertised
@@ -173,7 +173,7 @@ updating them by hand.
    documents (torogao's hierarchical scene format: piece /
    character / light / camera / anchor nodes under one
    active camera): open or instantiate a shipped scaffold
-   (`staging-lounge`, `tutorial-overlay` in
+   (`staging-lounge`, `tutorial-overlay`, `cel-stage` in
    `ardor/scaffolds/`, with `ardor-build-config/1`
    instantiation configs), apply named edits as data
    (validated before commit), fail-closed document checks
@@ -184,6 +184,16 @@ updating them by hand.
    not render (`scene_build_open`, `scene_build_apply`,
    `scene_build_check`, `scene_build_job`,
    `scene_build_job_status`, `scene_build_job_result`).
+   The group also carries the cel capability (SK-0702
+   law): a material may carry the frozen cel spec
+   (`cel: {base, steps, thresholds, gain, ratios,
+   outline}`) as data, `validate()` enforces the law as
+   named findings, the `cel-stage` scaffold authors a
+   law-abiding cel scene (single key, three cel
+   materials, hull-outlined subjects), and
+   `scene_cel_census` runs the §9 value census over a
+   rendered PNG against the scene's declared cel
+   materials.
    The group also carries avatar hierarchy transfer
    (`avatar_transfer`), the maker console's sprite-motion
    panel (`sprite_preset_dump`, `sprite_clip_sample`,

@@ -7,6 +7,7 @@ pub mod accounts;
 pub mod app;
 pub mod avatar;
 pub mod canon;
+pub mod cel;
 pub mod chains;
 pub mod channels;
 pub mod checks2d;

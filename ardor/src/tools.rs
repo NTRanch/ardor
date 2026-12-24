@@ -766,10 +766,9 @@ fn register_scene_command(store: &mut Store, args: &Value) -> R<Value> {
             "scene command requires an 'args_shape' object (the argument shape, as data)",
         ));
     }
-    let noop = find_by_id(state.doc("graph"), "scene_commands", &id)
-        .is_some_and(|existing| {
-            crate::model::canonical(existing) == crate::model::canonical(&command)
-        });
+    let noop = find_by_id(state.doc("graph"), "scene_commands", &id).is_some_and(|existing| {
+        crate::model::canonical(existing) == crate::model::canonical(&command)
+    });
     gated_write(
         store,
         &mut state,
@@ -799,7 +798,9 @@ fn declare_conditional_dialogue(store: &mut Store, args: &Value) -> R<Value> {
     match kinds {
         Some(list)
             if !list.is_empty()
-                && list.iter().all(|k| k.as_str().is_some_and(|s| !s.is_empty()))
+                && list
+                    .iter()
+                    .all(|k| k.as_str().is_some_and(|s| !s.is_empty()))
                 && {
                     let mut seen = std::collections::HashSet::new();
                     list.iter().all(|k| seen.insert(k.as_str().unwrap_or("")))
@@ -850,17 +851,39 @@ fn typed_table(store: &mut Store, args: &Value, kind: &str, payload_key: &str) -
     crate::tables::validate(kind, &payload).map_err(ToolFailure::params)?;
     let id = payload["id"].as_str().unwrap_or("").to_string();
     let op = match kind {
-        "timetable" => Op::UpsertTimetable { timetable: payload.clone() },
-        "stat_block" => Op::DeclareStatBlock { stat_block: payload.clone() },
-        "schedule" => Op::UpsertSchedule { schedule: payload.clone() },
-        "minigame" => Op::DeclareMinigame { minigame: payload.clone() },
-        "threshold_events" => Op::DeclareThresholdEvents { threshold_events: payload.clone() },
-        "run_config" => Op::DeclareRunConfig { run_config: payload.clone() },
-        "wave_table" => Op::DeclareWaveTable { wave_table: payload.clone() },
-        "card_offer" => Op::DeclareCardOffer { card_offer: payload.clone() },
-        "text_table" => Op::DeclareTextTable { text_table: payload.clone() },
-        "card_table" => Op::DeclareCardTable { card_table: payload.clone() },
-        "chapter_hand" => Op::DeclareChapterHand { chapter_hand: payload.clone() },
+        "timetable" => Op::UpsertTimetable {
+            timetable: payload.clone(),
+        },
+        "stat_block" => Op::DeclareStatBlock {
+            stat_block: payload.clone(),
+        },
+        "schedule" => Op::UpsertSchedule {
+            schedule: payload.clone(),
+        },
+        "minigame" => Op::DeclareMinigame {
+            minigame: payload.clone(),
+        },
+        "threshold_events" => Op::DeclareThresholdEvents {
+            threshold_events: payload.clone(),
+        },
+        "run_config" => Op::DeclareRunConfig {
+            run_config: payload.clone(),
+        },
+        "wave_table" => Op::DeclareWaveTable {
+            wave_table: payload.clone(),
+        },
+        "card_offer" => Op::DeclareCardOffer {
+            card_offer: payload.clone(),
+        },
+        "text_table" => Op::DeclareTextTable {
+            text_table: payload.clone(),
+        },
+        "card_table" => Op::DeclareCardTable {
+            card_table: payload.clone(),
+        },
+        "chapter_hand" => Op::DeclareChapterHand {
+            chapter_hand: payload.clone(),
+        },
         _ => unreachable!("unknown typed-table kind"),
     };
     gated_write(store, &mut state, op)?;
@@ -1444,9 +1467,9 @@ fn register_asset(store: &mut Store, args: &Value) -> R<Value> {
         };
         let mut names = std::collections::BTreeSet::new();
         for g in groups {
-            let go = g.as_object().ok_or_else(|| {
-                ToolFailure::params("palette group must be an object")
-            })?;
+            let go = g
+                .as_object()
+                .ok_or_else(|| ToolFailure::params("palette group must be an object"))?;
             if go.len() != 4
                 || !["name", "base", "shade_1", "shade_2"]
                     .iter()
@@ -1456,9 +1479,10 @@ fn register_asset(store: &mut Store, args: &Value) -> R<Value> {
                     "palette group carries exactly the fields name, base, shade_1, shade_2",
                 ));
             }
-            let name = go["name"].as_str().filter(|s| !s.is_empty()).ok_or_else(|| {
-                ToolFailure::params("palette group requires a non-empty 'name'")
-            })?;
+            let name = go["name"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| ToolFailure::params("palette group requires a non-empty 'name'"))?;
             if !names.insert(name.to_string()) {
                 return Err(ToolFailure::params(format!(
                     "palette group name '{name}' is duplicated"
@@ -4586,6 +4610,50 @@ fn scene_build_check(store: &mut Store, args: &Value) -> R<Value> {
     }))
 }
 
+fn scene_cel_census(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let path = req_str(&map, "path")?;
+    let doc = if let Some(document) = map.get("document") {
+        Some(document.clone())
+    } else if map.get("scene").is_some() {
+        let (_id, doc) = scene_load(store, &map)?;
+        Some(doc)
+    } else {
+        None
+    };
+    let background = match map.get("background") {
+        None => None,
+        Some(v) => {
+            let a = v
+                .as_array()
+                .filter(|a| a.len() == 3)
+                .ok_or_else(|| ToolFailure::params("background must be [r, g, b]".to_string()))?;
+            let mut rgb = [0u8; 3];
+            for (i, c) in a.iter().enumerate() {
+                rgb[i] = c
+                    .as_u64()
+                    .and_then(|n| u8::try_from(n).ok())
+                    .ok_or_else(|| {
+                        ToolFailure::params(
+                            "background components must be integers in [0, 255]".to_string(),
+                        )
+                    })?;
+            }
+            Some(rgb)
+        }
+    };
+    let bytes = std::fs::read(&path).map_err(|e| {
+        ToolFailure::domain(
+            "scene_cel_census_refused",
+            format!("cannot read {path}: {e}"),
+        )
+    })?;
+    let mut out = crate::cel::census_png(&bytes, doc.as_ref(), background)
+        .map_err(|e| ToolFailure::domain("scene_cel_census_refused", e))?;
+    out["path"] = json!(path);
+    Ok(out)
+}
+
 fn scene_render_config(store: &Store) -> R<crate::scenebuild::RenderConfig> {
     match store.load_scene_engines_text()? {
         None => Ok(crate::scenebuild::RenderConfig::default()),
@@ -4830,6 +4898,7 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "scene_build_job" => scene_build_job(store, arguments),
         "scene_build_job_status" => scene_build_job_status(store, arguments),
         "scene_build_job_result" => scene_build_job_result(store, arguments),
+        "scene_cel_census" => scene_cel_census(store, arguments),
         // group 21: localization
         "loc_open" => loc_open(store, arguments),
         "loc_intake_scan" => loc_intake_scan(store, arguments),

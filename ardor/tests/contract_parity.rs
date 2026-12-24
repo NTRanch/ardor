@@ -1403,6 +1403,17 @@ const PIN: &str = r#"{
   ],
   "required": []
  },
+ "scene_cel_census": {
+  "properties": [
+   "background",
+   "document",
+   "path",
+   "scene"
+  ],
+  "required": [
+   "path"
+  ]
+ },
  "set_reaction_profile": {
   "properties": [
    "character",

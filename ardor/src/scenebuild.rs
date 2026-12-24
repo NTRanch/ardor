@@ -67,6 +67,18 @@
 //! parameters. Instantiation substitutes the named parameters
 //! and refuses when a placeholder survives.
 //!
+//! Cel blocks (SK-0702, landed 2026-12-24): a material
+//! may carry a frozen `cel` spec — in the authoring shape
+//! inside the piece/character block, in the runtime shape
+//! inside the `material` object. `validate()` carries the
+//! cel law as named findings (see `crate::cel`), the
+//! `cel-stage` scaffold authors a law-abiding cel scene,
+//! `runtime_export` emits the cel block unchanged as data
+//! (the export a torogao cel route consumes), and the
+//! `scene_cel_census` tool runs the §9 value census over
+//! a rendered PNG. Ardor's schema is its own; no code is
+//! shared with torogao's cel mode.
+//!
 //! The still renderer is CONFIGURATION, not a dependency:
 //! `scene-engines.json` in the server home names one local
 //! command template under `engines.still.command` (the
@@ -145,16 +157,18 @@ const RUNTIME_NODE_FIELDS: [&str; 26] = [
 ];
 
 /// Scaffold names shipped in `ardor/scaffolds/`.
-pub const SCAFFOLDS: [&str; 2] = ["staging-lounge", "tutorial-overlay"];
+pub const SCAFFOLDS: [&str; 3] = ["staging-lounge", "tutorial-overlay", "cel-stage"];
 
 const STAGING_LOUNGE: &str = include_str!("../scaffolds/scene-staging-lounge.json");
 const TUTORIAL_OVERLAY: &str = include_str!("../scaffolds/scene-tutorial-overlay.json");
+const CEL_STAGE: &str = include_str!("../scaffolds/scene-cel-stage.json");
 
 /// The raw template document of one scaffold, by name.
 pub fn scaffold_template(name: &str) -> Option<Value> {
     let text = match name {
         "staging-lounge" => STAGING_LOUNGE,
         "tutorial-overlay" => TUTORIAL_OVERLAY,
+        "cel-stage" => CEL_STAGE,
         _ => return None,
     };
     serde_json::from_str(text).ok()
@@ -360,13 +374,24 @@ fn check_runtime_material(node_id: &str, node: &Value, findings: &mut Vec<Value>
             return;
         };
         for key in m.keys() {
-            if !["albedo", "roughness", "emission", "emission_strength"].contains(&key.as_str()) {
+            if ![
+                "albedo",
+                "roughness",
+                "emission",
+                "emission_strength",
+                "cel",
+            ]
+            .contains(&key.as_str())
+            {
                 findings.push(finding(
                     "unknown_field",
                     Some(node_id),
                     format!("piece {node_id}: unknown material field {key:?}"),
                 ));
             }
+        }
+        if let Some(cel) = m.get("cel") {
+            crate::cel::check_cel_block(node_id, cel, node.get("material").unwrap(), findings);
         }
         match m.get("albedo").and_then(vec3_finite) {
             Some(a) if a.iter().all(|c| (0.0..=1.5).contains(c)) => {}
@@ -1030,6 +1055,11 @@ pub fn validate(doc: &Value) -> Vec<Value> {
                             format!("node {id}: {kind} requires a non-empty '{field}'"),
                         ));
                     }
+                    if (kind == "piece" || kind == "character")
+                        && let Some(cel) = block.get("cel")
+                    {
+                        crate::cel::check_cel_block(id, cel, block, &mut findings);
+                    }
                 }
                 _ => {}
             },
@@ -1133,6 +1163,39 @@ pub fn validate(doc: &Value) -> Vec<Value> {
             ),
         ));
     }
+    // The cel law's single-key rule: a scene carrying any
+    // cel material carries ONE key light. Runtime shape:
+    // the sun is the key and a fill is a second key.
+    // Authoring shape: directional lights (and any light
+    // explicitly roled "key") count; ambient is a floor
+    // and point/spot practicals are not keys.
+    if !crate::cel::cel_blocks(doc).is_empty() {
+        let keys = if runtime {
+            rig.suns + rig.fills
+        } else {
+            nodes
+                .iter()
+                .filter(|n| {
+                    n.get("kind").and_then(Value::as_str) == Some("light")
+                        && n.get("light").is_some_and(|l| {
+                            l.get("light_kind").and_then(Value::as_str) == Some("directional")
+                                || l.get("role").and_then(Value::as_str) == Some("key")
+                        })
+                })
+                .count()
+        };
+        if keys > 1 {
+            findings.push(finding(
+                "cel_multiple_key_lights",
+                None,
+                format!(
+                    "the scene carries cel materials but {keys} key lights — \
+                     the cel law is a single key light (world/ambient is a floor, \
+                     never a second light)"
+                ),
+            ));
+        }
+    }
     // The lighting group, when named, must name a node.
     if let Some(group) = obj.get("lighting_group") {
         match group.as_str() {
@@ -1207,6 +1270,9 @@ pub fn summary(doc: &Value) -> Value {
 /// denies unknown fields, and those keys are the store's,
 /// not the format's. An authoring-shape document passes
 /// through unchanged (see the module doc's seam note).
+/// Cel blocks ride the export unchanged in both shapes —
+/// the cel spec is frozen data, and the exported block is
+/// the spec a torogao cel route consumes.
 pub fn runtime_export(doc: &Value) -> Value {
     let mut out = doc.clone();
     if out.get("scene_id").is_some()
@@ -1523,6 +1589,9 @@ mod tests {
                 "title": "Test Scene",
                 "set_asset": "sets/test-room.glb",
                 "stage_asset": "sets/test-stage.glb",
+                "body_asset": "sets/test-body.glb",
+                "head_asset": "sets/test-head.glb",
+                "hair_asset": "sets/test-hair.glb",
             }))
             .unwrap();
             let doc = instantiate(&template, &params).unwrap();

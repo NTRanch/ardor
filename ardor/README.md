@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The twenty-three tool groups (174 tools)
+## The twenty-four tool groups (178 tools)
 
 The census of record is the contract table in
 `src/contracts.rs`: one table drives both the advertised
@@ -218,6 +218,19 @@ updating them by hand.
    `shotplan_step_advance`, `shotplan_review`).
    Production workflow adapted from anime-studio by
    seeconever (MIT).
+
+24. **Character production** — the coordination graph
+   beside the shot branch, as server-held production
+   documents: four specialist branches (head, body, hair,
+   garments) accepting proposals in parallel, one writer
+   at a time (a second writer is refused `writer_conflict`,
+   by name), per-branch submission and review only with
+   matched comparison evidence attached (refused
+   `comparison_evidence_required` without it), approval
+   only through the review tool, and resume from the saved
+   run reproducing the graph exactly
+   (`production_create`, `production_branch_submit`,
+   `production_review`, `production_resume`).
 
 ## The write gate
 

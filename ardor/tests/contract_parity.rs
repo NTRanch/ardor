@@ -1115,6 +1115,57 @@ const PIN: &str = r#"{
    "channel"
   ]
  },
+ "production_branch_submit": {
+  "properties": [
+   "branch",
+   "comparison_refs",
+   "production",
+   "proposal",
+   "writer"
+  ],
+  "required": [
+   "branch",
+   "comparison_refs",
+   "production",
+   "proposal",
+   "writer"
+  ]
+ },
+ "production_create": {
+  "properties": [
+   "character",
+   "production",
+   "title"
+  ],
+  "required": [
+   "character",
+   "production",
+   "title"
+  ]
+ },
+ "production_resume": {
+  "properties": [
+   "production"
+  ],
+  "required": [
+   "production"
+  ]
+ },
+ "production_review": {
+  "properties": [
+   "branch",
+   "comparison_refs",
+   "decided_by",
+   "decision",
+   "production"
+  ],
+  "required": [
+   "branch",
+   "comparison_refs",
+   "decision",
+   "production"
+  ]
+ },
  "publish_preflight": {
   "properties": [
    "channel",

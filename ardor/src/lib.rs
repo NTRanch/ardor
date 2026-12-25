@@ -28,6 +28,7 @@ pub mod model;
 pub mod playtest;
 pub mod pngcodec;
 pub mod portraits;
+pub mod production;
 pub mod projection;
 pub mod prove;
 pub mod raster;

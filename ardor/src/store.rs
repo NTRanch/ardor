@@ -420,6 +420,72 @@ impl Store {
         ids
     }
 
+    fn production_dir(&self) -> PathBuf {
+        self.root.join("productions")
+    }
+
+    /// Load one character-production document by id (group 24).
+    pub fn load_production(&self, id: &str) -> Result<Value, StoreError> {
+        let path = self.production_dir().join(format!("{id}.json"));
+        if !path.is_file() {
+            return Err(StoreError {
+                code: "production_not_found",
+                message: format!("no character production named {id}"),
+            });
+        }
+        let text = fs::read_to_string(&path)
+            .map_err(|e| io_error(&format!("cannot read {}", path.display()), e))?;
+        let parsed: Value = serde_json::from_str(&text).map_err(|e| StoreError {
+            code: "corrupt_state",
+            message: format!("{} is not valid JSON: {e}", path.display()),
+        })?;
+        if !parsed.is_object() {
+            return Err(StoreError {
+                code: "corrupt_state",
+                message: format!("{} must hold a JSON object", path.display()),
+            });
+        }
+        Ok(parsed)
+    }
+
+    /// Persist one character-production document atomically.
+    pub fn save_production(&self, production: &Value) -> Result<(), StoreError> {
+        let Some(id) = production.get("id").and_then(Value::as_str) else {
+            return Err(StoreError {
+                code: "corrupt_state",
+                message: "character production has no 'id'".to_string(),
+            });
+        };
+        let dir = self.production_dir();
+        fs::create_dir_all(&dir).map_err(|e| io_error("cannot create productions dir", e))?;
+        let text = serde_json::to_string_pretty(production).expect("values serialize");
+        let tmp = dir.join(format!(".{id}.json.tmp"));
+        let target = dir.join(format!("{id}.json"));
+        fs::write(&tmp, format!("{text}\n"))
+            .map_err(|e| io_error(&format!("cannot write {}", tmp.display()), e))?;
+        fs::rename(&tmp, &target)
+            .map_err(|e| io_error(&format!("cannot replace {}", target.display()), e))?;
+        Ok(())
+    }
+
+    /// Ids of all character productions present, sorted.
+    pub fn list_productions(&self) -> Vec<String> {
+        let mut ids = Vec::new();
+        if let Ok(entries) = fs::read_dir(self.production_dir()) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_file()
+                    && path.extension().is_some_and(|e| e == "json")
+                    && let Some(stem) = path.file_stem().and_then(|n| n.to_str())
+                {
+                    ids.push(stem.to_string());
+                }
+            }
+        }
+        ids.sort();
+        ids
+    }
+
     /// The raw text of the operator's engines config
     /// (`loc-engines.json` in the server home), or None when no
     /// config exists — every engine unconfigured. Parsing and

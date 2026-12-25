@@ -147,7 +147,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 /// unannotated by accident.
 pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
     let profile = match name {
-        // Reads (77): pure reads over server-held state or
+        // Reads (78): pure reads over server-held state or
         // deterministic computations over named inputs.
         "get_genesis_state"
         | "get_project"
@@ -226,8 +226,9 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "sprite_clip_sample"
         | "sprite_guide_eval"
         | "sprite_clip_inspect"
-        | "sprite_get" => PROFILE_READ,
-        // Declarative writes (63): set a named record to the
+        | "sprite_get"
+        | "production_resume" => PROFILE_READ,
+        // Declarative writes (64): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
         "upsert_character"
@@ -290,9 +291,10 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "loc_translations_import"
         | "loc_artifact_register"
         | "loc_ocr_image"
-        | "shotplan_shots_set" => PROFILE_DECLARATIVE_WRITE,
+        | "shotplan_shots_set"
+        | "production_branch_submit" => PROFILE_DECLARATIVE_WRITE,
         "scene_build_open" | "scene_build_apply" => PROFILE_DECLARATIVE_WRITE,
-        // Append / record writes (24): each call births a new
+        // Append / record writes (26): each call births a new
         // ledger entry, registration, prepared record, or
         // recorded run.
         "record_default_ruling"
@@ -317,7 +319,9 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "loc_image_pipeline_job"
         | "shotplan_create"
         | "shotplan_step_advance"
-        | "shotplan_review" => PROFILE_APPEND_WRITE,
+        | "shotplan_review"
+        | "production_create"
+        | "production_review" => PROFILE_APPEND_WRITE,
         "scene_build_job" => PROFILE_APPEND_WRITE,
         // Output builds (4): an artefact rebuilt from the same
         // inputs is reproduced, nothing else changes.
@@ -2198,6 +2202,56 @@ fn build_contracts() -> Vec<ToolContract> {
                 ],
                 &["production", "items", "strip_ref"],
             ),
+        ),
+        // group 24: character production — the coordination
+        // graph (production.rs): four specialist branches, one
+        // writer at a time, per-branch submission and review
+        // with matched comparison evidence, and resume from the
+        // saved run, as server-held production documents.
+        (
+            "production_create",
+            "Open a character production (group 24, the character-production coordination graph): a title and the character it builds, over the four specialist branches head, body, hair, and garments, all NotStarted, with no writer holding the production. Returns the production view.",
+            schema(
+                &[
+                    ("production", s_max(64)),
+                    ("title", s()),
+                    ("character", s()),
+                ],
+                &["production", "title", "character"],
+            ),
+        ),
+        (
+            "production_branch_submit",
+            "Submit one branch's proposal (an object with a non-empty summary) for review, with the matched comparisons attached (comparison_refs, at least one — a submission without evidence is refused comparison_evidence_required). Branches accept proposals in parallel, but one writer at a time holds the production: while a writer's proposals await review, a write from any other writer is refused writer_conflict, naming the holding writer. An unknown branch is refused branch_unknown. Submission never approves; the branch stands Proposed until production_review decides it.",
+            schema(
+                &[
+                    ("production", s_max(64)),
+                    ("branch", s()),
+                    ("writer", s()),
+                    ("proposal", o()),
+                    ("comparison_refs", a()),
+                ],
+                &["production", "branch", "writer", "proposal", "comparison_refs"],
+            ),
+        ),
+        (
+            "production_review",
+            "Decide one Proposed branch of a character production: decision Approve or Reject, with the matched comparison evidence attached (comparison_refs, at least one — a review without evidence is refused comparison_evidence_required). This is the only approval path. A branch that is not Proposed is refused branch_not_proposed. Reject returns the branch to NotStarted; when no branch stands Proposed the writer's hold is released, and when all four branches are Approved the production is Approved. The answer names every branch still blocking approval.",
+            schema(
+                &[
+                    ("production", s_max(64)),
+                    ("branch", s()),
+                    ("decision", s()),
+                    ("comparison_refs", a()),
+                    ("decided_by", s()),
+                ],
+                &["production", "branch", "decision", "comparison_refs"],
+            ),
+        ),
+        (
+            "production_resume",
+            "Resume a saved character production: returns the persisted coordination graph exactly as saved (the full document as graph, with its status and current writer hold), so a run continues from its saved state. An unknown production is refused production_not_found.",
+            schema(&[("production", s_max(64))], &["production"]),
         ),
     ];
     specs

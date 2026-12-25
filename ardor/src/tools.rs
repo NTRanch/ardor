@@ -4977,6 +4977,79 @@ fn shotplan_review(store: &mut Store, args: &Value) -> R<Value> {
     Ok(out)
 }
 
+// ---------- group 24: character-production coordination ----------
+//
+// The coordination graph as server-held production documents
+// (crate::production owns the law; these handlers own argument
+// extraction and persistence). Refusals from the module are
+// domain failures with the module's stable codes.
+
+fn production_create(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let id = req_id(&map, "production")?;
+    let title = req_str(&map, "title")?;
+    let character = req_str(&map, "character")?;
+    if store.load_production(&id).is_ok() {
+        return Err(ToolFailure::domain(
+            "production_exists",
+            format!("a character production named {id} already exists"),
+        ));
+    }
+    let doc = crate::production::new_production(&id, &title, &character)
+        .map_err(|e| ToolFailure::domain(e.code, e.message))?;
+    store.save_production(&doc)?;
+    Ok(crate::production::view(&doc))
+}
+
+fn production_branch_submit(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let id = req_id(&map, "production")?;
+    let branch = req_str(&map, "branch")?;
+    let writer = req_str(&map, "writer")?;
+    let proposal = req_obj(&map, "proposal")?;
+    let comparison_refs = map
+        .get("comparison_refs")
+        .cloned()
+        .ok_or_else(|| ToolFailure::params("missing array argument: comparison_refs"))?;
+    let mut doc = store.load_production(&id)?;
+    let mut out = crate::production::submit(&mut doc, &branch, &writer, &proposal, &comparison_refs)
+        .map_err(|e| ToolFailure::domain(e.code, e.message))?;
+    store.save_production(&doc)?;
+    out["production"] = json!(id);
+    Ok(out)
+}
+
+fn production_review(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let id = req_id(&map, "production")?;
+    let branch = req_str(&map, "branch")?;
+    let decision = req_str(&map, "decision")?;
+    let decided_by = opt_str(&map, "decided_by");
+    let comparison_refs = map
+        .get("comparison_refs")
+        .cloned()
+        .ok_or_else(|| ToolFailure::params("missing array argument: comparison_refs"))?;
+    let mut doc = store.load_production(&id)?;
+    let mut out = crate::production::review(
+        &mut doc,
+        &branch,
+        &decision,
+        &comparison_refs,
+        decided_by.as_deref(),
+    )
+    .map_err(|e| ToolFailure::domain(e.code, e.message))?;
+    store.save_production(&doc)?;
+    out["production"] = json!(id);
+    Ok(out)
+}
+
+fn production_resume(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let id = req_id(&map, "production")?;
+    let doc = store.load_production(&id)?;
+    Ok(crate::production::resume(&doc))
+}
+
 // ---------- dispatch ----------
 
 /// Route one tool call. Unknown tools are params errors, as in
@@ -5008,6 +5081,11 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "shotplan_shots_set" => shotplan_shots_set(store, arguments),
         "shotplan_step_advance" => shotplan_step_advance(store, arguments),
         "shotplan_review" => shotplan_review(store, arguments),
+        // group 24: character-production coordination
+        "production_create" => production_create(store, arguments),
+        "production_branch_submit" => production_branch_submit(store, arguments),
+        "production_review" => production_review(store, arguments),
+        "production_resume" => production_resume(store, arguments),
         // group 21: localization
         "loc_open" => loc_open(store, arguments),
         "loc_intake_scan" => loc_intake_scan(store, arguments),

@@ -37,6 +37,7 @@ pub mod scenebuild;
 pub mod server;
 pub mod session;
 pub mod sheet;
+pub mod shotplan;
 pub mod spritemotion;
 pub mod store;
 pub mod systems;

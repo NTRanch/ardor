@@ -18,7 +18,7 @@ scaffolding, cast and canon, scenes and systems, kink-legitimate
 dialogue as structured data, story and levels, content-safety
 systems, asset routing, deterministic playtest QA, release handoffs
 to 47 verified channels, and channel credential references (never
-values). Modern MCP era only (2026-07-28); 170 tools in 22 groups (groups 1–18 plus 7b, 20, group 21 localization, and group 22 scene building with the cel capability, avatar transfer, the sprite-motion panel and the DESIGN §7 sprite-motion registry), counted from `ardor/src/contracts.rs` — the contract table is the census of record for the tool surface.
+values). Modern MCP era only (2026-07-28); 174 tools in 23 groups (groups 1–18 plus 7b, 20, group 21 localization, group 22 scene building, and group 23 shot planning with the cel capability, avatar transfer, the sprite-motion panel and the DESIGN §7 sprite-motion registry), counted from `ardor/src/contracts.rs` — the contract table is the census of record for the tool surface.
 
 Stage 1 Genesis adds a ruled defaults ledger and evidence-graded name clearance;
 see [the Genesis contract](docs/GENESIS.md).

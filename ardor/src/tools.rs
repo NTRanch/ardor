@@ -4873,6 +4873,110 @@ fn scene_build_job_result(store: &mut Store, args: &Value) -> R<Value> {
     }))
 }
 
+// ---------- group 23: shot planning (anime production workflow) ----------
+//
+// The workflow spine as server-held production documents
+// (crate::shotplan owns the law; these handlers own argument
+// extraction and persistence). Refusals from the module are
+// domain failures with the module's stable codes.
+
+fn shotplan_create(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let id = req_id(&map, "production")?;
+    let title = req_str(&map, "title")?;
+    let fps = match map.get("fps") {
+        Some(v) => v
+            .as_u64()
+            .ok_or_else(|| ToolFailure::params("fps must be a non-negative integer"))?,
+        None => 24,
+    };
+    let identity = map
+        .get("identity")
+        .cloned()
+        .ok_or_else(|| ToolFailure::params("missing array argument: identity"))?;
+    let bpm = match map.get("bpm") {
+        Some(v) => Some(
+            v.as_f64()
+                .ok_or_else(|| ToolFailure::params("bpm must be a number"))?,
+        ),
+        None => None,
+    };
+    let audio_duration_s = match map.get("audio_duration_s") {
+        Some(v) => Some(
+            v.as_f64()
+                .ok_or_else(|| ToolFailure::params("audio_duration_s must be a number"))?,
+        ),
+        None => None,
+    };
+    if store.load_shotplan(&id).is_ok() {
+        return Err(ToolFailure::domain(
+            "shotplan_exists",
+            format!("a shotplan production named {id} already exists"),
+        ));
+    }
+    let doc = crate::shotplan::new_production(&id, &title, fps, &identity, bpm, audio_duration_s)
+        .map_err(|e| ToolFailure::domain(e.code, e.message))?;
+    store.save_shotplan(&doc)?;
+    Ok(crate::shotplan::view(&doc))
+}
+
+fn shotplan_shots_set(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let id = req_id(&map, "production")?;
+    let shots = map
+        .get("shots")
+        .cloned()
+        .ok_or_else(|| ToolFailure::params("missing array argument: shots"))?;
+    let mut doc = store.load_shotplan(&id)?;
+    let mut summary = crate::shotplan::set_shots(&mut doc, &shots)
+        .map_err(|e| ToolFailure::domain(e.code, e.message))?;
+    store.save_shotplan(&doc)?;
+    summary["production"] = json!(id);
+    Ok(summary)
+}
+
+fn shotplan_step_advance(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let id = req_id(&map, "production")?;
+    let step = map
+        .get("step")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| ToolFailure::params("missing or non-integer argument: step"))?;
+    let artefact = opt_str(&map, "artefact_ref");
+    let note = opt_str(&map, "gate_note");
+    let decided_by = opt_str(&map, "decided_by");
+    let mut doc = store.load_shotplan(&id)?;
+    let mut out = crate::shotplan::advance(
+        &mut doc,
+        step,
+        artefact.as_deref(),
+        note.as_deref(),
+        decided_by.as_deref(),
+    )
+    .map_err(|e| ToolFailure::domain(e.code, e.message))?;
+    store.save_shotplan(&doc)?;
+    out["production"] = json!(id);
+    Ok(out)
+}
+
+fn shotplan_review(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let id = req_id(&map, "production")?;
+    let items = req_obj(&map, "items")?;
+    let weakest = map.get("weakest").cloned().unwrap_or_else(|| json!([]));
+    let strip_ref = req_str(&map, "strip_ref")?;
+    let verdict_refs = map
+        .get("verdict_refs")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    let mut doc = store.load_shotplan(&id)?;
+    let mut out = crate::shotplan::review(&mut doc, &items, &weakest, &strip_ref, &verdict_refs)
+        .map_err(|e| ToolFailure::domain(e.code, e.message))?;
+    store.save_shotplan(&doc)?;
+    out["production"] = json!(id);
+    Ok(out)
+}
+
 // ---------- dispatch ----------
 
 /// Route one tool call. Unknown tools are params errors, as in
@@ -4899,6 +5003,11 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "scene_build_job_status" => scene_build_job_status(store, arguments),
         "scene_build_job_result" => scene_build_job_result(store, arguments),
         "scene_cel_census" => scene_cel_census(store, arguments),
+        // group 23: shot planning (anime production workflow)
+        "shotplan_create" => shotplan_create(store, arguments),
+        "shotplan_shots_set" => shotplan_shots_set(store, arguments),
+        "shotplan_step_advance" => shotplan_step_advance(store, arguments),
+        "shotplan_review" => shotplan_review(store, arguments),
         // group 21: localization
         "loc_open" => loc_open(store, arguments),
         "loc_intake_scan" => loc_intake_scan(store, arguments),

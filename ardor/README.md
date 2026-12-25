@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The twenty-two tool groups (170 tools)
+## The twenty-three tool groups (174 tools)
 
 The census of record is the contract table in
 `src/contracts.rs`: one table drives both the advertised
@@ -203,6 +203,21 @@ updating them by hand.
    spine through the decide() gate; the NSFW-lane home of
    the §7 manifest, the counterpart of meister's SFW-side
    registry).
+
+23. **Shot planning** — the anime production workflow
+   spine as server-held production documents: nine steps
+   with gates after steps 3, 4, and 5; identity blocks
+   (6 lines + 5 palette colours) carried byte-identical
+   into every step; the step-3 shot table over the three
+   estate motion routes only (a foreign route is refused
+   `NoRouteForShot`), with hold spans checked
+   arithmetically against `round(seconds x fps)`; and the
+   step-9 review loop — approval only at round >= 3 with
+   zero Fail and zero NotRun checklist items
+   (`shotplan_create`, `shotplan_shots_set`,
+   `shotplan_step_advance`, `shotplan_review`).
+   Production workflow adapted from anime-studio by
+   seeconever (MIT).
 
 ## The write gate
 

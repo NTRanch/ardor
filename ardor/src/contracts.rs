@@ -227,7 +227,7 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "sprite_guide_eval"
         | "sprite_clip_inspect"
         | "sprite_get" => PROFILE_READ,
-        // Declarative writes (62): set a named record to the
+        // Declarative writes (63): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
         "upsert_character"
@@ -289,9 +289,10 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "loc_translation_set"
         | "loc_translations_import"
         | "loc_artifact_register"
-        | "loc_ocr_image" => PROFILE_DECLARATIVE_WRITE,
+        | "loc_ocr_image"
+        | "shotplan_shots_set" => PROFILE_DECLARATIVE_WRITE,
         "scene_build_open" | "scene_build_apply" => PROFILE_DECLARATIVE_WRITE,
-        // Append / record writes (21): each call births a new
+        // Append / record writes (24): each call births a new
         // ledger entry, registration, prepared record, or
         // recorded run.
         "record_default_ruling"
@@ -313,7 +314,10 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "run_chain_validation"
         | "run_playtest"
         | "loc_translate_job"
-        | "loc_image_pipeline_job" => PROFILE_APPEND_WRITE,
+        | "loc_image_pipeline_job"
+        | "shotplan_create"
+        | "shotplan_step_advance"
+        | "shotplan_review" => PROFILE_APPEND_WRITE,
         "scene_build_job" => PROFILE_APPEND_WRITE,
         // Output builds (4): an artefact rebuilt from the same
         // inputs is reproduced, nothing else changes.
@@ -2135,6 +2139,64 @@ fn build_contracts() -> Vec<ToolContract> {
             schema(
                 &[("project", s()), ("character_id", s())],
                 &["project", "character_id"],
+            ),
+        ),
+        // group 23: shot planning — the anime production
+        // workflow spine (shotplan.rs): production state, the
+        // step-3 shot table, gate records, and the review-loop
+        // protocol, as server-held production documents.
+        (
+            "shotplan_create",
+            "Open a shot-planning production (group 23, the anime production workflow spine): title, fps (default 24), and one identity block per hero — exactly 6 lines (age/build, hair, eyes, clothes top-to-bottom, one odd detail) plus exactly 5 #RRGGBB palette colours per block, refused by name and index when malformed (identity_lines_invalid / identity_palette_invalid). The block is carried byte-identical into every step; identity is never derived from a previous step's output. Optionally fixes the sound grid (bpm, audio_duration_s) before the edit step exists. Returns the production view: nine steps, gates after steps 3, 4, and 5.",
+            schema(
+                &[
+                    ("production", s_max(64)),
+                    ("title", s()),
+                    ("fps", i64()),
+                    ("identity", a()),
+                    ("bpm", json!({"type": "number", "exclusiveMinimum": 0})),
+                    (
+                        "audio_duration_s",
+                        json!({"type": "number", "exclusiveMinimum": 0}),
+                    ),
+                ],
+                &["production", "title", "identity"],
+            ),
+        ),
+        (
+            "shotplan_shots_set",
+            "Set the step-3 shot table of a shot-planning production: shots with seconds, size, camera, novelty, an estate motion route, and hold spans. Routes are LayeredCode, SpecTimeline, and Stage3D only — any other route is refused NoRouteForShot, naming the shot and the route. Hold spans must be contiguous from frame 0 (hold_span_gap) and sum exactly to round(seconds x fps) (hold_sum_mismatch, with the arithmetic in the message). The table locks once step 3 is gated. Returns the per-shot frame accounting.",
+            schema(
+                &[("production", s_max(64)), ("shots", a())],
+                &["production", "shots"],
+            ),
+        ),
+        (
+            "shotplan_step_advance",
+            "Advance one step (1-9) of a shot-planning production to Approved, strictly in order (step_skip_refused names the earliest unapproved step). Gate steps 3, 4, and 5 approve only with the artefact_ref that was shown and a gate_note (gate_artefact_required / gate_note_required) and record a gate record; step 3 additionally requires the shot table (shots_missing). Step 9 is refused (review_only) — the review loop approves it.",
+            schema(
+                &[
+                    ("production", s_max(64)),
+                    ("step", i64()),
+                    ("artefact_ref", s()),
+                    ("gate_note", s()),
+                    ("decided_by", s()),
+                ],
+                &["production", "step"],
+            ),
+        ),
+        (
+            "shotplan_review",
+            "Record one review round at step 9 of a shot-planning production: the 13-item checklist, each item Pass, Fail, or NotRun; the weakest things (at most 3); and the evidence strip (strip_ref). Verdict-pack and clip-verify outcomes ride as verdict_refs on the round. The production — and step 9 with it — is Approved only at round >= 3 with zero Fail and zero NotRun; a check not run blocks exactly as a check failed, and the answer names every blocking item.",
+            schema(
+                &[
+                    ("production", s_max(64)),
+                    ("items", o()),
+                    ("weakest", a()),
+                    ("strip_ref", s()),
+                    ("verdict_refs", a()),
+                ],
+                &["production", "items", "strip_ref"],
             ),
         ),
     ];

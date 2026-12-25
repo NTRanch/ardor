@@ -1521,6 +1521,58 @@ const PIN: &str = r#"{
    "panels"
   ]
  },
+ "shotplan_create": {
+  "properties": [
+   "audio_duration_s",
+   "bpm",
+   "fps",
+   "identity",
+   "production",
+   "title"
+  ],
+  "required": [
+   "identity",
+   "production",
+   "title"
+  ]
+ },
+ "shotplan_review": {
+  "properties": [
+   "items",
+   "production",
+   "strip_ref",
+   "verdict_refs",
+   "weakest"
+  ],
+  "required": [
+   "items",
+   "production",
+   "strip_ref"
+  ]
+ },
+ "shotplan_shots_set": {
+  "properties": [
+   "production",
+   "shots"
+  ],
+  "required": [
+   "production",
+   "shots"
+  ]
+ },
+ "shotplan_step_advance": {
+  "properties": [
+   "artefact_ref",
+   "decided_by",
+   "gate_note",
+   "production",
+   "step"
+  ],
+  "required": [
+   "production",
+   "step"
+  ]
+ },
  "update_project_meta": {
   "properties": [
    "age_gate",

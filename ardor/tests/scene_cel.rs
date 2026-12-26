@@ -222,6 +222,63 @@ fn census_tool_passes_flat_and_names_the_melt() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn declared_expectations_census_the_filmic_frame() {
+    // The fold-in measured case at the public seam: one
+    // cel-stage material (body) and the band values
+    // torogao's filmic pipeline delivered for it, exactly
+    // as the cel record measured them. On derived
+    // expectations the census finds none of them; once the
+    // block declares the renderer's expected bands, the
+    // same frame passes — and the declaration validates
+    // clean and rides the runtime export unchanged.
+    let mut cel = json!({
+        "base": [0.35, 0.45, 0.85],
+        "steps": 3,
+        "thresholds": [0.12, 0.30],
+        "gain": 3.7,
+        "ratios": {"lit": 1.0, "shadow": 0.58, "deep": 0.36},
+        "subject_height_m": 1.6,
+        "outline": {"width_pct": 0.6, "color": [0.07, 0.09, 0.17]},
+    });
+    let frame = {
+        let (w, h) = (60u32, 40u32);
+        let mut rgba = vec![255u8; (w * h * 4) as usize];
+        let bands: [[u8; 3]; 3] = [[200, 210, 228], [179, 190, 212], [157, 170, 195]];
+        for (bi, rgb) in bands.iter().enumerate() {
+            for y in 4..36u32 {
+                for x in (2 + bi * 18) as u32..(18 + bi * 18) as u32 {
+                    let i = ((y * w + x) * 4) as usize;
+                    rgba[i] = rgb[0];
+                    rgba[i + 1] = rgb[1];
+                    rgba[i + 2] = rgb[2];
+                }
+            }
+        }
+        pngcodec::encode_png_rgba(w, h, &rgba)
+    };
+    // Derived expectations: the defect — band presence
+    // fails alone.
+    let doc = authoring_doc(cel.clone());
+    let out = census_png(&frame, Some(&doc), None).unwrap();
+    assert_eq!(out["verdict"], "fail", "{out}");
+    assert_eq!(out["materials"][0]["expectation"], "derived");
+    assert_eq!(out["materials"][0]["bands_present"], 0);
+    // Declared expectations: validates clean, exports
+    // unchanged, and the same frame passes.
+    cel["expected_bands"] = json!({
+        "lit": [200, 210, 228], "shadow": [179, 190, 212], "deep": [157, 170, 195],
+    });
+    let doc = authoring_doc(cel);
+    assert!(validate(&doc).is_empty(), "{:?}", validate(&doc));
+    let exported = runtime_export(&doc);
+    assert_eq!(cel_blocks(&exported), cel_blocks(&doc));
+    let out = census_png(&frame, Some(&doc), None).unwrap();
+    assert_eq!(out["verdict"], "pass", "{out}");
+    assert_eq!(out["materials"][0]["expectation"], "declared");
+    assert_eq!(out["materials"][0]["bands_present"], 3);
+}
+
 // ---------- adversarial half ----------
 
 #[test]

@@ -16,6 +16,9 @@
 //!   gain: number > 0,             // G = 0.85 / measured maximum
 //!   ratios: {lit, mid, shadow, deep},
 //!   ratios_override: bool,        // optional; see below
+//!   expected_bands: {band: [r, g, b]},  // optional; the
+//!                                 // renderer's declared
+//!                                 // display-space band bytes
 //!   subject_height_m: number,     // optional; arms the
 //!                                 // outline range rule
 //!   outline: {width_pct, color?}, // width as % of height
@@ -45,6 +48,23 @@
 //! distinct subject values, top-8 share at least 95 %, and
 //! at least 2 band colours present per declared material.
 //! A gradient melt is named, never argued about.
+//!
+//! Band presence is judged in one of two expectation
+//! spaces, and the census report names which governed each
+//! material. The derived space — band colours computed from
+//! the spec (base x ratio) — is the right expectation for a
+//! renderer with no display transform, whose frame bytes
+//! ARE the band colours. A renderer that delivers through a
+//! display transform (torogao's filmic pipeline) must
+//! declare `expected_bands`: the display-space bytes it
+//! certifies for every band, computed on the renderer's
+//! side, where the light scale and the transform live.
+//! Ardor never re-derives another renderer's pipeline.
+//! Declared values match within DECLARED_BAND_TOLERANCE
+//! counts per channel — the measured divergence between a
+//! renderer's CPU display mirror and its GPU transform
+//! (torogao's census pins the same figure as its
+//! assignment tolerance).
 
 use std::collections::BTreeMap;
 
@@ -66,6 +86,12 @@ pub const GATE_MAX_DISTINCT: usize = 40;
 pub const GATE_TOP8_MIN: f64 = 0.95;
 /// §9 gate: minimum band colours present per material.
 pub const GATE_MIN_BANDS: usize = 2;
+/// Per-channel tolerance (display counts) for matching a
+/// frame value against a renderer-declared expected band:
+/// the measured divergence between torogao's CPU display-
+/// transform mirror and its GPU transform — the figure
+/// torogao's own census pins as ASSIGN_TOLERANCE.
+pub const DECLARED_BAND_TOLERANCE: i32 = 4;
 /// Bounded census input (PNG bytes), named per fleet law.
 pub const MAX_CENSUS_BYTES: usize = 64 * 1024 * 1024;
 
@@ -205,6 +231,7 @@ pub fn check_cel_block(node_id: &str, cel: &Value, container: &Value, findings: 
             "gain",
             "ratios",
             "ratios_override",
+            "expected_bands",
             "subject_height_m",
             "outline",
         ]
@@ -242,6 +269,7 @@ pub fn check_cel_block(node_id: &str, cel: &Value, container: &Value, findings: 
     if let Some(steps) = steps.filter(|s| CEL_STEPS.contains(s)) {
         check_thresholds(node_id, cel_obj, steps, findings);
         check_ratios(node_id, cel_obj, steps, findings);
+        check_expected_bands(node_id, cel_obj, steps, findings);
     }
     match cel_obj.get("gain").and_then(Value::as_f64) {
         Some(g) if g.is_finite() && g > 0.0 => {}
@@ -381,6 +409,73 @@ fn check_ratios(node_id: &str, cel: &Map<String, Value>, steps: u64, findings: &
     }
 }
 
+/// One declared band value as bytes: a 3-element array of
+/// integers in 0-255.
+fn declared_rgb(v: Option<&Value>) -> Option<[u8; 3]> {
+    let a = v?.as_array()?;
+    if a.len() != 3 {
+        return None;
+    }
+    let mut out = [0u8; 3];
+    for (i, c) in a.iter().enumerate() {
+        out[i] = u8::try_from(c.as_u64()?).ok()?;
+    }
+    Some(out)
+}
+
+/// The declared expectation space, when the block carries
+/// one: an object over the band names, every band of the
+/// step count declared as display-space [r, g, b] bytes.
+/// The discipline mirrors the ratios check — a declaration
+/// covers every band the material uses, or it is not a
+/// declaration.
+fn check_expected_bands(
+    node_id: &str,
+    cel: &Map<String, Value>,
+    steps: u64,
+    findings: &mut Vec<Value>,
+) {
+    let Some(declared) = cel.get("expected_bands") else {
+        return;
+    };
+    let Some(declared) = declared.as_object() else {
+        findings.push(finding(
+            "cel_malformed",
+            Some(node_id),
+            format!(
+                "node {node_id}: cel expected_bands must be an object over the \
+                 band names, each value the renderer's declared display-space \
+                 [r, g, b] bytes for that band"
+            ),
+        ));
+        return;
+    };
+    for key in declared.keys() {
+        if !BAND_ORDER.contains(&key.as_str()) {
+            findings.push(finding(
+                "cel_unknown_field",
+                Some(node_id),
+                format!("node {node_id}: unknown cel expected_bands band {key:?}"),
+            ));
+        }
+    }
+    for band in bands_for_steps(steps) {
+        if declared_rgb(declared.get(*band)).is_none() {
+            findings.push(finding(
+                "cel_malformed",
+                Some(node_id),
+                format!(
+                    "node {node_id}: cel expected_bands must declare the '{band}' \
+                     band a {steps}-step material uses, as [r, g, b] integer \
+                     bytes in 0-255 — a declared expectation space covers \
+                     every band or is not declared"
+                ),
+            ));
+            return;
+        }
+    }
+}
+
 fn check_outline(node_id: &str, cel: &Map<String, Value>, findings: &mut Vec<Value>) {
     let height = cel.get("subject_height_m").and_then(Value::as_f64);
     if let Some(h) = cel.get("subject_height_m")
@@ -477,7 +572,10 @@ pub fn cel_blocks(doc: &Value) -> Vec<(String, Value)> {
 
 /// The 8-bit band colours a cel block declares: base x
 /// ratio per band of its step count, hue held. This is the
-/// expectation the §9 census checks a render against.
+/// derived expectation the §9 census checks a render
+/// against — the frame bytes of a renderer with no display
+/// transform. A display-transformed frame is checked
+/// against `declared_band_colours` instead.
 pub fn band_colours(cel: &Value) -> Vec<(String, [u8; 3])> {
     let Some(base) = vec3_unit(cel.get("base")) else {
         return Vec::new();
@@ -500,6 +598,25 @@ pub fn band_colours(cel: &Value) -> Vec<(String, [u8; 3])> {
             (band.to_string(), rgb)
         })
         .collect()
+}
+
+/// The renderer-declared expected band colours, when the
+/// block declares `expected_bands` and the declaration is
+/// well-formed for its step count (check_cel_block names a
+/// malformed one; the census reads only a well-formed
+/// declaration). These are the display-space bytes the
+/// renderer certifies — the expectation for a frame
+/// delivered through a display transform, where the
+/// derived colours above are shading-space values the
+/// frame never carries.
+pub fn declared_band_colours(cel: &Value) -> Option<Vec<(String, [u8; 3])>> {
+    let declared = cel.get("expected_bands")?.as_object()?;
+    let steps = cel.get("steps").and_then(Value::as_u64).unwrap_or(3);
+    let mut out = Vec::new();
+    for band in bands_for_steps(steps) {
+        out.push((band.to_string(), declared_rgb(declared.get(*band))?));
+    }
+    Some(out)
 }
 
 /// The §9 value census over one PNG's bytes. `doc` (when
@@ -595,13 +712,33 @@ pub fn census_png(
     let mut materials: Vec<Value> = Vec::new();
     if let Some(doc) = doc {
         for (node_id, cel) in cel_blocks(doc) {
-            let bands: Vec<Value> = band_colours(&cel)
+            // The expectation space governs the presence
+            // test: a renderer-declared set (display space,
+            // matched within the measured mirror divergence)
+            // when the block declares one, else the derived
+            // colours (shading space, exact — the frame
+            // bytes of a transform-free renderer).
+            let (expectation, expected) = match declared_band_colours(&cel) {
+                Some(declared) => ("declared", declared),
+                None => ("derived", band_colours(&cel)),
+            };
+            let bands: Vec<Value> = expected
                 .iter()
                 .map(|(band, rgb)| {
+                    let present = if expectation == "declared" {
+                        counts.keys().any(|c| {
+                            (0..3).all(|i| {
+                                (i32::from(c[i]) - i32::from(rgb[i])).abs()
+                                    <= DECLARED_BAND_TOLERANCE
+                            })
+                        })
+                    } else {
+                        counts.contains_key(rgb)
+                    };
                     json!({
                         "band": band,
                         "rgb": rgb,
-                        "present": counts.contains_key(rgb),
+                        "present": present,
                     })
                 })
                 .collect();
@@ -622,6 +759,7 @@ pub fn census_png(
             }
             materials.push(json!({
                 "node": node_id,
+                "expectation": expectation,
                 "bands_present": present,
                 "bands": bands,
             }));
@@ -835,5 +973,235 @@ mod tests {
             codes(&f).contains(&"cel_outline_out_of_range".to_string()),
             "{f:?}"
         );
+    }
+
+    // -- the expectation-space cure: the fold-in measured case --
+    //
+    // The cel-stage scene (ardor-authored) rendered by
+    // torogao's filmic pipeline: ardor's census failed the
+    // frame on band presence alone (3 x
+    // cel_census_band_missing) while torogao's own census
+    // passed every check. Body's delivered values are the
+    // cel record's measured ones; head's and hair's are
+    // torogao's own expectation formula (band colour x the
+    // loop rig's light scale, through its display mirror)
+    // at the scale that reproduces body's measured values
+    // byte-exactly.
+
+    /// One cel-stage cel block, verbatim from the scaffold
+    /// (scaffolds/scene-cel-stage.json).
+    fn stage_cel(base: [f64; 3], outline: [f64; 3]) -> Value {
+        json!({
+            "base": base,
+            "steps": 3,
+            "thresholds": [0.12, 0.30],
+            "gain": 3.7,
+            "ratios": {"lit": 1.0, "shadow": 0.58, "deep": 0.36},
+            "subject_height_m": 1.6,
+            "outline": {"width_pct": 0.6, "color": outline},
+        })
+    }
+
+    /// (node id, cel block, delivered band bytes) for the
+    /// fold-in's three materials.
+    fn filmic_materials() -> Vec<(String, Value, [[u8; 3]; 3])> {
+        vec![
+            (
+                "subject-body".to_string(),
+                stage_cel([0.35, 0.45, 0.85], [0.07, 0.09, 0.17]),
+                [[200, 210, 228], [179, 190, 212], [157, 170, 195]],
+            ),
+            (
+                "subject-head".to_string(),
+                stage_cel([0.96, 0.76, 0.62], [0.19, 0.15, 0.12]),
+                [[229, 223, 218], [214, 206, 200], [198, 189, 181]],
+            ),
+            (
+                "subject-hair".to_string(),
+                stage_cel([0.25, 0.18, 0.35], [0.05, 0.04, 0.07]),
+                [[185, 176, 200], [161, 151, 178], [139, 129, 156]],
+            ),
+        ]
+    }
+
+    fn filmic_doc(declared: bool) -> Value {
+        let mut nodes = vec![
+            json!({"id": "key", "kind": "light", "parent": null,
+                   "light": {"light_kind": "directional", "intensity": 30.0}}),
+            json!({"id": "cam", "kind": "camera", "parent": null,
+                   "camera": {"fov_deg": 50.0, "near_m": 0.1, "far_m": 10.0}}),
+        ];
+        for (id, mut cel, bands) in filmic_materials() {
+            if declared {
+                cel["expected_bands"] = json!({
+                    "lit": bands[0], "shadow": bands[1], "deep": bands[2],
+                });
+            }
+            nodes.push(json!({"id": id, "kind": "piece", "parent": null,
+                              "piece": {"asset": "x.glb", "cel": cel}}));
+        }
+        json!({"format": "scene-3d/1", "id": "foldin", "title": "Fold-in",
+               "active_camera": "cam", "nodes": nodes})
+    }
+
+    /// A flat frame of the fold-in's delivered values: one
+    /// strip per band plus the delivered ink, on a white
+    /// field. The two sliver strips (hair deep, ink) hold
+    /// the top-8 share at 0.96 — the shape the real frame's
+    /// 0.9539 had. `shift` moves every subject value per
+    /// channel; `hair_lit_only` paints hair in its lit band
+    /// alone (a genuinely band-missing material).
+    fn filmic_png(shift: [i32; 3], hair_lit_only: bool) -> Vec<u8> {
+        let mats = filmic_materials();
+        let mut strips: Vec<[u8; 3]> = Vec::new();
+        for (_, _, bands) in &mats {
+            strips.extend_from_slice(bands);
+        }
+        if hair_lit_only {
+            strips[7] = mats[2].2[0];
+            strips[8] = mats[2].2[0];
+        }
+        strips.push([85, 99, 126]); // the delivered ink
+        let rows: [u32; 10] = [12, 12, 12, 12, 12, 12, 12, 12, 2, 2];
+        let (w, h) = (120u32, 110u32);
+        let mut rgba = vec![255u8; (w * h * 4) as usize];
+        let mut y = 5u32;
+        for (rgb, rows) in strips.iter().zip(rows) {
+            let rgb = [
+                (i32::from(rgb[0]) + shift[0]).clamp(0, 255) as u8,
+                (i32::from(rgb[1]) + shift[1]).clamp(0, 255) as u8,
+                (i32::from(rgb[2]) + shift[2]).clamp(0, 255) as u8,
+            ];
+            for yy in y..y + rows {
+                for x in 10..110u32 {
+                    let i = ((yy * w + x) * 4) as usize;
+                    rgba[i] = rgb[0];
+                    rgba[i + 1] = rgb[1];
+                    rgba[i + 2] = rgb[2];
+                }
+            }
+            y += rows;
+        }
+        pngcodec::encode_png_rgba(w, h, &rgba)
+    }
+
+    #[test]
+    fn filmic_frame_fails_on_derived_expectations() {
+        // The defect, reproduced: the frame carries every
+        // band, but in the renderer's display space, where
+        // the derived (identity-space) expectations never
+        // look — FAIL on band presence alone, exactly as
+        // the fold-in measured.
+        let out = census_png(
+            &filmic_png([0, 0, 0], false),
+            Some(&filmic_doc(false)),
+            None,
+        )
+        .unwrap();
+        assert_eq!(out["verdict"], "fail", "{out}");
+        assert_eq!(out["distinct_values"], 10);
+        let found = codes(out["findings"].as_array().unwrap());
+        assert_eq!(
+            found,
+            vec!["cel_census_band_missing".to_string(); 3],
+            "{found:?}"
+        );
+        for m in out["materials"].as_array().unwrap() {
+            assert_eq!(m["expectation"], "derived");
+            assert_eq!(m["bands_present"], 0);
+        }
+    }
+
+    #[test]
+    fn filmic_frame_passes_on_declared_expectations() {
+        let doc = filmic_doc(true);
+        // The declared blocks still validate clean.
+        for (_, cel) in cel_blocks(&doc) {
+            let mut f = Vec::new();
+            check_cel_block("n", &cel, &cel, &mut f);
+            assert!(f.is_empty(), "{f:?}");
+        }
+        let out = census_png(&filmic_png([0, 0, 0], false), Some(&doc), None).unwrap();
+        assert_eq!(out["verdict"], "pass", "{out}");
+        assert_eq!(out["distinct_values"], 10);
+        for m in out["materials"].as_array().unwrap() {
+            assert_eq!(m["expectation"], "declared");
+            assert_eq!(m["bands_present"], 3);
+        }
+    }
+
+    // adversarial half
+    #[test]
+    fn declared_expectations_hold_the_measured_tolerance() {
+        let doc = filmic_doc(true);
+        // +3 counts on every channel: inside the mirror<->GPU
+        // divergence the tolerance names — still the bands.
+        let out = census_png(&filmic_png([3, 3, 3], false), Some(&doc), None).unwrap();
+        assert_eq!(out["verdict"], "pass", "{out}");
+        // +16 on red: outside it — no band may claim
+        // presence it does not have.
+        let out = census_png(&filmic_png([16, 0, 0], false), Some(&doc), None).unwrap();
+        assert_eq!(out["verdict"], "fail", "{out}");
+        let found = codes(out["findings"].as_array().unwrap());
+        assert_eq!(
+            found,
+            vec!["cel_census_band_missing".to_string(); 3],
+            "{found:?}"
+        );
+        for m in out["materials"].as_array().unwrap() {
+            assert_eq!(m["bands_present"], 0);
+        }
+    }
+
+    #[test]
+    fn genuinely_missing_band_still_fails_on_declared_expectations() {
+        let out = census_png(&filmic_png([0, 0, 0], true), Some(&filmic_doc(true)), None).unwrap();
+        assert_eq!(out["verdict"], "fail", "{out}");
+        let found = out["findings"].as_array().unwrap();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0]["code"], "cel_census_band_missing");
+        assert_eq!(found[0]["node"], "subject-hair");
+    }
+
+    #[test]
+    fn malformed_expected_bands_are_named() {
+        // A band of the step count missing from the
+        // declaration.
+        let mut bad = law_cel();
+        bad["expected_bands"] = json!({"lit": [204, 77, 51], "shadow": [118, 45, 30]});
+        let mut f = Vec::new();
+        check_cel_block("hero", &bad, &bad, &mut f);
+        assert!(codes(&f).contains(&"cel_malformed".to_string()), "{f:?}");
+
+        // A key that is not a band name.
+        let mut bad = law_cel();
+        bad["expected_bands"] = json!({"lit": [204, 77, 51], "shadow": [118, 45, 30],
+                                        "deep": [73, 28, 18], "glow": [1, 2, 3]});
+        let mut f = Vec::new();
+        check_cel_block("hero", &bad, &bad, &mut f);
+        assert!(
+            codes(&f).contains(&"cel_unknown_field".to_string()),
+            "{f:?}"
+        );
+
+        // A value outside byte range.
+        let mut bad = law_cel();
+        bad["expected_bands"] = json!({"lit": [204, 77, 51], "shadow": [118, 45, 30],
+                                        "deep": [73, 28, 300]});
+        let mut f = Vec::new();
+        check_cel_block("hero", &bad, &bad, &mut f);
+        assert!(codes(&f).contains(&"cel_malformed".to_string()), "{f:?}");
+
+        // A well-formed declaration is clean, and the
+        // census-side reader returns it in band order.
+        let mut good = law_cel();
+        good["expected_bands"] = json!({"lit": [204, 77, 51], "shadow": [118, 45, 30],
+                                         "deep": [73, 28, 18]});
+        let mut f = Vec::new();
+        check_cel_block("hero", &good, &good, &mut f);
+        assert!(f.is_empty(), "{f:?}");
+        let declared = declared_band_colours(&good).unwrap();
+        assert_eq!(declared.len(), 3);
+        assert_eq!(declared[0], ("lit".to_string(), [204, 77, 51]));
     }
 }

@@ -38,10 +38,15 @@ struct Client {
 }
 
 impl Client {
+    // This suite censuses and drives the full surface of
+    // record, so it pins `--profile full` (the binary default
+    // is the core profile; tests/mcp_profiles.rs pins that).
     fn spawn(home: &Path) -> Client {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ardor"))
             .arg("--home")
             .arg(home)
+            .arg("--profile")
+            .arg("full")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

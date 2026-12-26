@@ -52,13 +52,15 @@ use crate::tools;
 /// / 250 first line) silently.
 pub const INSTRUCTIONS: &str = include_str!("instructions.md");
 
-/// The tool catalog: a projection of the single contract table
-/// in `contracts` -- the same table dispatch validates against,
-/// so the advertised surface and the enforced surface cannot
-/// drift apart.
-fn tool_definitions() -> Vec<Tool> {
+/// The tool catalog under one served profile: a projection of
+/// the single contract table in `contracts` -- the same table
+/// dispatch validates against, so the advertised surface and
+/// the enforced surface cannot drift apart -- filtered to the
+/// profile's slice of the table.
+fn tool_definitions_in(profile: crate::contracts::ToolProfile) -> Vec<Tool> {
     crate::contracts::contracts()
         .iter()
+        .filter(|contract| profile.includes(contract.name))
         .map(|contract| {
             let profile = contract.annotations;
             let mut tool = Tool::new(contract.name, contract.description, contract.schema.clone())
@@ -91,12 +93,17 @@ fn tool_definitions() -> Vec<Tool> {
 /// cannot stall the runtime.
 pub struct ArdorServer {
     store: Arc<Mutex<Store>>,
+    /// The served tool profile: `tools/list` advertises this
+    /// slice of the contract table, and calls outside it are
+    /// refused at the gate in `call_tool`.
+    profile: crate::contracts::ToolProfile,
 }
 
 impl ArdorServer {
-    pub fn new(store: Store) -> Self {
+    pub fn new(store: Store, profile: crate::contracts::ToolProfile) -> Self {
         ArdorServer {
             store: Arc::new(Mutex::new(store)),
+            profile,
         }
     }
 }
@@ -209,7 +216,7 @@ impl ServerHandler for ArdorServer {
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         Ok(ListToolsResult {
-            tools: tool_definitions(),
+            tools: tool_definitions_in(self.profile),
             ..Default::default()
         })
     }
@@ -287,6 +294,19 @@ impl ServerHandler for ArdorServer {
         _context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.to_string();
+        // Profile gate: a real tool outside the served profile
+        // is refused with the same params shape dispatch gives
+        // an unknown tool, naming the active profile. Unknown
+        // names fall through to dispatch's own refusal.
+        if crate::contracts::by_name(&name).is_some() && !self.profile.includes(&name) {
+            return Err(ErrorData::invalid_params(
+                format!(
+                    "tool not served under the {} profile: {name}",
+                    self.profile.as_str()
+                ),
+                None,
+            ));
+        }
         let arguments = Value::Object(request.arguments.unwrap_or_default());
         let store = Arc::clone(&self.store);
         let outcome = tokio::task::spawn_blocking(move || {
@@ -396,7 +416,10 @@ mod tests {
             std::env::temp_dir().join(format!("ardor-server-test-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let store = Store::open(&dir).unwrap();
-        (ArdorServer::new(store), dir)
+        (
+            ArdorServer::new(store, crate::contracts::ToolProfile::Full),
+            dir,
+        )
     }
 
     // validation half
@@ -506,7 +529,7 @@ mod tests {
             PROFILE_APPEND_WRITE, PROFILE_DECLARATIVE_WRITE, PROFILE_DESTRUCTIVE_IDEMPOTENT,
             PROFILE_DESTRUCTIVE_WRITE, PROFILE_OUTPUT_BUILD, PROFILE_READ, PROFILE_SESSION_REWIND,
         };
-        let defs = tool_definitions();
+        let defs = tool_definitions_in(crate::contracts::ToolProfile::Full);
         assert_eq!(defs.len(), 178, "the census of record");
         let (mut read, mut decl, mut append, mut output, mut dest_idem, mut dest, mut rewind) =
             (0, 0, 0, 0, 0, 0, 0);
@@ -567,7 +590,7 @@ mod tests {
 
     #[test]
     fn output_schemas_declared_exactly_for_the_pinned_candidates() {
-        let defs = tool_definitions();
+        let defs = tool_definitions_in(crate::contracts::ToolProfile::Full);
         let with_schema: std::collections::BTreeSet<&str> = defs
             .iter()
             .filter(|t| t.output_schema.is_some())

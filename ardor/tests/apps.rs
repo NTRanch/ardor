@@ -191,7 +191,7 @@ fn author_fixture(session: &mut Session, caps: &Value) {
 fn capabilities_advertise_the_apps_extension() {
     let root = fixture_home("caps");
     let store = Store::open(&root).expect("open fixture store");
-    let server = ArdorServer::new(store);
+    let server = ArdorServer::new(store, ardor::contracts::ToolProfile::Full);
     let info = server.get_info();
     let caps = &info.capabilities;
     assert!(caps.tools.is_some(), "tools capability kept");

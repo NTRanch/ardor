@@ -12,7 +12,10 @@
 //! channel-account document (credential references and status —
 //! never values, see `accounts`).
 //!
-//! Usage: `ardor [--home <dir>]`. The home defaults to
+//! Usage: `ardor [--home <dir>] [--profile core|full]`. The
+//! served tool profile defaults to `core` (the skill-driven
+//! slice of the contract table); `full` serves the whole
+//! table. The home defaults to
 //! `$ARDOR_HOME`, else the `home` setting of the XDG config
 //! file (`$XDG_CONFIG_HOME/ardor/ardor.toml`), else
 //! `$HOME/.local/share/ardor`.
@@ -35,14 +38,35 @@ use ardor::store::Store;
 /// incrementally, so this only needs to cover response bursts.
 const DUPLEX_BUFFER_BYTES: usize = 1024 * 1024;
 
-fn parse_home(args: &[String]) -> Option<Option<String>> {
-    let mut home = None;
+/// The parsed command line: the optional `--home` override
+/// and the served tool profile.
+struct Cli {
+    home: Option<String>,
+    profile: ardor::contracts::ToolProfile,
+}
+
+fn parse_cli(args: &[String]) -> Option<Cli> {
+    let mut cli = Cli {
+        home: None,
+        profile: ardor::contracts::ToolProfile::Core,
+    };
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--home" => {
                 i += 1;
-                home = Some(args.get(i)?.clone());
+                cli.home = Some(args.get(i)?.clone());
+            }
+            "--profile" => {
+                i += 1;
+                let value = args.get(i)?;
+                match ardor::contracts::ToolProfile::parse(value) {
+                    Some(profile) => cli.profile = profile,
+                    None => {
+                        eprintln!("ardor: unknown profile: {value} (expected core or full)");
+                        return None;
+                    }
+                }
             }
             other => {
                 eprintln!("ardor: unknown argument: {other}");
@@ -51,7 +75,7 @@ fn parse_home(args: &[String]) -> Option<Option<String>> {
         }
         i += 1;
     }
-    Some(home)
+    Some(cli)
 }
 
 /// The default server home: `$ARDOR_HOME`, else the config
@@ -78,14 +102,14 @@ fn default_dir() -> std::path::PathBuf {
 /// service sits behind an in-process duplex, and a pump copies
 /// its responses back to stdout through the same lock the guard
 /// writes with.
-async fn run(store: Store) -> std::io::Result<()> {
+async fn run(store: Store, profile: ardor::contracts::ToolProfile) -> std::io::Result<()> {
     let (client_side, server_side) = tokio::io::duplex(DUPLEX_BUFFER_BYTES);
     let (server_read, server_write) = tokio::io::split(server_side);
     let (client_read, client_write) = tokio::io::split(client_side);
     let stdout: guard::SharedStdout = Arc::new(Mutex::new(tokio::io::stdout()));
 
     let ordering = guard::Ordering::new();
-    let handler = server::ArdorServer::new(store);
+    let handler = server::ArdorServer::new(store, profile);
     let serve = tokio::spawn(async move {
         let transport = AsyncRwTransport::new_server(server_read, server_write);
         match handler.serve(transport).await {
@@ -130,7 +154,7 @@ async fn run(store: Store) -> std::io::Result<()> {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(home) = parse_home(&args) else {
+    let Some(cli) = parse_cli(&args) else {
         return ExitCode::from(2);
     };
     // Validate the XDG config file up front: a malformed file
@@ -139,7 +163,7 @@ fn main() -> ExitCode {
         eprintln!("ardor: {e}");
         return ExitCode::from(2);
     }
-    let dir = match home {
+    let dir = match cli.home {
         Some(dir) => std::path::PathBuf::from(dir),
         None => default_dir(),
     };
@@ -165,7 +189,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match runtime.block_on(run(store)) {
+    match runtime.block_on(run(store, cli.profile)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("ardor: serve loop ended: {e}");
@@ -179,13 +203,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_home_accepts_forms() {
-        assert_eq!(parse_home(&[]), Some(None));
+    fn parse_cli_accepts_forms() {
+        use ardor::contracts::ToolProfile;
+        let cli = parse_cli(&[]).expect("no args parse");
+        assert_eq!(cli.home, None);
         assert_eq!(
-            parse_home(&["--home".to_string(), "/tmp/x".to_string()]),
-            Some(Some("/tmp/x".to_string()))
+            cli.profile,
+            ToolProfile::Core,
+            "the default profile is core"
         );
-        assert_eq!(parse_home(&["--bogus".to_string()]), None);
-        assert_eq!(parse_home(&["--home".to_string()]), None);
+        let cli = parse_cli(&["--home".to_string(), "/tmp/x".to_string()]).expect("home parses");
+        assert_eq!(cli.home, Some("/tmp/x".to_string()));
+        assert_eq!(cli.profile, ToolProfile::Core);
+        let cli = parse_cli(&["--profile".to_string(), "full".to_string()]).expect("full parses");
+        assert_eq!(cli.home, None);
+        assert_eq!(cli.profile, ToolProfile::Full);
+        assert!(parse_cli(&["--bogus".to_string()]).is_none());
+        assert!(parse_cli(&["--home".to_string()]).is_none());
+        assert!(parse_cli(&["--profile".to_string()]).is_none());
+        assert!(parse_cli(&["--profile".to_string(), "everything".to_string()]).is_none());
     }
 }

@@ -5,7 +5,7 @@
 //! schema (hand-written raw schemas, no schemars). Two consumers
 //! derive from this one table:
 //!
-//! - `server::tool_definitions` projects the table into the
+//! - `server::tool_definitions_in` projects the table into the
 //!   advertised MCP surface (`tools/list`);
 //! - `tools::dispatch` validates every call's argument keys
 //!   against the same schema before routing to the handler.
@@ -29,7 +29,7 @@ pub struct ToolContract {
     pub schema: Map<String, Value>,
     /// The tool's true annotation profile (capability doc §3),
     /// derived per tool from what its handler does and projected
-    /// into `tools/list` by `server::tool_definitions`.
+    /// into `tools/list` by `server::tool_definitions_in`.
     pub annotations: AnnotationProfile,
     /// The declared output schema (capability doc §5), present
     /// only where the shape is pinned from the handler's actual
@@ -137,6 +137,173 @@ pub fn contracts() -> &'static [ToolContract] {
 pub fn by_name(name: &str) -> Option<&'static ToolContract> {
     contracts().iter().find(|c| c.name == name)
 }
+
+/// A served tool profile: which slice of the contract table a
+/// server session advertises and answers. The full table is the
+/// census of record (178 tools); `Core` is the default session
+/// surface -- the tools the estate's skills actually drive,
+/// derived from the skill corpus (derivation of record: the
+/// ponytail audit follow-on, 2026-12-25). The full surface is
+/// one `--profile full` flag away; the table itself never
+/// changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToolProfile {
+    Core,
+    Full,
+}
+
+impl ToolProfile {
+    /// Parse the `--profile` flag's value.
+    pub fn parse(value: &str) -> Option<ToolProfile> {
+        match value {
+            "core" => Some(ToolProfile::Core),
+            "full" => Some(ToolProfile::Full),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ToolProfile::Core => "core",
+            ToolProfile::Full => "full",
+        }
+    }
+
+    /// Whether this profile serves the named tool. Full serves
+    /// the whole table; Core serves exactly `CORE_TOOLS`.
+    pub fn includes(&self, name: &str) -> bool {
+        match self {
+            ToolProfile::Full => by_name(name).is_some(),
+            ToolProfile::Core => CORE_TOOLS.contains(&name),
+        }
+    }
+}
+
+/// The core profile's tool names, in contract-table order.
+/// Pinned by the tests at the end of this file: every name
+/// exists in the table, exactly once, in table order.
+pub const CORE_TOOLS: &[&str] = &[
+    // group 1: project scaffolding + Genesis
+    "get_genesis_state",
+    "record_default_ruling",
+    "record_clearance_sheet",
+    "record_denylist",
+    "create_project",
+    "get_project",
+    "list_projects",
+    "update_project_meta",
+    // group 2: cast and canon + census
+    "upsert_character",
+    "get_character",
+    "list_characters",
+    "add_canon_rule",
+    "list_canon",
+    "check_canon",
+    "declare_canon_table",
+    "declare_cast_pair",
+    "run_canon_census",
+    "get_canon_census",
+    // group 3: one trigger-named declaration
+    "declare_battle_table",
+    // group 5: deterministic playtest generation
+    "generate_playtest",
+    // group 6: content and safety
+    "get_safety",
+    "set_safety_surface",
+    "audit_safety",
+    // group 7: asset routing, provenance, keeper chains
+    "register_asset",
+    "list_assets",
+    "record_asset_handoff",
+    "register_chain",
+    "list_chains",
+    "get_chain",
+    "run_chain_validation",
+    "intake_session_record",
+    "activate_chain",
+    "record_custody_refusal",
+    // group 7b: portrait-lock registry
+    "register_portrait",
+    "lock_portrait",
+    "get_portrait_lock",
+    "list_portrait_locks",
+    "list_portrait_history",
+    // group 8: playtest and QA
+    "run_playtest",
+    "verify_replay",
+    "add_screenshot_spec",
+    "record_defect",
+    "list_defects",
+    // group 9: channel registry + release handoff
+    "list_channels",
+    "get_channel",
+    "prepare_handoff",
+    "list_handoffs",
+    // group 10: credential status + release preflight
+    "credential_status",
+    "publish_preflight",
+    // group 11: colour measurement
+    "colour_sample",
+    "colour_drift",
+    "pupil_screen",
+    // group 12: sheet building
+    "sheet_build",
+    // group 14: verdict-pack assembly
+    "verdict_pack_build",
+    // group 17: one trigger-named VN surface
+    "vn_case_mode",
+    // group 20: editor session brokering
+    "editor_session_describe",
+    "editor_session_query",
+    "editor_session_execute",
+    "editor_session_undo",
+    "editor_session_redo",
+    "editor_session_stack",
+    // group 21: localization
+    "loc_open",
+    "loc_intake_cue",
+    "loc_intake_scan",
+    "loc_census",
+    "loc_inventory_import",
+    "loc_inventory",
+    "loc_glossary_set",
+    "loc_glossary_check",
+    "loc_translate_job",
+    "loc_job_status",
+    "loc_job_result",
+    "loc_translation_set",
+    "loc_translations_import",
+    "loc_ocr_image",
+    "loc_image_pipeline_job",
+    "loc_artifact_register",
+    "loc_pack_xunity",
+    "loc_coverage",
+    // group 22: scene building (3D) + sprite panel
+    "scene_build_open",
+    "scene_build_apply",
+    "scene_build_check",
+    "scene_build_job",
+    "scene_build_job_status",
+    "scene_build_job_result",
+    "scene_cel_census",
+    "avatar_transfer",
+    "sprite_preset_dump",
+    "sprite_clip_sample",
+    "sprite_guide_eval",
+    "sprite_clip_inspect",
+    "sprite_register",
+    "sprite_get",
+    // group 23: shot planning
+    "shotplan_create",
+    "shotplan_shots_set",
+    "shotplan_step_advance",
+    "shotplan_review",
+    // group 24: character-production coordination
+    "production_create",
+    "production_branch_submit",
+    "production_review",
+    "production_resume",
+];
 
 /// The annotation profile of record for one tool (capability
 /// doc §3): every tool on the surface appears in exactly one
@@ -2265,4 +2432,56 @@ fn build_contracts() -> Vec<ToolContract> {
             output_schema: output_schema_for(name),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // validation half
+
+    #[test]
+    fn core_tools_are_exactly_the_pinned_set() {
+        assert_eq!(CORE_TOOLS.len(), 101, "the core census of record");
+        let mut seen = std::collections::BTreeSet::new();
+        for name in CORE_TOOLS {
+            assert!(
+                by_name(name).is_some(),
+                "core names a nonexistent tool: {name}"
+            );
+            assert!(seen.insert(name), "core names a tool twice: {name}");
+        }
+        // The list rides in contract-table order.
+        let positions: Vec<usize> = CORE_TOOLS
+            .iter()
+            .map(|name| contracts().iter().position(|c| c.name == *name).unwrap())
+            .collect();
+        assert!(
+            positions.windows(2).all(|w| w[0] < w[1]),
+            "core list out of table order"
+        );
+    }
+
+    #[test]
+    fn profile_membership_is_the_core_list_or_the_table() {
+        for contract in contracts() {
+            assert!(ToolProfile::Full.includes(contract.name));
+            assert_eq!(
+                ToolProfile::Core.includes(contract.name),
+                CORE_TOOLS.contains(&contract.name)
+            );
+        }
+    }
+
+    // adversarial half
+
+    #[test]
+    fn profile_rejects_unknown_names_and_values() {
+        assert!(!ToolProfile::Full.includes("no_such_tool"));
+        assert!(!ToolProfile::Core.includes("no_such_tool"));
+        assert_eq!(ToolProfile::parse("core"), Some(ToolProfile::Core));
+        assert_eq!(ToolProfile::parse("full"), Some(ToolProfile::Full));
+        assert_eq!(ToolProfile::parse("everything"), None);
+        assert_eq!(ToolProfile::parse(""), None);
+    }
 }

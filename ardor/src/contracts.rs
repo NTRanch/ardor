@@ -140,7 +140,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 
 /// A served tool profile: which slice of the contract table a
 /// server session advertises and answers. The full table is the
-/// census of record (182 tools); `Core` is the default session
+/// census of record (187 tools); `Core` is the default session
 /// surface -- the tools the estate's skills actually drive,
 /// derived from the skill corpus (derivation of record: the
 /// ponytail audit follow-on, 2026-12-25). The full surface is
@@ -395,7 +395,12 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "sprite_clip_inspect"
         | "sprite_get"
         | "production_resume"
-        | "sprite_set_check" => PROFILE_READ,
+        | "sprite_set_check"
+        | "fx_jiggle_author"
+        | "fx_staging_author"
+        | "fx_shake_author"
+        | "fx_particles_author"
+        | "fx_postfx_author" => PROFILE_READ,
         // Declarative writes (65): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
@@ -2418,7 +2423,13 @@ fn build_contracts() -> Vec<ToolContract> {
                     ("proposal", o()),
                     ("comparison_refs", a()),
                 ],
-                &["production", "branch", "writer", "proposal", "comparison_refs"],
+                &[
+                    "production",
+                    "branch",
+                    "writer",
+                    "proposal",
+                    "comparison_refs",
+                ],
             ),
         ),
         (
@@ -2465,6 +2476,47 @@ fn build_contracts() -> Vec<ToolContract> {
                 &[("project_dir", s()), ("set_id", s_max(64))],
                 &["project_dir", "set_id"],
             ),
+        ),
+        // group 26: animation-effect authoring — the effect
+        // documents of record (animefx.rs): jiggle/1
+        // paramblocks, game3d staging effect steps, segments
+        // camera shake, the particles/1 spec, and the postfx
+        // cue stack, each validated against torogao's own
+        // loaders. Pure tools: no store state, no gate.
+        (
+            "fx_jiggle_author",
+            "Author a torogao-jiggle/1 soft-tissue paramblock from its regions (group 26): each region names an anchor bone, its bones, and spring parameters (damping_ratio in (0, 2], response_seconds in [0.05, 10], mass_proxy > 0, amplitude_cap_m >= 0), validated rule-for-rule against torogao-render3d's JiggleSet loader (duplicate_region / empty_region / param_out_of_range refusals, unknown fields denied). Returns the validated document plus each region's derived spring constants (omega, stiffness, damping coefficient). Pure; writes nothing.",
+            schema(&[("regions", a())], &["regions"]),
+        ),
+        (
+            "fx_staging_author",
+            "Author a game3d/1 staging document (group 26): an id, duration_ticks, and steps over torogao-game3d's closed verb set (play, hitbox_on, hitbox_off, camera, spawn, despawn, event, flag, unflag, hitstop), each step checked against the loader's strict per-verb field sets — an unknown verb is refused unknown_verb by name, and the B5 hitstop step {at, do: hitstop, ticks} freezes animation and staging advance for its ticks. Returns the document with step and hitstop accounting. Pure; writes nothing.",
+            schema(
+                &[("id", s()), ("duration_ticks", i64()), ("steps", a())],
+                &["id", "duration_ticks", "steps"],
+            ),
+        ),
+        (
+            "fx_shake_author",
+            "Author torogao-segments camera shake data for one segment (group 26): shake_intensity finite and >= 0 (shake_intensity_invalid) and shake_duration_frames within the segment's duration_frames (shake_duration_exceeds_segment), the segments validator's own rules. Shake is segments camera data; game3d staging has no shake verb. Returns the segment camera fragment. Pure; writes nothing.",
+            schema(
+                &[
+                    ("intensity", json!({"type": "number"})),
+                    ("duration_frames", i64()),
+                    ("segment_duration_frames", i64()),
+                ],
+                &["intensity", "duration_frames", "segment_duration_frames"],
+            ),
+        ),
+        (
+            "fx_particles_author",
+            "Author a torogao-particles/1 deterministic particle spec (group 26): the whole spec object, validated rule-for-rule against torogao-particles' loader with its own refusal codes — TG-PART-001 wrong format, TG-PART-002 numeric band, TG-PART-003 shape kind outside the built subset (Donut refused by name), TG-PART-004 any extensions module refused by name, TG-PART-005 malformed over-life key list, TG-PART-006 burst outside the cycle, TG-PART-007 zero direction, TG-PART-008 malformed document or unknown field. Returns the document with loader defaults filled and the shape direction normalised, plus a key/burst census. Pure; writes nothing.",
+            schema(&[("spec", o())], &["spec"]),
+        ),
+        (
+            "fx_postfx_author",
+            "Author a torogao-postfx cue stack (group 26) from cue lines (name key=value ..., # comments and blank lines ignored): the fifteen named effects (blur, glitch, scanline, vignette_noise, low_res, noise, mosaic, monochrome, sepia, nega_posi_reverse, defocus, chromatic_aberration, darkness, transparency, fill) with the title defaults of record, percent channels in 0..=100 and fill channels in 0..=255; an unknown effect or parameter is refused postfx_cue_invalid with its line number. Returns the stack with every parameter explicit plus the canonical cue text. Pure; writes nothing.",
+            schema(&[("lines", a())], &["lines"]),
         ),
     ];
     specs

@@ -5214,6 +5214,13 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "shotplan_shots_set" => shotplan_shots_set(store, arguments),
         "shotplan_step_advance" => shotplan_step_advance(store, arguments),
         "shotplan_review" => shotplan_review(store, arguments),
+        // group 26: animation-effect authoring (animefx.rs) —
+        // pure document authoring/validation, no store state.
+        "fx_jiggle_author" => crate::animefx::fx_jiggle_author(arguments),
+        "fx_staging_author" => crate::animefx::fx_staging_author(arguments),
+        "fx_shake_author" => crate::animefx::fx_shake_author(arguments),
+        "fx_particles_author" => crate::animefx::fx_particles_author(arguments),
+        "fx_postfx_author" => crate::animefx::fx_postfx_author(arguments),
         // group 24: character-production coordination
         "production_create" => production_create(store, arguments),
         "production_branch_submit" => production_branch_submit(store, arguments),

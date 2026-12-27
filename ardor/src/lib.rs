@@ -4,6 +4,7 @@
 //! library. The `ardor` binary is a thin shell over this crate.
 
 pub mod accounts;
+pub mod animefx;
 pub mod app;
 pub mod avatar;
 pub mod canon;

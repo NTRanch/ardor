@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The twenty-five tool groups (181 tools)
+## The twenty-six tool groups (187 tools)
 
 The census of record is the contract table in
 `src/contracts.rs`: one table drives both the advertised

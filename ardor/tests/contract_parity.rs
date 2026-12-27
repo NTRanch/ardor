@@ -586,6 +586,54 @@ const PIN: &str = r#"{
    "tools"
   ]
  },
+ "fx_jiggle_author": {
+  "properties": [
+   "regions"
+  ],
+  "required": [
+   "regions"
+  ]
+ },
+ "fx_particles_author": {
+  "properties": [
+   "spec"
+  ],
+  "required": [
+   "spec"
+  ]
+ },
+ "fx_postfx_author": {
+  "properties": [
+   "lines"
+  ],
+  "required": [
+   "lines"
+  ]
+ },
+ "fx_shake_author": {
+  "properties": [
+   "duration_frames",
+   "intensity",
+   "segment_duration_frames"
+  ],
+  "required": [
+   "duration_frames",
+   "intensity",
+   "segment_duration_frames"
+  ]
+ },
+ "fx_staging_author": {
+  "properties": [
+   "duration_ticks",
+   "id",
+   "steps"
+  ],
+  "required": [
+   "duration_ticks",
+   "id",
+   "steps"
+  ]
+ },
  "generate_playtest": {
   "properties": [
    "max_steps",

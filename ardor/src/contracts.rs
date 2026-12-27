@@ -140,7 +140,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 
 /// A served tool profile: which slice of the contract table a
 /// server session advertises and answers. The full table is the
-/// census of record (178 tools); `Core` is the default session
+/// census of record (181 tools); `Core` is the default session
 /// surface -- the tools the estate's skills actually drive,
 /// derived from the skill corpus (derivation of record: the
 /// ponytail audit follow-on, 2026-12-25). The full surface is
@@ -314,7 +314,7 @@ pub const CORE_TOOLS: &[&str] = &[
 /// unannotated by accident.
 pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
     let profile = match name {
-        // Reads (78): pure reads over server-held state or
+        // Reads (79): pure reads over server-held state or
         // deterministic computations over named inputs.
         "get_genesis_state"
         | "get_project"
@@ -394,8 +394,9 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "sprite_guide_eval"
         | "sprite_clip_inspect"
         | "sprite_get"
-        | "production_resume" => PROFILE_READ,
-        // Declarative writes (64): set a named record to the
+        | "production_resume"
+        | "sprite_set_check" => PROFILE_READ,
+        // Declarative writes (65): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
         "upsert_character"
@@ -459,7 +460,8 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "loc_artifact_register"
         | "loc_ocr_image"
         | "shotplan_shots_set"
-        | "production_branch_submit" => PROFILE_DECLARATIVE_WRITE,
+        | "production_branch_submit"
+        | "sprite_set_register" => PROFILE_DECLARATIVE_WRITE,
         "scene_build_open" | "scene_build_apply" => PROFILE_DECLARATIVE_WRITE,
         // Append / record writes (26): each call births a new
         // ledger entry, registration, prepared record, or
@@ -496,7 +498,9 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
             PROFILE_OUTPUT_BUILD
         }
         // Specials, individually profiled in doc §3.
-        "update_project_meta" | "record_denylist" => PROFILE_DESTRUCTIVE_IDEMPOTENT,
+        "update_project_meta" | "record_denylist" | "sprite_set_resync" => {
+            PROFILE_DESTRUCTIVE_IDEMPOTENT
+        }
         "editor_session_execute" => PROFILE_DESTRUCTIVE_WRITE,
         "editor_session_undo" | "editor_session_redo" => PROFILE_SESSION_REWIND,
         _ => return None,
@@ -2419,6 +2423,32 @@ fn build_contracts() -> Vec<ToolContract> {
             "production_resume",
             "Resume a saved character production: returns the persisted coordination graph exactly as saved (the full document as graph, with its status and current writer hold), so a run continues from its saved state. An unknown production is refused production_not_found.",
             schema(&[("production", s_max(64))], &["production"]),
+        ),
+        // group 25: sprite pipeline sync — the export →
+        // register → re-sync loop over assembled sprite sets
+        // (spriteship census C5): host file tools over the
+        // assembler's manifest + sheet, with the project
+        // registry (ardor-sprite-registry/1) as the record.
+        (
+            "sprite_set_check",
+            "Readiness check for an assembled sprite set (group 25): the source directory must hold the assembler's manifest.json and the sheet PNG it names. Verifies the manifest parses, the sheet's SHA-256 and pixel dimensions match the manifest, frame ids are unique, and every frame's cell sits inside the grid with no cell claimed twice. Returns ready with the set id, the sheet record, and the animation list derived from the manifest's role/state groups (fps and loop joined from the frozen spec when a matching *.spec.json travels with the set, null when none does), or ready:false with every failure named. Read-only; writes nothing.",
+            schema(&[("source_dir", s())], &["source_dir"]),
+        ),
+        (
+            "sprite_set_register",
+            "Export an assembled sprite set into a project and register it (group 25): runs the readiness check first and refuses sprite_set_not_ready — before writing anything — when the set is not ready. Copies the sheet and manifest into <project_dir>/sprites/<set_id>/, each copy hash-verified (a mismatch removes the partial copy and fails sprite_sync_copy_mismatch), and records the set in <project_dir>/sprites/registry.json (ardor-sprite-registry/1: spec and sheet hashes, animations, per-frame hashes, the recorded source_dir, and the file list). Re-registering the identical revision returns status unchanged and writes nothing (a drifted project copy is repaired and reported updated); a differing revision under the same set id is refused sprite_set_already_registered — revisions land through sprite_set_resync.",
+            schema(
+                &[("project_dir", s()), ("source_dir", s())],
+                &["project_dir", "source_dir"],
+            ),
+        ),
+        (
+            "sprite_set_resync",
+            "Re-sync a registered sprite set from its recorded source directory (group 25): re-checks the source, then copies only the files whose hashes changed (sheet, manifest), deletes files the previous revision recorded that the new revision no longer contains (a renamed sheet), and rewrites the registry entry. Every copy is hash-verified; only files the registry itself recorded are ever deleted. A source identical to the registered revision returns status unchanged and writes nothing. An unregistered set is refused sprite_set_not_registered; a source that fails readiness is refused sprite_set_not_ready with the failures named; a source whose spec_id no longer matches the registration is refused sprite_set_id_mismatch.",
+            schema(
+                &[("project_dir", s()), ("set_id", s_max(64))],
+                &["project_dir", "set_id"],
+            ),
         ),
     ];
     specs

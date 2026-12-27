@@ -1551,6 +1551,34 @@ const PIN: &str = r#"{
    "project"
   ]
  },
+ "sprite_set_check": {
+  "properties": [
+   "source_dir"
+  ],
+  "required": [
+   "source_dir"
+  ]
+ },
+ "sprite_set_register": {
+  "properties": [
+   "project_dir",
+   "source_dir"
+  ],
+  "required": [
+   "project_dir",
+   "source_dir"
+  ]
+ },
+ "sprite_set_resync": {
+  "properties": [
+   "project_dir",
+   "set_id"
+  ],
+  "required": [
+   "project_dir",
+   "set_id"
+  ]
+ },
  "sheet_build": {
   "properties": [
    "band",

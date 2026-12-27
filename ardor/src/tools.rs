@@ -2670,6 +2670,40 @@ fn req_paths(map: &Map<String, Value>) -> R<Vec<String>> {
         .collect()
 }
 
+// Sprite pipeline sync (group 25): thin handlers over
+// `spritesync` — the domain module owns the check, the
+// registry, and every refusal code.
+
+fn sprite_set_check(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let source_dir = req_str(&map, "source_dir")?;
+    Ok(crate::spritesync::check(std::path::Path::new(&source_dir)))
+}
+
+fn sprite_set_register(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let project_dir = req_str(&map, "project_dir")?;
+    let source_dir = req_str(&map, "source_dir")?;
+    crate::spritesync::register(
+        std::path::Path::new(&project_dir),
+        std::path::Path::new(&source_dir),
+    )
+    .map_err(|e| ToolFailure::domain(e.code, e.message))
+}
+
+fn sprite_set_resync(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let project_dir = req_str(&map, "project_dir")?;
+    let set_id = req_str(&map, "set_id")?;
+    if !crate::spritesync::valid_set_id(&set_id) {
+        return Err(ToolFailure::params(format!(
+            "argument set_id must be a valid set id (1-64 chars of [A-Za-z0-9._-], not dot-leading): {set_id}"
+        )));
+    }
+    crate::spritesync::resync(std::path::Path::new(&project_dir), &set_id)
+        .map_err(|e| ToolFailure::domain(e.code, e.message))
+}
+
 fn sheet_build(_store: &mut Store, args: &Value) -> R<Value> {
     let map = args_object(args)?;
     let mode = req_enum(&map, "mode", &["row", "cast"])?;
@@ -5153,6 +5187,10 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "clip_verify_corpus" => clip_verify_corpus(store, arguments),
         "clip_verify_freeze" => clip_verify_freeze(store, arguments),
         "sheet_build" => sheet_build(store, arguments),
+        // group 25: sprite pipeline sync
+        "sprite_set_check" => sprite_set_check(store, arguments),
+        "sprite_set_register" => sprite_set_register(store, arguments),
+        "sprite_set_resync" => sprite_set_resync(store, arguments),
         // group 12: verdict packs (composes group 11)
         "verdict_pack_build" => verdict_pack_build(store, arguments),
         // group 15: paint fill + gap census (OpenToonz §2.4)

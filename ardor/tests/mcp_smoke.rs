@@ -289,8 +289,8 @@ fn full_client_round_trip() {
         .collect();
     assert_eq!(
         names.len(),
-        178,
-        "178 tools across the twenty-four groups: {names:?}"
+        181,
+        "181 tools across the twenty-five groups: {names:?}"
     );
     for expected in [
         "sprite_clip_sample",

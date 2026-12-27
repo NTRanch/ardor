@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The twenty-four tool groups (178 tools)
+## The twenty-five tool groups (181 tools)
 
 The census of record is the contract table in
 `src/contracts.rs`: one table drives both the advertised
@@ -231,6 +231,18 @@ updating them by hand.
    run reproducing the graph exactly
    (`production_create`, `production_branch_submit`,
    `production_review`, `production_resume`).
+
+25. **Sprite pipeline sync** — the export → register →
+   re-sync loop over assembled sprite sets, as host file
+   tools: a readiness check over the assembler's manifest
+   and sheet (hashes and dimensions verified, failures
+   named), registration into a project under
+   `sprites/<set_id>/` with the registry
+   (`ardor-sprite-registry/1`) as the record, and re-sync
+   on revision — changed files only, hash-verified copies,
+   recorded stale files removed, an identical source a
+   byte-exact no-op (`sprite_set_check`,
+   `sprite_set_register`, `sprite_set_resync`).
 
 ## The write gate
 

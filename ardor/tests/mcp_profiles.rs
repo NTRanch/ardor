@@ -159,7 +159,7 @@ fn full_profile_serves_the_whole_census() {
     session.discover();
     let served = session.tool_names();
     let expected: BTreeSet<String> = contracts().iter().map(|c| c.name.to_string()).collect();
-    assert_eq!(expected.len(), 178, "the census of record");
+    assert_eq!(expected.len(), 181, "the census of record");
     assert_eq!(served, expected, "--profile full serves every contract");
     drop(session);
     let _ = std::fs::remove_dir_all(&home);

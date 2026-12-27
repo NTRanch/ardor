@@ -140,7 +140,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 
 /// A served tool profile: which slice of the contract table a
 /// server session advertises and answers. The full table is the
-/// census of record (181 tools); `Core` is the default session
+/// census of record (182 tools); `Core` is the default session
 /// surface -- the tools the estate's skills actually drive,
 /// derived from the skill corpus (derivation of record: the
 /// ponytail audit follow-on, 2026-12-25). The full surface is
@@ -492,9 +492,9 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "production_create"
         | "production_review" => PROFILE_APPEND_WRITE,
         "scene_build_job" => PROFILE_APPEND_WRITE,
-        // Output builds (4): an artefact rebuilt from the same
+        // Output builds (5): an artefact rebuilt from the same
         // inputs is reproduced, nothing else changes.
-        "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" => {
+        "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" | "web_package" => {
             PROFILE_OUTPUT_BUILD
         }
         // Specials, individually profiled in doc §3.
@@ -1413,6 +1413,22 @@ fn build_contracts() -> Vec<ToolContract> {
             "list_handoffs",
             "All prepared release handoffs for a project.",
             schema(&[project()], &["project"]),
+        ),
+        (
+            "web_package",
+            "Package a web bundle (estate-web-bundle/1) for a project: validate the hero GLB and the game directory (game.js + level.json), drive the in-tree packager (web/kit/package-game.mjs -- the estate WebGPU kit folded into this tree, Owner ruling 2026-12-27; the kit argument overrides its directory), and return its manifest. An output build: the project record is not modified. Refusals: web_kit_missing (no packager at the kit directory), web_input_missing (a named input does not exist), web_package_failed (node failed to start, or the packager exited non-zero with its stderr carried), web_manifest_invalid (the packager's stdout was not its manifest JSON).",
+            schema(
+                &[
+                    project(),
+                    ("glb", s()),
+                    ("game", s()),
+                    ("out", s()),
+                    ("title", s_max(200)),
+                    ("kit", s()),
+                    ("force", json!({"type": "boolean"})),
+                ],
+                &["project", "glb", "game", "out"],
+            ),
         ),
         // group 10: channel credentials and sessions
         (

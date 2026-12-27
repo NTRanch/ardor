@@ -1823,6 +1823,23 @@ const PIN: &str = r#"{
    "run"
   ]
  },
+ "web_package": {
+  "properties": [
+   "force",
+   "game",
+   "glb",
+   "kit",
+   "out",
+   "project",
+   "title"
+  ],
+  "required": [
+   "game",
+   "glb",
+   "out",
+   "project"
+  ]
+ },
  "vn_branch_flowchart": {
   "properties": [
    "chapter",

@@ -289,8 +289,8 @@ fn full_client_round_trip() {
         .collect();
     assert_eq!(
         names.len(),
-        181,
-        "181 tools across the twenty-five groups: {names:?}"
+        182,
+        "182 tools across the twenty-five groups: {names:?}"
     );
     for expected in [
         "sprite_clip_sample",
@@ -299,6 +299,7 @@ fn full_client_round_trip() {
         "create_project",
         "upsert_dialogue",
         "prepare_handoff",
+        "web_package",
         "register_channel_account",
         "publish_preflight",
         "list_channels",

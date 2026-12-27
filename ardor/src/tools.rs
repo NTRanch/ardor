@@ -5,6 +5,9 @@
 //! [`Op`], runs `decide`, then `apply`, then the store's atomic
 //! save — in that order, always.
 
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+
 use serde_json::{Map, Value, json};
 
 use crate::accounts::{self, AccountOp};
@@ -2140,6 +2143,102 @@ fn list_handoffs(store: &mut Store, args: &Value) -> R<Value> {
     Ok(json!({
         "project": state.slug,
         "handoffs": state.doc("releases")["handoffs"]
+    }))
+}
+
+/// The in-tree kit directory: `web/kit` at the repository
+/// root. This crate lives in the repository's `ardor/`
+/// directory, so the root is one level up from the manifest
+/// dir. The server is built from the tree it serves, so the
+/// build tree is the anchor; the `kit` argument overrides.
+fn default_web_kit_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../web/kit")
+}
+
+/// Group 9: package a web bundle (estate-web-bundle/1) for
+/// a project from its authored inputs — validate, then
+/// drive the in-tree packager (web/kit/package-game.mjs,
+/// the estate WebGPU kit folded into this tree; Owner
+/// ruling 2026-12-27) and relay its manifest. An output
+/// build: the project record is not modified.
+fn web_package(store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let (slug, _state) = load_project(store, &map)?;
+    let glb = req_str(&map, "glb")?;
+    let game = req_str(&map, "game")?;
+    let out = req_str(&map, "out")?;
+    let kit = opt_str(&map, "kit")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_web_kit_dir);
+    let packager = kit.join("package-game.mjs");
+    if !packager.is_file() {
+        return Err(ToolFailure::domain(
+            "web_kit_missing",
+            format!(
+                "no packager at {} (the in-tree web/kit is absent, or the kit override names another directory)",
+                packager.display()
+            ),
+        ));
+    }
+    let game_dir = PathBuf::from(&game);
+    for (label, path) in [
+        ("glb", PathBuf::from(&glb)),
+        ("game.js", game_dir.join("game.js")),
+        ("level.json", game_dir.join("level.json")),
+    ] {
+        if !path.is_file() {
+            return Err(ToolFailure::domain(
+                "web_input_missing",
+                format!("{label} input does not exist: {}", path.display()),
+            ));
+        }
+    }
+    let mut argv: Vec<String> = vec![
+        packager.to_string_lossy().into_owned(),
+        "--glb".to_string(),
+        glb,
+        "--game".to_string(),
+        game_dir.join("game.js").to_string_lossy().into_owned(),
+        "--level".to_string(),
+        game_dir.join("level.json").to_string_lossy().into_owned(),
+        "--out".to_string(),
+        out.clone(),
+    ];
+    if let Some(title) = opt_str(&map, "title") {
+        argv.push("--title".to_string());
+        argv.push(title);
+    }
+    if map.get("force").and_then(Value::as_bool).unwrap_or(false) {
+        argv.push("--force".to_string());
+    }
+    let output = Command::new("node")
+        .args(&argv)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| {
+            ToolFailure::domain("web_package_failed", format!("node failed to start: {e}"))
+        })?;
+    if !output.status.success() {
+        return Err(ToolFailure::domain(
+            "web_package_failed",
+            format!(
+                "packager exited {}: {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr).trim()
+            ),
+        ));
+    }
+    let manifest: Value = serde_json::from_slice(&output.stdout).map_err(|e| {
+        ToolFailure::domain(
+            "web_manifest_invalid",
+            format!("packager stdout is not its manifest JSON: {e}"),
+        )
+    })?;
+    Ok(json!({
+        "project": slug,
+        "bundle": out,
+        "manifest": manifest
     }))
 }
 
@@ -5212,6 +5311,7 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "get_channel" => get_channel(store, arguments),
         "list_channels" => list_channels(store, arguments),
         "list_handoffs" => list_handoffs(store, arguments),
+        "web_package" => web_package(store, arguments),
         "prepare_handoff" => prepare_handoff(store, arguments),
         // group 8: playtest and QA
         "add_screenshot_spec" => add_screenshot_spec(store, arguments),

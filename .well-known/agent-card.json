@@ -5,9 +5,9 @@
         "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
         "params": {
           "generatedFrom": {
-            "date": "2026-12-24",
+            "date": "2026-12-27",
             "generator": "gunsmith 0.16.0",
-            "sourceCommit": "d2b765f"
+            "sourceCommit": "50fd1aa"
           },
           "implementation": "rmcp",
           "interface": "mcp",
@@ -24,64 +24,26 @@
             "add_screenshot_spec",
             "audit_safety",
             "avatar_transfer",
-            "bind_reaction_item",
             "check_canon",
-            "clip_verify_bind",
-            "clip_verify_corpus",
-            "clip_verify_freeze",
             "colour_drift",
             "colour_sample",
-            "conversion_plan",
             "create_project",
             "credential_status",
-            "declare_age_gate",
             "declare_battle_table",
-            "declare_buff_table",
             "declare_canon_table",
-            "declare_card_offer",
-            "declare_card_table",
             "declare_cast_pair",
-            "declare_chapter_hand",
-            "declare_client_generator",
-            "declare_combo_table",
-            "declare_conditional_dialogue",
-            "declare_deduction_board",
-            "declare_difficulty_table",
-            "declare_effect_table",
-            "declare_enemy_table",
-            "declare_flag",
-            "declare_gallery",
-            "declare_gauge_game",
-            "declare_minigame",
-            "declare_run_config",
-            "declare_scene_table",
-            "declare_settlement",
-            "declare_skill_table",
-            "declare_skill_tree",
-            "declare_stage_gate",
-            "declare_stage_sequence",
-            "declare_stat_block",
-            "declare_text_table",
-            "declare_threshold_events",
-            "declare_timeline",
-            "declare_unlock_chain",
-            "declare_unlock_gate",
-            "declare_wave_table",
             "editor_session_describe",
             "editor_session_execute",
             "editor_session_query",
             "editor_session_redo",
             "editor_session_stack",
             "editor_session_undo",
-            "exploration_economy_plan",
             "generate_playtest",
             "get_canon_census",
             "get_chain",
             "get_channel",
-            "get_channel_account",
             "get_character",
             "get_genesis_state",
-            "get_node",
             "get_portrait_lock",
             "get_project",
             "get_safety",
@@ -89,17 +51,13 @@
             "list_assets",
             "list_canon",
             "list_chains",
-            "list_channel_accounts",
             "list_channels",
             "list_characters",
             "list_defects",
             "list_handoffs",
-            "list_levels",
-            "list_nodes",
             "list_portrait_history",
             "list_portrait_locks",
             "list_projects",
-            "list_systems",
             "loc_artifact_register",
             "loc_census",
             "loc_coverage",
@@ -119,20 +77,14 @@
             "loc_translation_set",
             "loc_translations_import",
             "lock_portrait",
-            "minigame_autoclear",
-            "paint_check_alpha",
-            "paint_check_gaps",
-            "paint_check_unpainted",
-            "paint_fill",
-            "photo_score_submission",
             "prepare_handoff",
-            "preview_reaction",
-            "probe_channel_auth",
+            "production_branch_submit",
+            "production_create",
+            "production_resume",
+            "production_review",
             "publish_preflight",
             "pupil_screen",
-            "race_run_sequence",
             "record_asset_handoff",
-            "record_auth_verification",
             "record_clearance_sheet",
             "record_custody_refusal",
             "record_default_ruling",
@@ -140,12 +92,7 @@
             "record_denylist",
             "register_asset",
             "register_chain",
-            "register_channel_account",
             "register_portrait",
-            "register_scene_command",
-            "rig_bend_battery",
-            "rig_measure_bands",
-            "rig_zone_census",
             "run_canon_census",
             "run_chain_validation",
             "run_playtest",
@@ -156,9 +103,12 @@
             "scene_build_job_status",
             "scene_build_open",
             "scene_cel_census",
-            "set_reaction_profile",
             "set_safety_surface",
             "sheet_build",
+            "shotplan_create",
+            "shotplan_review",
+            "shotplan_shots_set",
+            "shotplan_step_advance",
             "sprite_clip_inspect",
             "sprite_clip_sample",
             "sprite_get",
@@ -166,29 +116,10 @@
             "sprite_preset_dump",
             "sprite_register",
             "update_project_meta",
-            "upsert_arc",
             "upsert_character",
-            "upsert_conversation_graph",
-            "upsert_dialogue",
-            "upsert_level",
-            "upsert_quest",
-            "upsert_scene",
-            "upsert_schedule",
-            "upsert_system",
-            "upsert_timetable",
-            "validate_conversation_graph",
-            "validate_story",
-            "vector_check_styles",
             "verdict_pack_build",
             "verify_replay",
-            "vn_branch_flowchart",
-            "vn_case_mode",
-            "vn_chapter_summary",
-            "vn_deduction_assemble",
-            "vn_episode_entry",
-            "vn_evidence_present",
-            "vn_key_phrase_use",
-            "vn_relationship_define"
+            "vn_case_mode"
           ]
         },
         "required": false,
@@ -229,23 +160,7 @@
       ]
     },
     {
-      "description": "Scene and dialogue graph nodes, named flags, and game systems (declare_flag, get_node, list_nodes, list_systems, upsert_dialogue, upsert_scene, upsert_system).",
-      "id": "scenes-and-systems",
-      "name": "Scenes and systems authoring",
-      "tags": [
-        "mcp"
-      ]
-    },
-    {
-      "description": "Character reaction profiles (preview_reaction, set_reaction_profile).",
-      "id": "reaction-profiles",
-      "name": "Reaction profiles",
-      "tags": [
-        "mcp"
-      ]
-    },
-    {
-      "description": "Story arcs and beats referencing graph nodes, read-only story validation, level composition, and deterministic playtest generation from the authored graph (generate_playtest, list_levels, upsert_arc, upsert_level, validate_story).",
+      "description": "Story arcs and beats referencing graph nodes, read-only story validation, level composition, and deterministic playtest generation from the authored graph (generate_playtest).",
       "id": "story-plot-levels",
       "name": "Story, plot, and level making",
       "tags": [
@@ -293,7 +208,7 @@
       ]
     },
     {
-      "description": "Channel account records holding credential references and status — never values — with verification attestations, per-channel credential rollups, auth-probe descriptions, and the publish preflight (credential_status, get_channel_account, list_channel_accounts, probe_channel_auth, publish_preflight, record_auth_verification, register_channel_account).",
+      "description": "Channel account records holding credential references and status — never values — with verification attestations, per-channel credential rollups, auth-probe descriptions, and the publish preflight (credential_status, publish_preflight).",
       "id": "channel-credentials",
       "name": "Channel credentials and sessions",
       "tags": [
@@ -309,17 +224,9 @@
       ]
     },
     {
-      "description": "Contact-sheet building from panel stills with caption bands naming each panel and its Rule-9 class, and clip verification: freeze-hash recomputation, bind-report verification, and the full clip corpus sweep (clip_verify_bind, clip_verify_corpus, clip_verify_freeze, sheet_build).",
+      "description": "Contact-sheet building from panel stills with caption bands naming each panel and its Rule-9 class, and clip verification: freeze-hash recomputation, bind-report verification, and the full clip corpus sweep (sheet_build).",
       "id": "sheet-and-clip-verification",
       "name": "Sheet building and clip verification",
-      "tags": [
-        "mcp"
-      ]
-    },
-    {
-      "description": "Rig measurement instruments on exported artefacts: the A10.1 bend battery with Step 0 measures under the official Blender build, face-zone and structural census, and torso band circumferences at true section rows (rig_bend_battery, rig_measure_bands, rig_zone_census).",
-      "id": "rig-measurement",
-      "name": "Rig measurement",
       "tags": [
         "mcp"
       ]
@@ -333,23 +240,7 @@
       ]
     },
     {
-      "description": "Flood-fill of line art with a gap census: a pixel of the line image is a barrier by alpha/brightness rule, enclosed regions are filled, and gaps are counted exactly (paint_fill).",
-      "id": "paint-fill",
-      "name": "Paint fill and gap census",
-      "tags": [
-        "mcp"
-      ]
-    },
-    {
-      "description": "Read-only 2D scene checks over paint documents and images: gap checks on the line layer, unpainted-region checks across line and paint layers, stray-alpha transparency checks, and style-reference checks over lumen-vector-level/1 documents (paint_check_alpha, paint_check_gaps, paint_check_unpainted, vector_check_styles).",
-      "id": "scene-checks-2d",
-      "name": "2D scene checks",
-      "tags": [
-        "mcp"
-      ]
-    },
-    {
-      "description": "Generalized VN/investigation mechanisms (vn_branch_flowchart, vn_case_mode, vn_chapter_summary, vn_deduction_assemble, vn_episode_entry, vn_evidence_present, vn_key_phrase_use, vn_relationship_define).",
+      "description": "Generalized VN/investigation mechanisms (vn_case_mode).",
       "id": "vn-investigation-authoring",
       "name": "VN and investigation authoring",
       "tags": [
@@ -357,15 +248,7 @@
       ]
     },
     {
-      "description": "Read-only generalized game-system pattern evaluators (conversion_plan, exploration_economy_plan, minigame_autoclear, photo_score_submission, race_run_sequence).",
-      "id": "game-system-patterns",
-      "name": "Game-system patterns",
-      "tags": [
-        "mcp"
-      ]
-    },
-    {
-      "description": "bind_reaction_item: Bind a reaction item (bind_reaction_item, declare_age_gate, declare_battle_table, declare_buff_table, declare_card_offer, declare_card_table, declare_chapter_hand, declare_client_generator, declare_combo_table, declare_conditional_dialogue, declare_deduction_board, declare_difficulty_table, declare_effect_table, declare_enemy_table, declare_gallery, declare_gauge_game, declare_minigame, declare_run_config, declare_scene_table, declare_settlement, declare_skill_table, declare_skill_tree, declare_stage_gate, declare_stage_sequence, declare_stat_block, declare_text_table, declare_threshold_events, declare_timeline, declare_unlock_chain, declare_unlock_gate, declare_wave_table, editor_session_describe, editor_session_execute, editor_session_query, editor_session_redo, editor_session_stack, editor_session_undo, loc_artifact_register, loc_census, loc_coverage, loc_glossary_check, loc_glossary_set, loc_image_pipeline_job, loc_intake_cue, loc_intake_scan, loc_inventory, loc_inventory_import, loc_job_result, loc_job_status, loc_ocr_image, loc_open, loc_pack_xunity, loc_translate_job, loc_translation_set, loc_translations_import, register_scene_command, upsert_conversation_graph, upsert_quest, upsert_schedule, upsert_timetable, validate_conversation_graph).",
+      "description": "bind_reaction_item: Bind a reaction item (declare_battle_table, editor_session_describe, editor_session_execute, editor_session_query, editor_session_redo, editor_session_stack, editor_session_undo, loc_artifact_register, loc_census, loc_coverage, loc_glossary_check, loc_glossary_set, loc_image_pipeline_job, loc_intake_cue, loc_intake_scan, loc_inventory, loc_inventory_import, loc_job_result, loc_job_status, loc_ocr_image, loc_open, loc_pack_xunity, loc_translate_job, loc_translation_set, loc_translations_import).",
       "id": "ardor-surface",
       "name": "ardor surface",
       "tags": [
@@ -390,6 +273,22 @@
     },
     {
       "description": "scene_cel_census: The SK-0702 §9 value census over a rendered PNG (scene_cel_census).",
+      "id": "ardor-surface",
+      "name": "ardor surface",
+      "tags": [
+        "mcp"
+      ]
+    },
+    {
+      "description": "shotplan_create: Open a shot-planning production (shotplan_create, shotplan_review, shotplan_shots_set, shotplan_step_advance).",
+      "id": "ardor-surface",
+      "name": "ardor surface",
+      "tags": [
+        "mcp"
+      ]
+    },
+    {
+      "description": "production_branch_submit: Submit one branch's proposal (an object with a non-empty summary) for review, with the matched comparisons attached (comparison_refs, at least one — a submission without evidence is refused comparison_evidence_required); production_create: Open a character production (group 24, the character-production coordination graph): a title and the character it builds, over the four specialist branches head, body, hair, and garments, all NotStarted, with no writer holding the production; production_resume: Resume a saved character production: returns the persisted coordination graph exactly as saved (the full document as graph, with its status and current writer hold), so a run continues from its saved state; production_review: Decide one Proposed branch of a character production: decision Approve or Reject, with the matched comparison evidence attached (comparison_refs, at least one — a review without evidence is refused comparison_evidence_required) (production_branch_submit, production_create, production_resume, production_review).",
       "id": "ardor-surface",
       "name": "ardor surface",
       "tags": [

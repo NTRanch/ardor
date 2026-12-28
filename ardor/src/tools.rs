@@ -5225,6 +5225,12 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         // pure profile authoring/validation, no store state.
         "drive_profile_author" => crate::parminject::drive_profile_author(arguments),
         "drive_profile_validate" => crate::parminject::drive_profile_validate(arguments),
+        // group 29: slide mode + emotion crosswalk (slidemode.rs) —
+        // pure deck running/validation and dialect translation,
+        // no store state.
+        "slide_deck_validate" => crate::slidemode::slide_deck_validate(arguments),
+        "slide_deck_run" => crate::slidemode::slide_deck_run(arguments),
+        "emotion_translate" => crate::slidemode::emotion_translate(arguments),
         // group 24: character-production coordination
         "production_create" => production_create(store, arguments),
         "production_branch_submit" => production_branch_submit(store, arguments),

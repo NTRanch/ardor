@@ -140,7 +140,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 
 /// A served tool profile: which slice of the contract table a
 /// server session advertises and answers. The full table is the
-/// census of record (190 tools); `Core` is the default session
+/// census of record (193 tools); `Core` is the default session
 /// surface -- the tools the estate's skills actually drive,
 /// derived from the skill corpus (derivation of record: the
 /// ponytail audit follow-on, 2026-12-25). The full surface is
@@ -402,7 +402,10 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "fx_particles_author"
         | "fx_postfx_author"
         | "drive_profile_author"
-        | "drive_profile_validate" => PROFILE_READ,
+        | "drive_profile_validate"
+        | "slide_deck_validate"
+        | "slide_deck_run"
+        | "emotion_translate" => PROFILE_READ,
         // Declarative writes (65): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
@@ -2555,6 +2558,31 @@ fn build_contracts() -> Vec<ToolContract> {
             "drive_profile_validate",
             "Validate a whole param-inject/1 drive profile (group 27) against the spec: envelope fields, the fixed built-in set present and unaltered (an altered or missing built-in refuses parameter_invalid, a repeated id parameter_exists), custom registry rules and the 300/100 caps (parameter_cap_exceeded), the capability set (permission_denied), watchdog_ms exactly 1000, and any declared injection sample (parameter_unknown / weight_out_of_range). Returns the census and the resolved default vector in estate-faceparams/1 shape. Pure; writes nothing.",
             schema(&[("profile", o())], &["profile"]),
+        ),
+        // group 29: slide mode + aituber emotion-tag crosswalk —
+        // the authoring leg of the aituber-kit mode layer
+        // (slidemode.rs): deck validation, a full deck run over
+        // the bounded prioritised speak queue, and text-level
+        // translation between the aituber tag dialect and item
+        // 5's [EMOTION:...] dialect. Pure tools: no store state,
+        // no gate.
+        (
+            "slide_deck_validate",
+            "Validate a slide deck (group 29) under the slide mode's load rules and report each slide's narration line (notes if non-empty, else title + body) without presenting it: an empty deck refuses empty_deck and a slide with title, body and notes all empty refuses empty_slide with its index. Pure; writes nothing.",
+            schema(&[("slides", a())], &["slides"]),
+        ),
+        (
+            "slide_deck_run",
+            "Run a slide deck end to end (group 29): load it (empty deck refuses empty_deck, an all-empty slide refuses empty_slide), traverse strictly in order with each slide's narration enqueued at Normal priority on the bounded prioritised speak queue and popped in order, and finish with the mode's completion event. Returns the utterances in exact slide order with the queue drop count. Pure; writes nothing.",
+            schema(&[("slides", a())], &["slides"]),
+        ),
+        (
+            "emotion_translate",
+            "Translate spoken text between the aituber emotion-tag dialect ([neutral] [happy] [sad] [angry] [relaxed] [surprised] inline tags) and item 5's [EMOTION:...] closed set (group 29): returns the clean text, the markers at clean-text character offsets with both dialect faces (expression + motion group each selects), and the text re-rendered in the target dialect, offsets preserved. A tag-shaped token outside the dialect's set refuses unknown_tag; an unpaired EMOTION tag on the emotion-to-aituber leg refuses no_counterpart. Pure; writes nothing.",
+            schema(
+                &[("text", s()), ("from", en(&["aituber", "emotion"]))],
+                &["text", "from"],
+            ),
         ),
     ];
     specs

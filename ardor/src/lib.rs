@@ -43,6 +43,7 @@ pub mod session;
 pub mod sheet;
 pub mod spritesync;
 pub mod shotplan;
+pub mod slidemode;
 pub mod spritemotion;
 pub mod store;
 pub mod systems;

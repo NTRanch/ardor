@@ -632,6 +632,32 @@ const PIN: &str = r#"{
    "profile"
   ]
  },
+ "slide_deck_validate": {
+  "properties": [
+   "slides"
+  ],
+  "required": [
+   "slides"
+  ]
+ },
+ "slide_deck_run": {
+  "properties": [
+   "slides"
+  ],
+  "required": [
+   "slides"
+  ]
+ },
+ "emotion_translate": {
+  "properties": [
+   "from",
+   "text"
+  ],
+  "required": [
+   "from",
+   "text"
+  ]
+ },
  "fx_shake_author": {
   "properties": [
    "duration_frames",

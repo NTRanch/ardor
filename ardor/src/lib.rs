@@ -26,6 +26,7 @@ pub mod guard;
 pub mod loc;
 pub mod localization_intake;
 pub mod model;
+pub mod parminject;
 pub mod playtest;
 pub mod pngcodec;
 pub mod portraits;

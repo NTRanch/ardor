@@ -5221,6 +5221,10 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "fx_shake_author" => crate::animefx::fx_shake_author(arguments),
         "fx_particles_author" => crate::animefx::fx_particles_author(arguments),
         "fx_postfx_author" => crate::animefx::fx_postfx_author(arguments),
+        // group 27: param-inject drive profiles (parminject.rs) —
+        // pure profile authoring/validation, no store state.
+        "drive_profile_author" => crate::parminject::drive_profile_author(arguments),
+        "drive_profile_validate" => crate::parminject::drive_profile_validate(arguments),
         // group 24: character-production coordination
         "production_create" => production_create(store, arguments),
         "production_branch_submit" => production_branch_submit(store, arguments),

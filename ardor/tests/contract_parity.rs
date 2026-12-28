@@ -610,6 +610,28 @@ const PIN: &str = r#"{
    "lines"
   ]
  },
+ "drive_profile_author": {
+  "properties": [
+   "capabilities",
+   "custom_parameters",
+   "injection",
+   "plugin_developer",
+   "plugin_name"
+  ],
+  "required": [
+   "capabilities",
+   "plugin_developer",
+   "plugin_name"
+  ]
+ },
+ "drive_profile_validate": {
+  "properties": [
+   "profile"
+  ],
+  "required": [
+   "profile"
+  ]
+ },
  "fx_shake_author": {
   "properties": [
    "duration_frames",

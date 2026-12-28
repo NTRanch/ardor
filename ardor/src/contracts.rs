@@ -140,7 +140,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 
 /// A served tool profile: which slice of the contract table a
 /// server session advertises and answers. The full table is the
-/// census of record (187 tools); `Core` is the default session
+/// census of record (189 tools); `Core` is the default session
 /// surface -- the tools the estate's skills actually drive,
 /// derived from the skill corpus (derivation of record: the
 /// ponytail audit follow-on, 2026-12-25). The full surface is
@@ -400,7 +400,9 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "fx_staging_author"
         | "fx_shake_author"
         | "fx_particles_author"
-        | "fx_postfx_author" => PROFILE_READ,
+        | "fx_postfx_author"
+        | "drive_profile_author"
+        | "drive_profile_validate" => PROFILE_READ,
         // Declarative writes (65): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
@@ -2517,6 +2519,30 @@ fn build_contracts() -> Vec<ToolContract> {
             "fx_postfx_author",
             "Author a torogao-postfx cue stack (group 26) from cue lines (name key=value ..., # comments and blank lines ignored): the fifteen named effects (blur, glitch, scanline, vignette_noise, low_res, noise, mosaic, monochrome, sepia, nega_posi_reverse, defocus, chromatic_aberration, darkness, transparency, fill) with the title defaults of record, percent channels in 0..=100 and fill channels in 0..=255; an unknown effect or parameter is refused postfx_cue_invalid with its line number. Returns the stack with every parameter explicit plus the canonical cue text. Pure; writes nothing.",
             schema(&[("lines", a())], &["lines"]),
+        ),
+        // group 27: param-inject drive profiles — the
+        // authoring leg of param-inject/1 (parminject.rs):
+        // profile authoring and whole-profile validation
+        // against the spec's registry rules and named
+        // refusals. Pure tools: no store state, no gate.
+        (
+            "drive_profile_author",
+            "Author a param-inject/1 drive profile (group 27): the plugin manifest (plugin_name, plugin_developer), the granted capability set (create_parameters, inject_parameters, subscribe_events — an unknown capability refuses permission_denied), and custom parameter definitions validated against the spec registry (fixed estate-faceparams/1 built-ins; custom names [A-Za-z0-9_]{1,64} with min < max and default in range, else parameter_invalid; a collision refuses parameter_exists; caps 300 global / 100 per plugin refuse parameter_cap_exceeded), plus an optional declared injection sample (set/add mode, weight in 0..=1 else weight_out_of_range, unknown id refuses parameter_unknown, values clamped to range) under the 1000 ms watchdog. Returns the validated profile artefact plus the resolved default vector in estate-faceparams/1 shape. Pure; writes nothing.",
+            schema(
+                &[
+                    ("plugin_name", s()),
+                    ("plugin_developer", s()),
+                    ("capabilities", a()),
+                    ("custom_parameters", a()),
+                    ("injection", o()),
+                ],
+                &["plugin_name", "plugin_developer", "capabilities"],
+            ),
+        ),
+        (
+            "drive_profile_validate",
+            "Validate a whole param-inject/1 drive profile (group 27) against the spec: envelope fields, the fixed built-in set present and unaltered (an altered or missing built-in refuses parameter_invalid, a repeated id parameter_exists), custom registry rules and the 300/100 caps (parameter_cap_exceeded), the capability set (permission_denied), watchdog_ms exactly 1000, and any declared injection sample (parameter_unknown / weight_out_of_range). Returns the census and the resolved default vector in estate-faceparams/1 shape. Pure; writes nothing.",
+            schema(&[("profile", o())], &["profile"]),
         ),
     ];
     specs

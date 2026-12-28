@@ -5247,6 +5247,13 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "estate_rig_auto_from_layers" => crate::estaterig::estate_rig_auto_from_layers(arguments),
         "estate_rig_render_poses" => crate::estaterig::estate_rig_render_poses(arguments),
         "estate_rig_probe" => crate::estaterig::estate_rig_probe(arguments),
+        // group 31: persona-engine authoring (persona.rs) —
+        // pure mapper/spec tools, no store state.
+        "persona_arkit_map" => crate::persona::persona_arkit_map(arguments),
+        "persona_phoneme_bake" => crate::persona::persona_phoneme_bake(arguments),
+        "persona_emotion_spec_author" => crate::persona::persona_emotion_spec_author(arguments),
+        "persona_emotion_spec_validate" => crate::persona::persona_emotion_spec_validate(arguments),
+        "persona_emotion_map" => crate::persona::persona_emotion_map(arguments),
         // group 24: character-production coordination
         "production_create" => production_create(store, arguments),
         "production_branch_submit" => production_branch_submit(store, arguments),

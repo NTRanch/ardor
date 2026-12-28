@@ -140,7 +140,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 
 /// A served tool profile: which slice of the contract table a
 /// server session advertises and answers. The full table is the
-/// census of record (200 tools); `Core` is the default session
+/// census of record (205 tools); `Core` is the default session
 /// surface -- the tools the estate's skills actually drive,
 /// derived from the skill corpus (derivation of record: the
 /// ponytail audit follow-on, 2026-12-25). The full surface is
@@ -412,6 +412,11 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "estate_rig_measure_layers"
         | "estate_rig_render_poses"
         | "estate_rig_probe" => PROFILE_READ,
+        | "persona_arkit_map"
+        | "persona_phoneme_bake"
+        | "persona_emotion_spec_author"
+        | "persona_emotion_spec_validate"
+        | "persona_emotion_map" => PROFILE_READ,
         // Declarative writes (65): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
@@ -2647,6 +2652,36 @@ fn build_contracts() -> Vec<ToolContract> {
             "estate_rig_probe",
             "Probe an estate-rig/1 model (group 30): the driven self-check renders the rest pose plus both extremes of every declared parameter and reports folded or degenerate triangles and parts landing wholly out of canvas, by pose and part. A model that fails validation refuses rig_invalid. Pure; writes nothing.",
             schema(&[("model", o()), ("model_path", s())], &[]),
+        ),
+        // group 31: persona-engine authoring — the authoring
+        // leg of the Persona Engine take (persona.rs): ARKit
+        // conversion and phoneme baking for authored slices,
+        // the frozen persona-emotion/1 spec, and the
+        // [EMOTION:…] dialogue mapper. Pure tools.
+        (
+            "persona_arkit_map",
+            "Map one ARKit-52 blendshape frame to the 17 VBridger/Live2D parameters (group 31, SPEC A1 formulas verbatim): exactly 52 finite weights, else arkit_frame_invalid. Returns the parameter vector in estate-faceparams/1 shape with each id's declared min/max/default. Pure; writes nothing.",
+            schema(&[("weights", a())], &["weights"]),
+        ),
+        (
+            "persona_phoneme_bake",
+            "Bake timed VBridger mouth-pose frames for an authored dialogue slice (group 31, SPEC A2): tokens of {phonemes, start_ts, end_ts} are split char by char (stress marks skipped, unknown phonemes fall back to the Neutral pose), each token's duration split evenly, poses from the frozen 47-entry Misaki table consumed from ITEM5-SPEC.json. A reversed token refuses lipsync_invalid. Returns estate-faceparams/1 frames. Pure; writes nothing.",
+            schema(&[("tokens", a())], &["tokens"]),
+        ),
+        (
+            "persona_emotion_spec_author",
+            "Author the frozen persona-emotion/1 spec (group 31, SPEC B): the closed 17-tag table (tag -> expression, motion_group), hold_seconds 3.0, neutral revert (neutral / Talking); an optional tags array selects a subset — an unknown or duplicate tag refuses persona_spec_invalid. Returns the spec plus the sha256 over its canonical bytes, which is the spec's identity. Pure; writes nothing.",
+            schema(&[("tags", a())], &[]),
+        ),
+        (
+            "persona_emotion_spec_validate",
+            "Validate a persona-emotion/1 spec document (group 31, SPEC B) against the closed set: format id, required fields, hold_seconds > 0, the frozen neutral, no duplicate tags, no tag outside the closed 17, and no mapping that differs from the frozen table — every failure refuses persona_spec_invalid (a spec given as a string is parsed first, so malformed JSON names the fault). Returns the tag count and the spec's canonical sha256. Pure; writes nothing.",
+            schema(&[("spec", o())], &["spec"]),
+        ),
+        (
+            "persona_emotion_map",
+            "Map [EMOTION:…] tags in authored dialogue text (group 31, SPEC B): strips every tag, records each tag's character offset in the cleaned text (an empty tag is skipped with a warning), and — given segments of per-token {text, whitespace, start_ts} — resolves each tag to the start_ts of the token whose span first covers its offset, with a running cursor across segments. An unknown tag refuses persona_emotion_unknown. Timed events carry the mapped expression + motion_group at force priority, plus a neutral/Talking revert 3.0 s after a fire unless a newer tag overrides. Pure; writes nothing.",
+            schema(&[("text", s()), ("segments", a())], &["text"]),
         ),
     ];
     specs

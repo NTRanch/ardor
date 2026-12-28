@@ -2091,6 +2091,26 @@ const PIN: &str = r#"{
    "relationship",
    "scenes"
   ]
+ },
+ "persona_arkit_map": {
+  "properties": ["weights"],
+  "required": ["weights"]
+ },
+ "persona_phoneme_bake": {
+  "properties": ["tokens"],
+  "required": ["tokens"]
+ },
+ "persona_emotion_spec_author": {
+  "properties": ["tags"],
+  "required": []
+ },
+ "persona_emotion_spec_validate": {
+  "properties": ["spec"],
+  "required": ["spec"]
+ },
+ "persona_emotion_map": {
+  "properties": ["segments", "text"],
+  "required": ["text"]
  }
 }"#;
 

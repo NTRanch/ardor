@@ -5,9 +5,9 @@
         "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
         "params": {
           "generatedFrom": {
-            "date": "2026-12-27",
+            "date": "2026-12-28",
             "generator": "gunsmith 0.16.0",
-            "sourceCommit": "50fd1aa"
+            "sourceCommit": "4e39417"
           },
           "implementation": "rmcp",
           "interface": "mcp",
@@ -288,7 +288,7 @@
       ]
     },
     {
-      "description": "production_branch_submit: Submit one branch's proposal (an object with a non-empty summary) for review, with the matched comparisons attached (comparison_refs, at least one — a submission without evidence is refused comparison_evidence_required); production_create: Open a character production (group 24, the character-production coordination graph): a title and the character it builds, over the four specialist branches head, body, hair, and garments, all NotStarted, with no writer holding the production; production_resume: Resume a saved character production: returns the persisted coordination graph exactly as saved (the full document as graph, with its status and current writer hold), so a run continues from its saved state; production_review: Decide one Proposed branch of a character production: decision Approve or Reject, with the matched comparison evidence attached (comparison_refs, at least one — a review without evidence is refused comparison_evidence_required) (production_branch_submit, production_create, production_resume, production_review).",
+      "description": "production_branch_submit: Submit one branch's proposal (production_branch_submit, production_create, production_resume, production_review).",
       "id": "ardor-surface",
       "name": "ardor surface",
       "tags": [

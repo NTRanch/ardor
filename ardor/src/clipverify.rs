@@ -763,7 +763,11 @@ pub fn verify_take_text(text: &str) -> (u64, Vec<TakeDefect>) {
             ),
         ));
     }
-    // Header face params against the fixed 11-id spec of record.
+    // Header face params against the fixed 11-id spec of
+    // record: declared ids are spec-checked, but completeness
+    // is NOT required (Owner ruling 2026-12-28) — a groups-only
+    // take declares none, matching the Python, torogao and
+    // lumen readers.
     let face_spec: Vec<(String, f64, f64, f64)> = crate::osf::PARAM_SPEC
         .iter()
         .map(|(id, lo, hi, d)| (id.to_string(), *lo as f64, *hi as f64, *d as f64))
@@ -797,18 +801,6 @@ pub fn verify_take_text(text: &str) -> (u64, Vec<TakeDefect>) {
                         "header param",
                         &mut defects,
                     ),
-                }
-            }
-            for spec in &face_spec {
-                if !entries
-                    .iter()
-                    .any(|e| e.get("id").and_then(Value::as_str) == Some(spec.0.as_str()))
-                {
-                    defects.push(TakeDefect::new(
-                        "missing_face_param",
-                        None,
-                        format!("header does not declare face param '{}'", spec.0),
-                    ));
                 }
             }
         }
@@ -1352,6 +1344,80 @@ mod tests {
             defects
                 .iter()
                 .any(|d| d.code == "missing_group_declaration")
+        );
+    }
+
+    fn take_with_header_params(params: Value, keep_frame_p: bool) -> String {
+        let mut lines: Vec<Value> = TAKE_CLEAN
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        lines[0]["params"] = params;
+        if !keep_frame_p {
+            for frame in lines.iter_mut().skip(1) {
+                frame.as_object_mut().unwrap().remove("p");
+            }
+        }
+        lines
+            .iter()
+            .map(Value::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn defect_codes(text: &str) -> Vec<String> {
+        let (_, defects) = verify_take_text(text);
+        defects.iter().map(|d| d.code.clone()).collect()
+    }
+
+    #[test]
+    fn faceparams_groups_only_take_verifies_clean() {
+        // Owner ruling 2026-12-28: no completeness law over the
+        // flat face set. A groups-only take (`params: []`, frames
+        // carry no `p`) is the real Holistic producer shape.
+        let text = take_with_header_params(json!([]), false);
+        let (frames, defects) = verify_take_text(&text);
+        assert_eq!(frames, 3);
+        assert!(
+            defects.is_empty(),
+            "{:?}",
+            defects.iter().map(|d| &d.code).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn faceparams_declared_params_still_spec_checked() {
+        // A partial declaration is valid: declared ids are
+        // checked, the full set is not required.
+        let text = take_with_header_params(
+            json!([{"id": "ParamAngleX", "min": -30.0, "max": 30.0, "default": 0.0}]),
+            true,
+        );
+        assert!(defect_codes(&text).is_empty());
+        // A declared param whose ranges disagree with the spec
+        // is still named — and the old completeness code is gone.
+        let text = take_with_header_params(
+            json!([{"id": "ParamAngleX", "min": -30.0, "max": 31.0, "default": 0.0}]),
+            true,
+        );
+        let codes = defect_codes(&text);
+        assert!(
+            codes.iter().any(|c| c == "face_param_spec_mismatch"),
+            "{codes:?}"
+        );
+        assert!(
+            !codes.iter().any(|c| c == "missing_face_param"),
+            "{codes:?}"
+        );
+        // An unknown declared id is still named.
+        let text = take_with_header_params(
+            json!([{"id": "ParamCheekPuff", "min": 0.0, "max": 1.0, "default": 0.0}]),
+            true,
+        );
+        assert!(
+            defect_codes(&text)
+                .iter()
+                .any(|c| c == "unknown_face_param")
         );
     }
 }

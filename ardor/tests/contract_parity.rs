@@ -658,6 +658,55 @@ const PIN: &str = r#"{
    "text"
   ]
  },
+ "estate_rig_validate": {
+  "properties": [
+   "model",
+   "model_path"
+  ],
+  "required": []
+ },
+ "estate_rig_describe": {
+  "properties": [
+   "model",
+   "model_path"
+  ],
+  "required": []
+ },
+ "estate_rig_measure_layers": {
+  "properties": [
+   "layers"
+  ],
+  "required": [
+   "layers"
+  ]
+ },
+ "estate_rig_auto_from_layers": {
+  "properties": [
+   "layers",
+   "name",
+   "output_path"
+  ],
+  "required": [
+   "layers"
+  ]
+ },
+ "estate_rig_render_poses": {
+  "properties": [
+   "model",
+   "model_path",
+   "poses"
+  ],
+  "required": [
+   "poses"
+  ]
+ },
+ "estate_rig_probe": {
+  "properties": [
+   "model",
+   "model_path"
+  ],
+  "required": []
+ },
  "fx_shake_author": {
   "properties": [
    "duration_frames",

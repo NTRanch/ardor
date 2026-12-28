@@ -1,0 +1,22 @@
+[package]
+name = "ardor-rig"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Ardor's in-tree estate-rig/1 core: the open 2D rig format (types, fail-fast validator, writer), the deterministic pixel-measurement auto-rigger over role-named PNG layers, and a deterministic CPU driven render for pose gates. Native Rust rebuild of the iki mechanism (VTuber grill item 7); no dependency on the TypeScript code."
+repository = "https://github.com/NTRanch/ardor"
+
+[lib]
+name = "ardor_rig"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+# PNG decode/encode for layer ingestion and the atlas: the same
+# `image` version the ardor workspace already carries (M-2 colour
+# tools); PNG feature only.
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lints.clippy]
+all = "warn"

@@ -140,7 +140,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 
 /// A served tool profile: which slice of the contract table a
 /// server session advertises and answers. The full table is the
-/// census of record (193 tools); `Core` is the default session
+/// census of record (199 tools); `Core` is the default session
 /// surface -- the tools the estate's skills actually drive,
 /// derived from the skill corpus (derivation of record: the
 /// ponytail audit follow-on, 2026-12-25). The full surface is
@@ -405,7 +405,12 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "drive_profile_validate"
         | "slide_deck_validate"
         | "slide_deck_run"
-        | "emotion_translate" => PROFILE_READ,
+        | "emotion_translate"
+        | "estate_rig_validate"
+        | "estate_rig_describe"
+        | "estate_rig_measure_layers"
+        | "estate_rig_render_poses"
+        | "estate_rig_probe" => PROFILE_READ,
         // Declarative writes (65): set a named record to the
         // supplied, gate-validated document; re-declaring the
         // identical document has no additional effect.
@@ -502,9 +507,10 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "production_create"
         | "production_review" => PROFILE_APPEND_WRITE,
         "scene_build_job" => PROFILE_APPEND_WRITE,
-        // Output builds (6): an artefact rebuilt from the same
+        // Output builds (7): an artefact rebuilt from the same
         // inputs is reproduced, nothing else changes.
-        "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" | "web_package" | "osf_decode_take" => {
+        "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" | "web_package" | "osf_decode_take"
+        | "estate_rig_auto_from_layers" => {
             PROFILE_OUTPUT_BUILD
         }
         // Specials, individually profiled in doc §3.
@@ -2583,6 +2589,52 @@ fn build_contracts() -> Vec<ToolContract> {
                 &[("text", s()), ("from", en(&["aituber", "emotion"]))],
                 &["text", "from"],
             ),
+        ),
+        // group 30: estate-rig/1 rig authoring — the authoring
+        // leg of the iki fold-in (estaterig.rs over the in-tree
+        // ardor-rig crate): the estate-rig/1 format with its
+        // fail-fast path-qualified validator, the deterministic
+        // pixel-measurement auto-rigger over role-named PNG
+        // layers (sumus C1 layersplit/1's output shape), and the
+        // deterministic CPU driven render for pose gates. No
+        // image-generation leg, no hosted/paid leg. Pure tools:
+        // no store state, no gate; auto_from_layers writes only
+        // the caller's named output_path.
+        (
+            "estate_rig_validate",
+            "Validate an estate-rig/1 model (group 30): pass the model object or a model_path to its JSON file. Returns the census when valid; an invalid model refuses rig_invalid with the validator's one path-qualified error (missing role data, a binding/warp naming an undeclared parameter, a keyform value outside its parameter's range, a bottom-row-first warp grid, warp-under-warp, a clipless mask, physics input == output). Pure; writes nothing.",
+            schema(&[("model", o()), ("model_path", s())], &[]),
+        ),
+        (
+            "estate_rig_describe",
+            "Describe a valid estate-rig/1 model (group 30): canvas, parameters with ranges/defaults, parts with rest boxes, warp stops, bindings, clip masks and deformer links, the deformer and physics census, and the expression/motion/loop summary — the patch-writer's view. A model that fails validation refuses rig_invalid. Pure; writes nothing.",
+            schema(&[("model", o()), ("model_path", s())], &[]),
+        ),
+        (
+            "estate_rig_measure_layers",
+            "Measure a role-named PNG layer set (group 30) without building a rig: per-layer alpha boxes, alpha-weighted centroids, coverage and cropped-edge flags, the head half-width at the eye row, iris/eye fit findings, the mouth's dark-interior runs, and the fitted-then-clamped turn fits. Layers are {role, path} or {role, png_base64} entries; a bad set refuses rig_invalid by name (missing required role, partial or mixed lip set, size mismatch, zero-alpha layer) and an unreadable layer refuses rig_layer_unreadable. Pure; writes nothing.",
+            schema(&[("layers", a())], &["layers"]),
+        ),
+        (
+            "estate_rig_auto_from_layers",
+            "Auto-rig an estate-rig/1 model from role-named PNG layers (group 30): deterministic pixel measurement builds triangle grid meshes, a headDeformer + face warp grid with a 2D ParamAngleX x ParamAngleY turn lattice fitted and clamped to the art, eyelid-fold blink warps, iris gaze clipped to the eyes, mouth warps from the measured dark interior, hair spring physics, and the declared expression/motion/loop tables. Returns the model plus a summary (with turn fits and iris findings); output_path also writes the model JSON there. The same layer set always produces byte-identical model JSON. Refusals by name: rig_invalid for a bad layer set, rig_layer_unreadable for an unreadable layer.",
+            schema(
+                &[("layers", a()), ("name", s()), ("output_path", s())],
+                &["layers"],
+            ),
+        ),
+        (
+            "estate_rig_render_poses",
+            "Render named poses of an estate-rig/1 model (group 30) with the deterministic CPU driven render (bindings, deformer hierarchy, warps, clipping, occlusion): each pose is {name, parameters?, expression?} — an expression name resolves through the model's expression table, explicit parameters win, and a parameter outside its declared range or an unknown expression refuses rig_pose_invalid. Returns one PNG frame per pose (base64) with its sha256 and drawn-pixel count; re-rendering a pose is byte-stable. Pure; writes nothing.",
+            schema(
+                &[("model", o()), ("model_path", s()), ("poses", a())],
+                &["poses"],
+            ),
+        ),
+        (
+            "estate_rig_probe",
+            "Probe an estate-rig/1 model (group 30): the driven self-check renders the rest pose plus both extremes of every declared parameter and reports folded or degenerate triangles and parts landing wholly out of canvas, by pose and part. A model that fails validation refuses rig_invalid. Pure; writes nothing.",
+            schema(&[("model", o()), ("model_path", s())], &[]),
         ),
     ];
     specs

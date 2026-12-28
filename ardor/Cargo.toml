@@ -28,6 +28,10 @@ avatar-transfer-core = { path = "crates/avatar-transfer-core" }
 # (crates/sprite-motion-core): the same core torogao carries
 # in its tree; no cross-org dependency.
 sprite-motion-core = { path = "crates/sprite-motion-core" }
+# Ardor's in-tree rig core (crates/ardor-rig): the estate-rig/1
+# format, pixel-measurement auto-rigger, and driven render
+# (group 28, VTuber grill item 7).
+ardor-rig = { path = "crates/ardor-rig" }
 sha2 = "0.10"
 # GQ-08 (2026-12-19): vendored in-tree (crates/schisma, byte-identical
 # to Qompass/schisma crate @ f6458f1) — replaces the cross-org relative
@@ -48,5 +52,5 @@ zune-jpeg = "0.5"
 all = "warn"
 
 [workspace]
-members = ["ardor-tui", "crates/ardor-blockout", "crates/avatar-transfer-core", "crates/cinematic-core", "crates/dab-scatter", "crates/falloff", "crates/sprite-motion-core"]
+members = ["ardor-tui", "crates/ardor-blockout", "crates/ardor-rig", "crates/avatar-transfer-core", "crates/cinematic-core", "crates/dab-scatter", "crates/falloff", "crates/sprite-motion-core"]
 resolver = "2"

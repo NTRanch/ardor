@@ -5231,6 +5231,15 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "slide_deck_validate" => crate::slidemode::slide_deck_validate(arguments),
         "slide_deck_run" => crate::slidemode::slide_deck_run(arguments),
         "emotion_translate" => crate::slidemode::emotion_translate(arguments),
+        // group 30: estate-rig/1 rig authoring (estaterig.rs) —
+        // pure tools over the in-tree ardor-rig crate, no store
+        // state, no decide() gate.
+        "estate_rig_validate" => crate::estaterig::estate_rig_validate(arguments),
+        "estate_rig_describe" => crate::estaterig::estate_rig_describe(arguments),
+        "estate_rig_measure_layers" => crate::estaterig::estate_rig_measure_layers(arguments),
+        "estate_rig_auto_from_layers" => crate::estaterig::estate_rig_auto_from_layers(arguments),
+        "estate_rig_render_poses" => crate::estaterig::estate_rig_render_poses(arguments),
+        "estate_rig_probe" => crate::estaterig::estate_rig_probe(arguments),
         // group 24: character-production coordination
         "production_create" => production_create(store, arguments),
         "production_branch_submit" => production_branch_submit(store, arguments),

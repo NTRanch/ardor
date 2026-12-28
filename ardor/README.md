@@ -23,7 +23,7 @@ stdio front door with the typed `-32022` unsupported-version error
 naming `2026-07-28` as the one supported version. State rides on
 explicit arguments, never on protocol-session affinity.
 
-## The twenty-nine tool groups (193 tools)
+## The thirty tool groups (199 tools)
 
 The census of record is the contract table in
 `src/contracts.rs`: one table drives both the advertised
@@ -243,6 +243,33 @@ updating them by hand.
    recorded stale files removed, an identical source a
    byte-exact no-op (`sprite_set_check`,
    `sprite_set_register`, `sprite_set_resync`).
+26. **Animation-effect authoring** — the effect documents of
+   record: torogao-jiggle/1 paramblocks, game3d staging steps,
+   segments camera shake, torogao-particles/1 specs, and the
+   torogao-postfx cue stack, each validated rule-for-rule
+   against its loader (`fx_jiggle_author`, `fx_staging_author`,
+   `fx_shake_author`, `fx_particles_author`, `fx_postfx_author`).
+27. **Param-inject drive profiles** — the authoring leg of
+   param-inject/1: plugin manifests, capability grants, and
+   custom parameter definitions validated against the spec
+   registry (the fixed estate-faceparams/1 built-ins, the
+   300/100 caps), plus declared injection samples
+   (`drive_profile_author`, `drive_profile_validate`).
+28. **OpenSeeFace face-parameter takes** — the OpenSeeFace
+   protocol source for estate-faceparams/1 takes (item 2).
+29. **Slide mode** — slide-deck validation and running over
+   the bounded prioritised speak queue, plus the aituber
+   emotion-tag crosswalk (item 10).
+30. **Estate-rig authoring** — the iki fold-in's authoring leg
+   over the in-tree `ardor-rig` crate: the `estate-rig/1`
+   format (types, fail-fast path-qualified validator, writer),
+   the deterministic pixel-measurement auto-rigger over
+   role-named PNG layers (sumus C1 `layersplit/1`'s output
+   shape), and the deterministic CPU driven render for pose
+   gates. No image-generation leg, no hosted/paid leg
+   (`estate_rig_validate`, `estate_rig_describe`,
+   `estate_rig_measure_layers`, `estate_rig_auto_from_layers`,
+   `estate_rig_render_poses`, `estate_rig_probe`).
 
 ## The write gate
 

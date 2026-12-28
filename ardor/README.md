@@ -119,7 +119,9 @@ updating them by hand.
    clip verification: freeze-hash recomputation, bind-report
    verification, and the full clip corpus sweep
    (`sheet_build`, `clip_verify_freeze`, `clip_verify_bind`,
-   `clip_verify_corpus`).
+   `clip_verify_corpus`, `clip_verify_faceparams` — the last
+   verifies estate-faceparams/1 extended takes: header groups,
+   frame `g` channels, and gesture events against GROUP_SPEC).
 13. **Rig measurement instruments** — the A10.1 bend
    battery with Step 0 measures, face-zone and structural
    census, and torso band circumferences at true section

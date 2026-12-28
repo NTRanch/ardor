@@ -289,8 +289,8 @@ fn full_client_round_trip() {
         .collect();
     assert_eq!(
         names.len(),
-        199,
-        "199 tools across the thirty groups: {names:?}"
+        200,
+        "200 tools across the thirty groups: {names:?}"
     );
     for expected in [
         "sprite_clip_sample",
@@ -319,6 +319,7 @@ fn full_client_round_trip() {
         "clip_verify_freeze",
         "clip_verify_bind",
         "clip_verify_corpus",
+        "clip_verify_faceparams",
         "verdict_pack_build",
         "paint_check_gaps",
         "paint_check_unpainted",

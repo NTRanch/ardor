@@ -3082,6 +3082,12 @@ fn clip_verify_corpus(_store: &mut Store, args: &Value) -> R<Value> {
     Ok(crate::clipverify::run_corpus(&paths, claim.as_deref()))
 }
 
+fn clip_verify_faceparams(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let paths = req_paths(&map)?;
+    Ok(crate::clipverify::run_faceparams(&paths))
+}
+
 fn verdict_pack_build(_store: &mut Store, args: &Value) -> R<Value> {
     let map = args_object(args)?;
     let title = req_str(&map, "title")?;
@@ -5145,8 +5151,9 @@ fn production_branch_submit(store: &mut Store, args: &Value) -> R<Value> {
         .cloned()
         .ok_or_else(|| ToolFailure::params("missing array argument: comparison_refs"))?;
     let mut doc = store.load_production(&id)?;
-    let mut out = crate::production::submit(&mut doc, &branch, &writer, &proposal, &comparison_refs)
-        .map_err(|e| ToolFailure::domain(e.code, e.message))?;
+    let mut out =
+        crate::production::submit(&mut doc, &branch, &writer, &proposal, &comparison_refs)
+            .map_err(|e| ToolFailure::domain(e.code, e.message))?;
     store.save_production(&doc)?;
     out["production"] = json!(id);
     Ok(out)
@@ -5310,6 +5317,7 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         // group 12: sheet building + clip verification (media files)
         "clip_verify_bind" => clip_verify_bind(store, arguments),
         "clip_verify_corpus" => clip_verify_corpus(store, arguments),
+        "clip_verify_faceparams" => clip_verify_faceparams(store, arguments),
         "clip_verify_freeze" => clip_verify_freeze(store, arguments),
         "sheet_build" => sheet_build(store, arguments),
         // group 25: sprite pipeline sync

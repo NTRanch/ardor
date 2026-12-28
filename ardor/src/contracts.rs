@@ -140,7 +140,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 
 /// A served tool profile: which slice of the contract table a
 /// server session advertises and answers. The full table is the
-/// census of record (199 tools); `Core` is the default session
+/// census of record (200 tools); `Core` is the default session
 /// surface -- the tools the estate's skills actually drive,
 /// derived from the skill corpus (derivation of record: the
 /// ponytail audit follow-on, 2026-12-25). The full surface is
@@ -314,7 +314,7 @@ pub const CORE_TOOLS: &[&str] = &[
 /// unannotated by accident.
 pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
     let profile = match name {
-        // Reads (79): pure reads over server-held state or
+        // Reads (80): pure reads over server-held state or
         // deterministic computations over named inputs.
         "get_genesis_state"
         | "get_project"
@@ -356,6 +356,7 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "clip_verify_freeze"
         | "clip_verify_bind"
         | "clip_verify_corpus"
+        | "clip_verify_faceparams"
         | "rig_bend_battery"
         | "rig_zone_census"
         | "rig_measure_bands"
@@ -1624,6 +1625,17 @@ fn build_contracts() -> Vec<ToolContract> {
                     ),
                     ("claim", s()),
                 ],
+                &["paths"],
+            ),
+        ),
+        (
+            "clip_verify_faceparams",
+            "Verify estate-faceparams/1 EXTENDED takes (JSONL files named directly): the header's flat face params and its declared groups are checked against the spec of record (the 11 face ids and GROUP_SPEC — pose 33 landmarks x X/Y/Z/V = 132 channels, hand_left/hand_right 21 x X/Y/Z = 63 each; ids, ranges, defaults), every frame's p values and g group channels are range-checked (an absent group is a block not present, never a defect), and gesture events are checked against the closed Gesture Recognizer set (Closed_Fist, Open_Palm, Pointing_Up, Thumb_Down, Thumb_Up, Victory, ILoveYou; hand L/R; score 0..1) — the category \"None\" is never an event and is refused by name (gesture_none_not_event). Returns per-file pass/defects/unreadable with every defect named by code and frame, a summary, and ok. A clean take verifies clean. Verify only: no driving, registry, or injection. Read-only; no store state.",
+            schema(
+                &[(
+                    "paths",
+                    json!({"type": "array", "minItems": 1, "items": s()}),
+                )],
                 &["paths"],
             ),
         ),

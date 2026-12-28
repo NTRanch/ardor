@@ -530,7 +530,7 @@ mod tests {
             PROFILE_DESTRUCTIVE_WRITE, PROFILE_OUTPUT_BUILD, PROFILE_READ, PROFILE_SESSION_REWIND,
         };
         let defs = tool_definitions_in(crate::contracts::ToolProfile::Full);
-        assert_eq!(defs.len(), 199, "the census of record");
+        assert_eq!(defs.len(), 200, "the census of record");
         let (mut read, mut decl, mut append, mut output, mut dest_idem, mut dest, mut rewind) =
             (0, 0, 0, 0, 0, 0, 0);
         for tool in &defs {
@@ -578,11 +578,11 @@ mod tests {
         }
         // Capability doc §3 counts. Declarative and output-build
         // share hint values, as do append and session-rewind, so
-        // the value-level census is: reads 95; F/F/T/F 72
+        // the value-level census is: reads 96; F/F/T/F 72
         // (65 declarative + 7 output); F/F/F/F 28 (26 append +
         // 2 rewind); F/T/T/F 3; F/T/F/F 1. (Group 30 added five
         // reads and one output build, 2026-12-28.)
-        assert_eq!(read, 95);
+        assert_eq!(read, 96);
         assert_eq!(decl + output, 72);
         assert_eq!(append + rewind, 28);
         assert_eq!(dest_idem, 3);

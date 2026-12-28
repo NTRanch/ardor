@@ -114,6 +114,14 @@ const PIN: &str = r#"{
    "paths"
   ]
  },
+ "clip_verify_faceparams": {
+  "properties": [
+   "paths"
+  ],
+  "required": [
+   "paths"
+  ]
+ },
  "clip_verify_freeze": {
   "properties": [
    "claim",

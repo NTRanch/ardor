@@ -1096,6 +1096,15 @@ const PIN: &str = r#"{
    "minigame"
   ]
  },
+ "osf_decode_take": {
+  "properties": [
+   "capture",
+   "out"
+  ],
+  "required": [
+   "capture"
+  ]
+ },
  "paint_check_alpha": {
   "properties": [
    "image"

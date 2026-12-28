@@ -140,7 +140,7 @@ pub fn by_name(name: &str) -> Option<&'static ToolContract> {
 
 /// A served tool profile: which slice of the contract table a
 /// server session advertises and answers. The full table is the
-/// census of record (189 tools); `Core` is the default session
+/// census of record (190 tools); `Core` is the default session
 /// surface -- the tools the estate's skills actually drive,
 /// derived from the skill corpus (derivation of record: the
 /// ponytail audit follow-on, 2026-12-25). The full surface is
@@ -499,9 +499,9 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "production_create"
         | "production_review" => PROFILE_APPEND_WRITE,
         "scene_build_job" => PROFILE_APPEND_WRITE,
-        // Output builds (5): an artefact rebuilt from the same
+        // Output builds (6): an artefact rebuilt from the same
         // inputs is reproduced, nothing else changes.
-        "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" | "web_package" => {
+        "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" | "web_package" | "osf_decode_take" => {
             PROFILE_OUTPUT_BUILD
         }
         // Specials, individually profiled in doc §3.
@@ -2236,6 +2236,18 @@ fn build_contracts() -> Vec<ToolContract> {
             "scene_build_job_status",
             "In-band status view of one scene build job in the Tasks store (any client, Tasks-negotiating or not): status, stage, terminal flag.",
             schema(&[("job_id", s())], &["job_id"]),
+        ),
+        // group 28: OpenSeeFace face-parameter takes (item 2)
+        (
+            "osf_decode_take",
+            "Decode a capture file of concatenated OpenSeeFace protocol frames (1785 bytes each, little-endian) into an estate-faceparams/1 take: header line (format id, OpenSeeFace source block with frame size and mapping gains, the 11-parameter spec) plus one JSON line per frame with the solved ParamAngle/ParamEye/ParamBrow/ParamMouth parameters and an aux block carrying all 14 raw sender features, the eye-open pair and the PnP error. Frames whose sender success flag is 0 emit face:false with the previous parameters held. A capture whose length is not a whole number of frames is refused. With out, the take is also written to that path and its SHA-256 returned; the take, not the camera, is the artefact. Read-only; no store state.",
+            schema(
+                &[
+                    ("capture", s_max(1000)),
+                    ("out", s_max(1000)),
+                ],
+                &["capture"],
+            ),
         ),
         (
             "scene_build_job_result",

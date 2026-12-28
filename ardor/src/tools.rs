@@ -5427,6 +5427,9 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         // group 11: rig measurement instruments (M-6) — read-only,
         // no decide() gate, no store state.
         "rig_bend_battery" => crate::rig::rig_bend_battery(arguments),
+        // group 28: OpenSeeFace face-parameter takes (item 2) —
+        // read-only, pure decode, no decide() gate, no store state.
+        "osf_decode_take" => crate::osf::osf_decode_take(arguments),
         "rig_measure_bands" => crate::rig::rig_measure_bands(arguments),
         "rig_zone_census" => crate::rig::rig_zone_census(arguments),
         "" => Err(ToolFailure::params("tools/call requires a tool name")),

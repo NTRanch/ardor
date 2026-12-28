@@ -6,7 +6,7 @@
 //!    instructions verbatim and still advertises BOTH extensions
 //!    (Tasks + UI) after the wiring.
 //! 2. `tools/list` carries all four annotation hints on every
-//!    one of the 189 tools, and `outputSchema` on exactly the
+//!    one of the 190 tools, and `outputSchema` on exactly the
 //!    seven tools §5 pinned from handler returns.
 //! 3. Successful calls return `structuredContent` equal to the
 //!    text payload (the text block is unchanged).
@@ -129,7 +129,7 @@ fn feature_wave_wire_surface() {
     // on exactly the pinned seven.
     let list = client.call("tools/list", json!({}));
     let tools = list["result"]["tools"].as_array().expect("tools array");
-    assert_eq!(tools.len(), 189, "the census of record");
+    assert_eq!(tools.len(), 190, "the census of record");
     let mut with_schema: Vec<&str> = Vec::new();
     for tool in tools {
         let ann = &tool["annotations"];

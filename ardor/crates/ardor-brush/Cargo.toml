@@ -1,0 +1,21 @@
+[package]
+name = "ardor-brush"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Ardor's in-tree brush-stroke inspection core: validates and edits torogao-paint BrushStroke specs as plain JSON values (canonical byte form shared with torogao-paint), with the ardor-brush CLI verbs (check, dump, brushes, set-brush-param, spec). No dependency on torogao code (Grill Build 5)."
+repository = "https://github.com/NTRanch/ardor"
+
+[lib]
+name = "ardor_brush"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ardor-brush"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1.0"
+
+[lints.clippy]
+all = "warn"

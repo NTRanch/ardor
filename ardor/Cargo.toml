@@ -52,5 +52,5 @@ zune-jpeg = "0.5"
 all = "warn"
 
 [workspace]
-members = ["ardor-tui", "crates/ardor-blockout", "crates/ardor-rig", "crates/avatar-transfer-core", "crates/cinematic-core", "crates/dab-scatter", "crates/falloff", "crates/sprite-motion-core"]
+members = ["ardor-tui", "crates/ardor-blockout", "crates/ardor-rig", "crates/avatar-transfer-core", "crates/cinematic-core", "crates/dab-scatter", "crates/falloff", "crates/sprite-motion-core", "crates/ardor-brush"]
 resolver = "2"

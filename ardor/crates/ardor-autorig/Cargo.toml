@@ -1,0 +1,18 @@
+[package]
+name = "ardor-autorig"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Ardor authoring surface for the torogao auto-rig front end: slot/anchor/strand inspection and named edits over the front end's report (torogao-autorig-report/1) and torogao-live2d spec JSON. Ardor's own in-tree implementation (B7 pattern: ardor tools validated against torogao's loaders — the torogao-side gate loads the edited spec form; this crate carries its own structural validator mirroring the spec invariants it edits under)."
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+
+[lib]
+name = "ardor_autorig"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ardor-autorig"
+path = "src/main.rs"

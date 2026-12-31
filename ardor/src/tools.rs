@@ -2030,6 +2030,60 @@ fn colour_drift(_store: &mut Store, args: &Value) -> R<Value> {
     ))
 }
 
+fn colour_lock(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let base = req_str(&map, "base")?;
+    let candidate = req_str(&map, "candidate")?;
+    let output = req_str(&map, "output")?;
+    let geom = resolve_geometry(&map)?;
+    let base_img = colour::load_rgb(&base).map_err(|e| ToolFailure::domain("colour_error", e))?;
+    let cand_img =
+        colour::load_rgb(&candidate).map_err(|e| ToolFailure::domain("colour_error", e))?;
+    let (corrected, mut report) = colour::colour_lock(&base_img, &cand_img, &geom);
+    corrected
+        .save(&output)
+        .map_err(|e| ToolFailure::domain("colour_error", format!("cannot write {output}: {e}")))?;
+    report["base"] = json!(base);
+    report["candidate"] = json!(candidate);
+    report["output"] = json!(output);
+    Ok(report)
+}
+
+fn paint_check_edit_locality(_store: &mut Store, args: &Value) -> R<Value> {
+    let map = args_object(args)?;
+    let base_path = req_str(&map, "base")?;
+    let variant_path = req_str(&map, "variant")?;
+    let mask_path = req_str(&map, "mask")?;
+    let base =
+        checks2d::load_png_rgba(&base_path).map_err(|e| ToolFailure::domain("check_refused", e))?;
+    let variant = checks2d::load_png_rgba(&variant_path)
+        .map_err(|e| ToolFailure::domain("check_refused", e))?;
+    let mask =
+        checks2d::load_png_rgba(&mask_path).map_err(|e| ToolFailure::domain("check_refused", e))?;
+    if (variant.width, variant.height) != (base.width, base.height)
+        || (mask.width, mask.height) != (base.width, base.height)
+    {
+        return Err(ToolFailure::domain(
+            "check_refused",
+            "base, variant and mask must share dimensions",
+        ));
+    }
+    let report = checks2d::edit_locality(base.width, base.height, &base.rgba, &variant.rgba, &mask.rgba)
+        .map_err(|e| ToolFailure::domain("check_refused", e))?;
+    Ok(json!({
+        "tool": "ardor-checks2d",
+        "mode": "edit_locality",
+        "base": base_path,
+        "variant": variant_path,
+        "mask": mask_path,
+        "changed_inside": report.changed_inside,
+        "changed_outside": report.changed_outside,
+        "outside_points": points_json(&report.outside_points),
+        "outside_truncated": report.outside_truncated,
+        "verdict": if report.pass { "PASS" } else { "FAIL" },
+    }))
+}
+
 fn pupil_screen(_store: &mut Store, args: &Value) -> R<Value> {
     let map = args_object(args)?;
     let image = req_str(&map, "image")?;
@@ -4141,6 +4195,7 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         // group 11: colour measurement (M-2)
         "colour_drift" => colour_drift(store, arguments),
         "colour_sample" => colour_sample(store, arguments),
+        "colour_lock" => colour_lock(store, arguments),
         "pupil_screen" => pupil_screen(store, arguments),
         // group 12: sheet building + clip verification (media files)
         "clip_verify_bind" => clip_verify_bind(store, arguments),
@@ -4155,6 +4210,7 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
         "paint_check_gaps" => paint_check_gaps(store, arguments),
         "paint_check_unpainted" => paint_check_unpainted(store, arguments),
         "paint_check_alpha" => paint_check_alpha(store, arguments),
+        "paint_check_edit_locality" => paint_check_edit_locality(store, arguments),
         "vector_check_styles" => vector_check_styles(store, arguments),
         // group 10: channel credentials and sessions
         "credential_status" => credential_status(store, arguments),

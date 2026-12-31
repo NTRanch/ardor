@@ -756,3 +756,118 @@ mod tests {
         );
     }
 }
+
+// ---------- edit locality (sprite-forge M35 adaptation, 2026-12-30) ----------
+//
+// Verifies a plate variant differs from its base only inside an
+// allowed region: the mask image marks allowed pixels (alpha >=
+// 128). Any changed pixel outside the mask is named and counted —
+// the deterministic proof that a canvas edit stayed where it was
+// allowed to go. Pure over RGBA buffers, like every check here.
+
+/// The edit-locality census over one base/variant/mask triple.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditLocality {
+    /// Pixels that changed inside the allowed region.
+    pub changed_inside: u64,
+    /// Pixels that changed outside it — the defect count.
+    pub changed_outside: u64,
+    /// The out-of-region changed points, sorted by (y, x), capped
+    /// at `POINT_LIST_CAP` (the count above is always exact).
+    pub outside_points: Vec<(u32, u32)>,
+    /// True when `outside_points` hit the cap.
+    pub outside_truncated: bool,
+    /// True iff nothing changed outside the allowed region.
+    pub pass: bool,
+}
+
+/// Compare `variant` against `base` under the allowed-region
+/// `mask`. All three buffers are RGBA over the same dimensions; a
+/// size disagreement is a refusal, never a partial check.
+pub fn edit_locality(
+    width: u32,
+    height: u32,
+    base: &[u8],
+    variant: &[u8],
+    mask: &[u8],
+) -> Result<EditLocality, String> {
+    let expected = width as usize * height as usize * 4;
+    for (name, buf) in [("base", base), ("variant", variant), ("mask", mask)] {
+        if buf.len() != expected {
+            return Err(format!(
+                "{name} buffer has {} bytes, expected {expected} for {width}x{height} RGBA",
+                buf.len()
+            ));
+        }
+    }
+    let (mut inside, mut outside) = (0u64, 0u64);
+    let mut points: Vec<(u32, u32)> = Vec::new();
+    for y in 0..height {
+        for x in 0..width {
+            let idx = (y * width + x) as usize * 4;
+            if base[idx..idx + 4] != variant[idx..idx + 4] {
+                if mask[idx + 3] >= 128 {
+                    inside += 1;
+                } else {
+                    outside += 1;
+                    if points.len() < POINT_LIST_CAP {
+                        points.push((x, y));
+                    }
+                }
+            }
+        }
+    }
+    Ok(EditLocality {
+        changed_inside: inside,
+        changed_outside: outside,
+        outside_truncated: outside as usize > points.len(),
+        outside_points: points,
+        pass: outside == 0,
+    })
+}
+
+#[cfg(test)]
+mod edit_locality_tests {
+    use super::*;
+
+    fn buffers() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+        // 4x4: base all black-opaque; mask allows the left half.
+        let px = [0u8, 0, 0, 255];
+        let base: Vec<u8> = px.repeat(16);
+        let variant = base.clone();
+        let mut mask = Vec::new();
+        for y in 0..4 {
+            for x in 0..4 {
+                mask.extend_from_slice(&[0, 0, 0, if x < 2 { 255 } else { 0 }]);
+            }
+        }
+        (base, variant, mask)
+    }
+
+    #[test]
+    fn in_region_edit_passes() {
+        let (base, mut variant, mask) = buffers();
+        variant[0] = 200; // (0,0) red channel — inside the mask
+        let report = edit_locality(4, 4, &base, &variant, &mask).expect("check runs");
+        assert!(report.pass);
+        assert_eq!(report.changed_inside, 1);
+        assert_eq!(report.changed_outside, 0);
+    }
+
+    #[test]
+    fn one_pixel_outside_is_caught() {
+        let (base, mut variant, mask) = buffers();
+        // Pixel (3, 2): byte offset (2*4 + 3) * 4.
+        variant[(2 * 4 + 3) * 4] = 200;
+        let report = edit_locality(4, 4, &base, &variant, &mask).expect("check runs");
+        assert!(!report.pass);
+        assert_eq!(report.changed_outside, 1);
+        assert_eq!(report.outside_points, vec![(3, 2)]);
+    }
+
+    #[test]
+    fn size_mismatch_refuses() {
+        let (base, variant, mask) = buffers();
+        assert!(edit_locality(4, 5, &base, &variant, &mask).is_err());
+    }
+}

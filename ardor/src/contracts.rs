@@ -624,6 +624,25 @@ fn build_contracts() -> Vec<ToolContract> {
             ),
         ),
         (
+            "colour_lock",
+            "Colour correction beside the colour_drift ruler (sprite-forge M07): shift a candidate frame's per-region patch colours onto a judged base frame's, using the same preset geometry as colour_sample/colour_drift, and write the corrected frame to output. The report carries each region's mean-RGB distance before and after, in the ruler's own terms. A candidate already on the base's colours is written back unchanged.",
+            schema(
+                &[
+                    ("base", s()),
+                    ("candidate", s()),
+                    ("output", s()),
+                    region_list(),
+                    centre_list("iris_centres"),
+                    ("preset", s()),
+                    ("character", s()),
+                    ("patch_set", s()),
+                    ("iris_set", s()),
+                    ("config", o()),
+                ],
+                &["base", "candidate", "output"],
+            ),
+        ),
+        (
             "pupil_screen",
             "The glowing-pupil screen (read-only): per-eye pupil-disc median V and dark-core fraction (share of disc pixels with V <= dark_v_max). Verdict GLOWING iff every eye's dark fraction <= dark_fraction_max AND the mean median-V >= mean_median_val_min; rule overrides the calibrated defaults (disc_radius 8, dark_v_max 0.25, dark_fraction_max 0.01, mean_median_val_min 0.66). Centres inline via pupil_centres or via preset/config + character (+ pupil_set, default c1). A screen, not a verdict — the Owner's eye decides.",
             schema(
@@ -912,6 +931,14 @@ fn build_contracts() -> Vec<ToolContract> {
             "paint_check_alpha",
             "Transparency check over an image (read: PNG on the server host). Two stray-alpha kinds, each counted exactly and listed with coordinates: partial alpha (0 < alpha < 255 — neither cleanly transparent nor cleanly opaque) and dirty transparency (alpha 0 with non-zero colour, which bleeds the moment anything composites without premultiplying). The verdict fails when either kind is present. An image that cannot be read is refused (check_refused), never passed.",
             schema(&[("image", s())], &["image"]),
+        ),
+        (
+            "paint_check_edit_locality",
+            "Edit-locality check over a plate variant (read: base, variant and mask PNGs on the server host; sprite-forge M35). The mask marks the allowed region (alpha >= 128); every pixel where the variant differs from the base is censused as inside or outside the mask, with the out-of-region points listed exactly (capped list, exact count). The verdict fails when any changed pixel lies outside the allowed region — the deterministic proof that a canvas edit stayed where it was allowed to go. Images that cannot be read, or that disagree on dimensions, are refused (check_refused), never passed.",
+            schema(
+                &[("base", s()), ("variant", s()), ("mask", s())],
+                &["base", "variant", "mask"],
+            ),
         ),
         (
             "vector_check_styles",

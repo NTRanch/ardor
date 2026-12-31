@@ -806,3 +806,123 @@ mod tests {
         assert_eq!(d["flags"], json!(["hue_drift", "sat_drift"]));
     }
 }
+
+// ---------- colour lock (sprite-forge M07 adaptation, 2026-12-30) ----------
+//
+// The correction beside the measurement ruler above: `drift`
+// reports how far a candidate's patch colours sit from a judged
+// base; `colour_lock` closes that distance. Per named region, the
+// candidate patch's mean RGB is shifted onto the base patch's mean
+// RGB (the preset geometry of `sample`/`drift`, reused unchanged).
+// A candidate already on the base's colours is a byte no-op.
+
+/// Mean RGB of a region's patch (in-frame pixels only).
+fn patch_mean_rgb(img: &RgbImage, region: &Region) -> Option<[f64; 3]> {
+    let (w, h) = (i64::from(img.width()), i64::from(img.height()));
+    let half = i64::from(region.size) / 2;
+    let (mut sum, mut n) = ([0f64; 3], 0u64);
+    for y in (region.y - half)..=(region.y + half) {
+        for x in (region.x - half)..=(region.x + half) {
+            if x >= 0 && y >= 0 && x < w && y < h {
+                let p = img.get_pixel(x as u32, y as u32);
+                for c in 0..3 {
+                    sum[c] += f64::from(p[c]);
+                }
+                n += 1;
+            }
+        }
+    }
+    if n == 0 {
+        None
+    } else {
+        Some([sum[0] / n as f64, sum[1] / n as f64, sum[2] / n as f64])
+    }
+}
+
+/// `colour_lock`: correct a candidate frame onto a base frame's
+/// patch colours, per region of the resolved geometry. Returns the
+/// corrected image and a report carrying, per region, the mean-RGB
+/// distance before and after — the same regions `colour_drift`
+/// measures, so the correction is verified in the ruler's own terms.
+pub fn colour_lock(base: &RgbImage, cand: &RgbImage, geom: &Geometry) -> (RgbImage, Value) {
+    let mut out = cand.clone();
+    let mut regions = serde_json::Map::new();
+    let (w, h) = (i64::from(cand.width()), i64::from(cand.height()));
+    for region in &geom.regions {
+        let (Some(bm), Some(cm)) = (patch_mean_rgb(base, region), patch_mean_rgb(cand, region))
+        else {
+            continue;
+        };
+        let before = (0..3).map(|c| (bm[c] - cm[c]).powi(2)).sum::<f64>().sqrt();
+        let half = i64::from(region.size) / 2;
+        for y in (region.y - half)..=(region.y + half) {
+            for x in (region.x - half)..=(region.x + half) {
+                if x >= 0 && y >= 0 && x < w && y < h {
+                    let p = out.get_pixel_mut(x as u32, y as u32);
+                    for c in 0..3 {
+                        let v = (f64::from(p[c]) + (bm[c] - cm[c])).round();
+                        p[c] = v.clamp(0.0, 255.0) as u8;
+                    }
+                }
+            }
+        }
+        let after = patch_mean_rgb(&out, region)
+            .map(|am| (0..3).map(|c| (bm[c] - am[c]).powi(2)).sum::<f64>().sqrt())
+            .unwrap_or(before);
+        regions.insert(
+            region.name.clone(),
+            json!({
+                "base_mean_rgb": bm,
+                "candidate_mean_rgb": cm,
+                "mean_distance_before": before,
+                "mean_distance_after": after,
+            }),
+        );
+    }
+    let report = json!({
+        "tool": "ardor-colour",
+        "version": 1,
+        "mode": "lock",
+        "config_source": geom.source,
+        "character": geom.character,
+        "regions": regions,
+    });
+    (out, report)
+}
+
+#[cfg(test)]
+mod colour_lock_tests {
+    use super::*;
+
+    fn geom() -> Geometry {
+        Geometry {
+            regions: vec![Region { name: "patch".into(), x: 8, y: 8, size: 5 }],
+            iris_centres: vec![],
+            pupil_centres: vec![],
+            source: "test".into(),
+            character: None,
+            patch_set: None,
+            iris_set: None,
+            pupil_set: None,
+        }
+    }
+
+    #[test]
+    fn lock_closes_a_planted_drift() {
+        let base = RgbImage::from_pixel(16, 16, image::Rgb([100, 120, 140]));
+        let cand = RgbImage::from_pixel(16, 16, image::Rgb([130, 120, 110]));
+        let (out, report) = colour_lock(&base, &cand, &geom());
+        let region = &report["regions"]["patch"];
+        assert!(region["mean_distance_before"].as_f64().unwrap() > 40.0);
+        assert!(region["mean_distance_after"].as_f64().unwrap() < 1.0);
+        assert_eq!(*out.get_pixel(8, 8), image::Rgb([100, 120, 140]));
+    }
+
+    #[test]
+    fn lock_is_noop_when_already_locked() {
+        let base = RgbImage::from_pixel(16, 16, image::Rgb([90, 80, 70]));
+        let (out, report) = colour_lock(&base, &base.clone(), &geom());
+        assert_eq!(out, base);
+        assert_eq!(report["regions"]["patch"]["mean_distance_after"].as_f64().unwrap(), 0.0);
+    }
+}

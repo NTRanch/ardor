@@ -2068,8 +2068,14 @@ fn paint_check_edit_locality(_store: &mut Store, args: &Value) -> R<Value> {
             "base, variant and mask must share dimensions",
         ));
     }
-    let report = checks2d::edit_locality(base.width, base.height, &base.rgba, &variant.rgba, &mask.rgba)
-        .map_err(|e| ToolFailure::domain("check_refused", e))?;
+    let report = checks2d::edit_locality(
+        base.width,
+        base.height,
+        &base.rgba,
+        &variant.rgba,
+        &mask.rgba,
+    )
+    .map_err(|e| ToolFailure::domain("check_refused", e))?;
     Ok(json!({
         "tool": "ardor-checks2d",
         "mode": "edit_locality",

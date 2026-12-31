@@ -896,7 +896,12 @@ mod colour_lock_tests {
 
     fn geom() -> Geometry {
         Geometry {
-            regions: vec![Region { name: "patch".into(), x: 8, y: 8, size: 5 }],
+            regions: vec![Region {
+                name: "patch".into(),
+                x: 8,
+                y: 8,
+                size: 5,
+            }],
             iris_centres: vec![],
             pupil_centres: vec![],
             source: "test".into(),
@@ -923,6 +928,11 @@ mod colour_lock_tests {
         let base = RgbImage::from_pixel(16, 16, image::Rgb([90, 80, 70]));
         let (out, report) = colour_lock(&base, &base.clone(), &geom());
         assert_eq!(out, base);
-        assert_eq!(report["regions"]["patch"]["mean_distance_after"].as_f64().unwrap(), 0.0);
+        assert_eq!(
+            report["regions"]["patch"]["mean_distance_after"]
+                .as_f64()
+                .unwrap(),
+            0.0
+        );
     }
 }

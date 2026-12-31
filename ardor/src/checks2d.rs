@@ -836,7 +836,7 @@ mod edit_locality_tests {
         let base: Vec<u8> = px.repeat(16);
         let variant = base.clone();
         let mut mask = Vec::new();
-        for y in 0..4 {
+        for _y in 0..4 {
             for x in 0..4 {
                 mask.extend_from_slice(&[0, 0, 0, if x < 2 { 255 } else { 0 }]);
             }

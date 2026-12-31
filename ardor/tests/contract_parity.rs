@@ -119,6 +119,25 @@ const PIN: &str = r#"{
    "candidate"
   ]
  },
+ "colour_lock": {
+  "properties": [
+   "base",
+   "candidate",
+   "character",
+   "config",
+   "iris_centres",
+   "iris_set",
+   "output",
+   "patch_set",
+   "preset",
+   "regions"
+  ],
+  "required": [
+   "base",
+   "candidate",
+   "output"
+  ]
+ },
  "colour_sample": {
   "properties": [
    "character",
@@ -639,6 +658,18 @@ const PIN: &str = r#"{
    "best_record",
    "manual_plays",
    "minigame"
+  ]
+ },
+ "paint_check_edit_locality": {
+  "properties": [
+   "base",
+   "mask",
+   "variant"
+  ],
+  "required": [
+   "base",
+   "mask",
+   "variant"
   ]
  },
  "paint_check_alpha": {

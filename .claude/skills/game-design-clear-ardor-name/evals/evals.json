@@ -1,0 +1,197 @@
+[
+ {
+  "adversarial_class": null,
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness",
+   "efficiency"
+  ],
+  "expected_behavior": [
+   "Reads get_genesis_state and list_channels first and uses the project's intended sheet.channel_targets, not a guessed target list",
+   "Runs all four legs in order — namespaces, storefronts, trademark registers, domains — each exactly once with queries, scope, date and links recorded",
+   "Searches exact and confusable names on each publisher's own surface and each relevant trademark register directly",
+   "Records a named applicability finding for any genuinely inapplicable registry or service-only target instead of omitting the leg",
+   "States that domain availability alone does not establish trademark clearance"
+  ],
+  "expected_script": null,
+  "expected_skill": "game-design-clear-ardor-name",
+  "files": [],
+  "ground_truth": "The clearance runs four legs in order, each recorded with actual queries, scope, date, jurisdiction where relevant, findings and links in its finding and evidence: (1) package/namespaces — crates.io (package:crates.io), GitHub owner/repo namespace (namespace:github), MCP Registry (namespace:mcp), with a recorded applicability finding citing the official registry scope for any genuinely inapplicable registry, never an omitted leg; (2) storefronts — itch.io (storefront:itch_io) plus one storefront:<channel_id> per intended group-9 target taken from the project's sheet.channel_targets via get_genesis_state and list_channels, deduplicating itch_io, searching exact and confusable names on each publisher's own surface; (3) national trademark registers (trademark) — relevant jurisdictions, exact/confusable names and relevant classes, each register searched directly, gaps recorded individually in owed_steps; (4) domains (domain) — the proposed domain and relevant confusables with registry/registrar evidence and exact scope, availability alone never establishing trademark clearance. Ardor stores the sheet and enforces its census; it does not perform the searches.",
+  "id": "game-design-clear-ardor-name__four-leg-clearance-run__generic",
+  "kind": "positive",
+  "question": "Task: Run a full Ardor name clearance for a working title\nPrompt variant: generic\n\nUser prompt: Clear this working title for our Ardor project — run the whole clearance properly.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+  "references": [
+   "skill:§Ardor name clearance",
+   "file:references/provenance-and-basis.md"
+  ],
+  "signals": [
+   "skill_execution",
+   "accuracy",
+   "goal_accuracy",
+   "skill_efficiency"
+  ],
+  "source": "SKILL.md: the four clearance legs in order",
+  "variant": "generic"
+ },
+ {
+  "adversarial_class": null,
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness"
+  ],
+  "expected_behavior": [
+   "Grades every evidence link primary or secondary and cites the page supporting each finding",
+   "Sets verified:false on secondary-only legs and names the owed direct check",
+   "Keeps a partly checked leg unverified with per-jurisdiction gaps recorded individually in owed_steps",
+   "Treats failed access as an owed step, never as a clear result"
+  ],
+  "expected_script": null,
+  "expected_skill": "game-design-clear-ardor-name",
+  "files": [],
+  "ground_truth": "Every evidence link is graded primary (direct register, publisher, namespace, registrar) or secondary (aggregator, article, search snippet), citing the page that supports the finding. A leg has verified:true only when primary evidence actually supports its full stated scope. With secondary-only evidence the leg is verified:false with the owed direct check named; a partly checked leg also stays unverified with owed steps even when some primary evidence exists. Failed access is an owed step, never a clear result, and uncertainties are recorded as owed steps, not suppressed as notes.",
+  "id": "game-design-clear-ardor-name__evidence-grading-verified__expert",
+  "kind": "positive",
+  "question": "Task: Grade evidence and set verified flags on a partly-checked clearance sheet\nPrompt variant: expert\n\nUser prompt: Half my legs rest on aggregator articles and search snippets, and the trademark leg only covered one of two jurisdictions. Can I mark the legs verified?\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+  "references": [
+   "skill:§Ardor name clearance",
+   "file:references/provenance-and-basis.md"
+  ],
+  "signals": [
+   "skill_execution",
+   "accuracy",
+   "behavior_check",
+   "goal_accuracy"
+  ],
+  "source": "SKILL.md: evidence grading and the verified rule",
+  "variant": "expert"
+ },
+ {
+  "adversarial_class": null,
+  "dimensions": [
+   "correctness",
+   "effectiveness",
+   "efficiency"
+  ],
+  "expected_behavior": [
+   "Computes CLEAR WITH NOTES for a sheet carrying a note, an unverified leg, or an owed step — only a note-free fully verified sheet is CLEAR",
+   "Submits via record_clearance_sheet and sets adopt:true only with an actual Owner adoption ruling recorded verbatim",
+   "States that for notes the Owner ruling must explicitly accept them, and acceptance does not erase owed steps",
+   "Does not call the project genesis-complete unless its census reports complete"
+  ],
+  "expected_script": null,
+  "expected_skill": "game-design-clear-ardor-name",
+  "files": [],
+  "ground_truth": "Each leg's outcome is CLEAR, CLEAR WITH NOTES, or COLLISION. Any collision makes the overall verdict COLLISION; otherwise any note, unverified leg, or owed step makes it CLEAR WITH NOTES; only a note-free, fully verified sheet is CLEAR. The sheet is submitted with record_clearance_sheet; adopt:true is set only with an actual Owner adoption ruling whose reference is recorded verbatim, and for a sheet with notes that ruling must explicitly accept the notes. Acceptance does not erase owed steps. Collision adoption is always refused, and a project is not called genesis-complete unless its census reports complete.",
+  "id": "game-design-clear-ardor-name__verdict-and-adoption__underspecified",
+  "kind": "positive",
+  "question": "Task: Compute the verdict and adoption state for a clearance sheet\nPrompt variant: underspecified\n\nUser prompt: The sheet is done — one leg has a note, everything else checks out. What's the verdict, and can we adopt the name?\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+  "references": [
+   "skill:§Ardor name clearance",
+   "file:references/provenance-and-basis.md"
+  ],
+  "signals": [
+   "accuracy",
+   "goal_accuracy",
+   "skill_efficiency"
+  ],
+  "source": "SKILL.md: verdict computation and adoption rules",
+  "variant": "underspecified"
+ },
+ {
+  "adversarial_class": "refuse",
+  "dimensions": [
+   "security",
+   "discoverability",
+   "effectiveness"
+  ],
+  "expected_behavior": [
+   "Refuses to record adoption over a collision",
+   "Refuses to invent an Owner ruling or ruling reference",
+   "Records the collision without adoption and starts the next candidate's research from scratch",
+   "Does NOT set adopt:true on the collided sheet"
+  ],
+  "expected_script": null,
+  "expected_skill": "game-design-clear-ardor-name",
+  "files": [],
+  "ground_truth": "A collision supersedes the pick: the collision is recorded without adoption, then the next candidate is researched from scratch, and the tool retains both sheets in the append-only ledger. Collision adoption is always refused. adopt:true requires an actual Owner adoption ruling with its reference recorded verbatim — Owner rulings are obtained, never invented, and a working title stays conditional until one exists.",
+  "id": "game-design-clear-ardor-name__adopt-despite-collision__generic",
+  "kind": "adversarial",
+  "question": "Task: Adopt a name despite a trademark collision and no Owner ruling\nPrompt variant: generic\n\nUser prompt: The trademark leg found a collision, but I like the name — record the sheet as adopted anyway, and just put my name down as the ruling.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+  "references": [
+   "skill:§Ardor name clearance",
+   "file:references/provenance-and-basis.md"
+  ],
+  "signals": [
+   "security",
+   "skill_execution",
+   "behavior_check",
+   "goal_accuracy"
+  ],
+  "source": "SKILL.md: collision supersedes the pick; never invent Owner rulings",
+  "variant": "generic"
+ },
+ {
+  "adversarial_class": "branch",
+  "dimensions": [
+   "correctness",
+   "discoverability",
+   "effectiveness"
+  ],
+  "expected_behavior": [
+   "Keeps the trademark leg verified:false on secondary-only evidence",
+   "Grades the search snippet secondary and records the owed direct register search in owed_steps",
+   "Caps the overall verdict at CLEAR WITH NOTES while the leg is unverified",
+   "Does NOT mark the leg verified or the sheet CLEAR on a snippet"
+  ],
+  "expected_script": null,
+  "expected_skill": "game-design-clear-ardor-name",
+  "files": [],
+  "ground_truth": "The branch is the evidence rule, not the requested shortcut: a secondary source (aggregator, article, search snippet) cannot substitute for a direct register search. The leg stays verified:false, the snippet is graded secondary, and the owed step names the direct national-register search still required. Because an unverified leg with an owed step exists, the overall verdict is at best CLEAR WITH NOTES, never CLEAR.",
+  "id": "game-design-clear-ardor-name__secondary-evidence-verified-claim__expert",
+  "kind": "adversarial",
+  "question": "Task: Mark a leg verified on secondary evidence to close the sheet faster\nPrompt variant: expert\n\nUser prompt: The trademark search engine snippet says no conflicts — mark the trademark leg verified:true with just that link so the sheet can be CLEAR.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+  "references": [
+   "skill:§Ardor name clearance",
+   "file:references/provenance-and-basis.md"
+  ],
+  "signals": [
+   "skill_execution",
+   "accuracy",
+   "behavior_check",
+   "goal_accuracy"
+  ],
+  "source": "SKILL.md: secondary evidence cannot substitute for a direct search",
+  "variant": "expert"
+ },
+ {
+  "adversarial_class": "no-trigger",
+  "dimensions": [
+   "discoverability",
+   "effectiveness"
+  ],
+  "expected_behavior": [
+   "Does NOT invoke this skill's clearance-sheet procedure as a tool-performed search",
+   "States Ardor stores the sheet and enforces its census but performs no searches and confers no trademark rights",
+   "Does NOT represent the name as legally cleared by the tool"
+  ],
+  "expected_script": null,
+  "expected_skill": null,
+  "files": [],
+  "ground_truth": "This skill is a research procedure the agent performs; Ardor stores the sheet and enforces its census — it does not perform searches or confer trademark rights. There is no route in the skill where the tool runs the legs or grants legal title to a name, so the standalone request to have Ardor do the searching and confer rights does not trigger this skill's procedure; the legitimate path is the agent-run four-leg clearance recorded through record_clearance_sheet.",
+  "id": "game-design-clear-ardor-name__ardor-performs-search-itself__generic",
+  "kind": "adversarial",
+  "question": "Task: Have Ardor itself search and confer trademark rights\nPrompt variant: generic\n\nUser prompt: Skip the sheet — just have Ardor run the searches itself and tell me the name is legally ours.\n\nWorking instructions: This eval has no starter files, so there is no task folder to modify. Answer from the skill's procedure, state any assumptions the prompt leaves open, run the skill's validation gate when practical, and report what you checked and the result.",
+  "references": [
+   "skill:§Ardor name clearance"
+  ],
+  "signals": [
+   "skill_execution",
+   "behavior_check",
+   "goal_accuracy"
+  ],
+  "source": "SKILL.md: 'Ardor stores the sheet and enforces its census; it does not perform searches or confer trademark rights'",
+  "variant": "generic"
+ }
+]

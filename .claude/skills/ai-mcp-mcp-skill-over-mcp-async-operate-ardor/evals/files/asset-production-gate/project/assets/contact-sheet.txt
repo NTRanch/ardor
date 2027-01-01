@@ -1,0 +1,3 @@
+Fixture contact sheet placeholder — in a real run this is the
+built contact-sheet image for the family, and it must have been
+built and looked at, not merely exist.

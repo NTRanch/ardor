@@ -314,7 +314,7 @@ pub const CORE_TOOLS: &[&str] = &[
 /// unannotated by accident.
 pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
     let profile = match name {
-        // Reads (80): pure reads over server-held state or
+        // Reads (81): pure reads over server-held state or
         // deterministic computations over named inputs.
         "get_genesis_state"
         | "get_project"
@@ -363,6 +363,7 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "paint_check_gaps"
         | "paint_check_unpainted"
         | "paint_check_alpha"
+        | "paint_check_edit_locality"
         | "vector_check_styles"
         | "vn_chapter_summary"
         | "vn_episode_entry"
@@ -513,9 +514,9 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         | "production_create"
         | "production_review" => PROFILE_APPEND_WRITE,
         "scene_build_job" => PROFILE_APPEND_WRITE,
-        // Output builds (7): an artefact rebuilt from the same
+        // Output builds (8): an artefact rebuilt from the same
         // inputs is reproduced, nothing else changes.
-        "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" | "web_package" | "osf_decode_take"
+        "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" | "web_package" | "osf_decode_take" | "colour_lock"
         | "estate_rig_auto_from_layers" => {
             PROFILE_OUTPUT_BUILD
         }

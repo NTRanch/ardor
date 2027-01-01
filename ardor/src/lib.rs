@@ -33,5 +33,6 @@ pub mod systems;
 pub mod tasks;
 pub mod text;
 pub mod tools;
+pub mod uiref;
 pub mod verdictpack;
 pub mod vn;

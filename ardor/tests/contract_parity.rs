@@ -1128,6 +1128,62 @@ const PIN: &str = r#"{
    "system"
   ]
  },
+ "uiref_enrol_set": {
+  "properties": [
+   "set"
+  ],
+  "required": [
+   "set"
+  ]
+ },
+ "uiref_get_screen": {
+  "properties": [
+   "screen",
+   "set"
+  ],
+  "required": [
+   "screen",
+   "set"
+  ]
+ },
+ "uiref_get_set": {
+  "properties": [
+   "set"
+  ],
+  "required": [
+   "set"
+  ]
+ },
+ "uiref_list_types": {
+  "properties": [],
+  "required": []
+ },
+ "uiref_search_screens": {
+  "properties": [
+   "category",
+   "genre",
+   "limit",
+   "offset",
+   "query",
+   "style",
+   "type"
+  ],
+  "required": []
+ },
+ "uiref_search_sets": {
+  "properties": [
+   "era",
+   "genre",
+   "has_video",
+   "limit",
+   "offset",
+   "platform",
+   "query",
+   "style",
+   "view"
+  ],
+  "required": []
+ },
  "validate_story": {
   "properties": [
    "project"
@@ -1388,8 +1444,14 @@ fn enforcement_follows_schema_for_every_tool() {
         // An unadvertised key is refused, by name, for every tool.
         let err = dispatch(&mut fx.store, c.name, &json!({"__contract_probe__": 1})).unwrap_err();
         assert!(err.is_params, "{}: probe refusal must be params", c.name);
+        let accepted = if c.allowed().is_empty() {
+            "none".to_string()
+        } else {
+            c.allowed().join(", ")
+        };
         assert_eq!(
-            err.message, "unknown argument: __contract_probe__",
+            err.message,
+            format!("unknown argument: __contract_probe__ (accepted: {accepted})"),
             "{}: enforcement must follow the contract schema",
             c.name
         );

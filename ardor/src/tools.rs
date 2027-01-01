@@ -65,7 +65,14 @@ fn strict_object(args: &Value, allowed: &[&str]) -> R<Map<String, Value>> {
     };
     for key in object.keys() {
         if !allowed.contains(&key.as_str()) {
-            return Err(ToolFailure::params(format!("unknown argument: {key}")));
+            let accepted = if allowed.is_empty() {
+                "none".to_string()
+            } else {
+                allowed.join(", ")
+            };
+            return Err(ToolFailure::params(format!(
+                "unknown argument: {key} (accepted: {accepted})"
+            )));
         }
     }
     Ok(object.clone())
@@ -4097,6 +4104,13 @@ pub fn dispatch(store: &mut Store, name: &str, arguments: &Value) -> R<Value> {
     };
     strict_object(arguments, &contract.allowed())?;
     match name {
+        // group 23: UI reference corpus
+        "uiref_list_types" => crate::uiref::list_types(store),
+        "uiref_search_sets" => crate::uiref::search_sets(store, arguments),
+        "uiref_search_screens" => crate::uiref::search_screens(store, arguments),
+        "uiref_get_set" => crate::uiref::get_set(store, arguments),
+        "uiref_get_screen" => crate::uiref::get_screen(store, arguments),
+        "uiref_enrol_set" => crate::uiref::enrol_set(store, arguments),
         // group 22: scene building (3D)
         "scene_build_open" => scene_open(store, arguments),
         "scene_build_apply" => scene_build_apply(store, arguments),

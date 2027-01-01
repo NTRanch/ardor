@@ -1283,6 +1283,64 @@ fn build_contracts() -> Vec<ToolContract> {
             "In-band result of one scene build job in the Tasks store: the completed job's step results, or its error, or its live status while it runs.",
             schema(&[("job_id", s())], &["job_id"]),
         ),
+        // group 23: UI reference corpus
+        (
+            "uiref_list_types",
+            "List the closed UI screen taxonomy (categories, types, facet lists) with live estate corpus counts.",
+            schema(&[], &[]),
+        ),
+        (
+            "uiref_search_sets",
+            "Search estate UI sets by free text and facet filters (style, genre, platform, era, view, has_video), paged; unrecognised facet values are reported in not_understood with did_you_mean suggestions.",
+            schema(
+                &[
+                    ("query", s()),
+                    ("style", s()),
+                    ("genre", s()),
+                    ("platform", s()),
+                    ("era", s()),
+                    ("view", s()),
+                    ("has_video", json!({"type": "boolean"})),
+                    ("limit", i64()),
+                    ("offset", i64()),
+                ],
+                &[],
+            ),
+        ),
+        (
+            "uiref_search_screens",
+            "Search estate UI screens by free text and facet filters (type list, category, style, genre), paged; unrecognised facet values are reported in not_understood with did_you_mean suggestions.",
+            schema(
+                &[
+                    ("query", s()),
+                    ("type", a()),
+                    ("category", s()),
+                    ("style", s()),
+                    ("genre", s()),
+                    ("limit", i64()),
+                    ("offset", i64()),
+                ],
+                &[],
+            ),
+        ),
+        (
+            "uiref_get_set",
+            "Get one estate UI set with its ordered screens and gameplay-clip record.",
+            schema(&[("set", s_max(64))], &["set"]),
+        ),
+        (
+            "uiref_get_screen",
+            "Get one estate UI screen with its derived media addresses and its set's gameplay-clip record.",
+            schema(
+                &[("set", s_max(64)), ("screen", s_max(64))],
+                &["set", "screen"],
+            ),
+        ),
+        (
+            "uiref_enrol_set",
+            "Enrol one estate UI set into the reference corpus (gated write: taxonomy, facet, provenance and clip validations refuse by name and leave the corpus byte-identical).",
+            schema(&[("set", o())], &["set"]),
+        ),
     ];
     specs
         .into_iter()

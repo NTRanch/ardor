@@ -1,0 +1,884 @@
+{
+  "format": "ardor-uiref/1",
+  "sets": [
+    {
+      "slug": "ardor-tui",
+      "title": "Ardor TUI",
+      "project": "ardor",
+      "style": "composite",
+      "genres": [
+        "simulation"
+      ],
+      "platforms": [
+        "pc"
+      ],
+      "era": "modern",
+      "view": "fixed",
+      "look": "Terminal panels for the ardor authoring client.",
+      "avg_colour": "#202028",
+      "origin_lane": "ntranch",
+      "content_label": "sfw",
+      "screens": [
+        {
+          "slug": "tui-title",
+          "type": "title",
+          "label": "Ardor TUI title panel",
+          "media_hash": "76527d50eda992275c565e55519c2d5f9dbf7cd391dcdc71de264947e13db63d",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "tui-menu",
+          "type": "main-menu",
+          "label": "Ardor TUI main menu panel",
+          "media_hash": "da5fb4b7ea2d7c302f8ab7d07c347f56b0b6f871278ccb685fa4664e224d2e00",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "tui-hud",
+          "type": "hud",
+          "label": "Ardor TUI status hud panel",
+          "media_hash": "524b1a5ea4006fdede39fbd7438dbf9b02c74319e5adc1c9ae18989a994bda00",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "tui-settings",
+          "type": "settings",
+          "label": "Ardor TUI settings panel",
+          "media_hash": "ba46e6345af678872bc7029c0d545988be82175cc8fc0b9b28f0605c859fd702",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "tui-tutorial",
+          "type": "tutorial",
+          "label": "Ardor TUI guided tour panel",
+          "media_hash": "799ca8d9c9cbe6049499cfc39e1af9e871f7d4d64dbce8b04dcacd103a1c0474",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        }
+      ],
+      "clip": {
+        "source_screen": "tui-title",
+        "media_hash": "f668885d6093c8dacb4e44a0f6ffaa082eaf945deed8fff89f25515fef5d3ecd",
+        "seconds": 24,
+        "has_sound": false,
+        "generated_with": {
+          "tool": "clip_verify_freeze fixture",
+          "version": "1"
+        }
+      }
+    },
+    {
+      "slug": "ardor-scaffolds",
+      "title": "Ardor Scaffolds",
+      "project": "ardor",
+      "style": "cel",
+      "genres": [
+        "visual-novel"
+      ],
+      "platforms": [
+        "pc"
+      ],
+      "era": "modern",
+      "view": "side",
+      "look": "In-tree scene scaffolds: a tutorial overlay and a staging lounge.",
+      "avg_colour": "#3a2c28",
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "scaffold-tutorial",
+          "type": "tutorial",
+          "label": "Tutorial overlay scaffold",
+          "media_hash": "824f5119561ad2b8695a080e60e1181919aabd568837427dbfb7cd74ebaa0881",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "scaffold-dialogue",
+          "type": "dialogue",
+          "label": "Staging lounge dialogue scaffold",
+          "media_hash": "ab414abd3d7dbe9325d54309c6a17b2dcb0c002e6f90980061bd8341411a0376",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "scaffold-gameplay",
+          "type": "gameplay",
+          "label": "Staging lounge gameplay scaffold",
+          "media_hash": "f0ff7361230a9e5558d14967875566739a4d8055d85bdf2591c4ee5662576402",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "scaffold-pause",
+          "type": "pause",
+          "label": "Scaffold pause overlay",
+          "media_hash": "790c3d4bab95f624c44ab7c8a8a53a395383c3b2a031c88275e63fc184c05cae",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "moondeep",
+      "title": "Moondeep Registry Project",
+      "project": "moondeep",
+      "style": "2d",
+      "genres": [
+        "visual-novel"
+      ],
+      "platforms": [
+        "pc"
+      ],
+      "era": "modern",
+      "view": "side",
+      "look": "Registry project screens for the moondeep visual novel.",
+      "avg_colour": "#182030",
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "moondeep-title",
+          "type": "title",
+          "label": "Moondeep title screen",
+          "media_hash": "a48c39c8fd471d0a5c2c2ad756e575d790e86c2605485f70dfc623001f8fc24d",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "moondeep-dialogue",
+          "type": "dialogue",
+          "label": "Moondeep dialogue screen",
+          "media_hash": "ab9498bc138c4b82367e45842181f23e7b4b78ce6f2a1b4df3e511cc7d7d98c3",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "moondeep-journal",
+          "type": "journal",
+          "label": "Moondeep journal screen",
+          "media_hash": "321009e831e9af56ca32b86d96bd013d764b4ae5b1137d438b8cacf19b2251bd",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "moondeep-save",
+          "type": "save",
+          "label": "Moondeep save screen",
+          "media_hash": "f8bd98df43e559a9526d9d3de6e1791f1a001274c9652c2fadc67a89082e77ec",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "moondeep-loading",
+          "type": "loading",
+          "label": "Moondeep loading screen",
+          "media_hash": "2c9afafaedd3d1a4e44484f178e71b594f465b6d8492f4adc9e443cf5c94498c",
+          "generated_with": {
+            "tool": "uiref-seed",
+            "version": "1"
+          }
+        }
+      ],
+      "clip": {
+        "source_screen": "moondeep-dialogue",
+        "media_hash": "32bfa02339ce2800d879b905f77cda84a3fb9d1a04c3beed7fe92c6049c95d71",
+        "seconds": 36,
+        "has_sound": true,
+        "generated_with": {
+          "tool": "uiref-seed",
+          "version": "1"
+        }
+      }
+    },
+    {
+      "slug": "fixture-setup",
+      "title": "Fixture Setup Screens",
+      "project": null,
+      "style": "vector",
+      "genres": [
+        "puzzle"
+      ],
+      "platforms": [
+        "pc",
+        "web"
+      ],
+      "era": "contemporary",
+      "view": "fixed",
+      "look": "Synthetic metadata-only type-coverage fixture set.",
+      "avg_colour": null,
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "fixture-setup-mode-select",
+          "type": "mode-select",
+          "label": "Synthetic mode-select coverage fixture screen",
+          "media_hash": "e85a6024217df7cd89f6b7f66d70905f5d173e2000cc704579d0272e92a8c0cb",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-setup-character-select",
+          "type": "character-select",
+          "label": "Synthetic character-select coverage fixture screen",
+          "media_hash": "86ec88e07b4a42a449c08e2de4fb68d88c71e87167c24474bf67281d4ec9eda6",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-setup-lobby",
+          "type": "lobby",
+          "label": "Synthetic lobby coverage fixture screen",
+          "media_hash": "dd360b2a4a1d96438b0a2c59759fbca802fc11094c2b71c16d160c2e3009cc52",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-setup-briefing",
+          "type": "briefing",
+          "label": "Synthetic briefing coverage fixture screen",
+          "media_hash": "0989f1aed4b72583db315e204000e4aca0cf0bfe0d17d95d47862e2791c94395",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-setup-main-menu",
+          "type": "main-menu",
+          "label": "Synthetic main-menu coverage fixture screen",
+          "media_hash": "3fc893daf67e3ff8a428ac26af38c490cc49118d8addc4fd5b7b6aa36273b8ec",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "fixture-gear",
+      "title": "Fixture Gear Screens",
+      "project": null,
+      "style": "vector",
+      "genres": [
+        "puzzle"
+      ],
+      "platforms": [
+        "pc",
+        "web"
+      ],
+      "era": "contemporary",
+      "view": "fixed",
+      "look": "Synthetic metadata-only type-coverage fixture set.",
+      "avg_colour": null,
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "fixture-gear-loadout",
+          "type": "loadout",
+          "label": "Synthetic loadout coverage fixture screen",
+          "media_hash": "d7849fd6b6a0f968ada113a8830b642e8437d25c41f516ff34ccef53052fcf6d",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-gear-inventory",
+          "type": "inventory",
+          "label": "Synthetic inventory coverage fixture screen",
+          "media_hash": "77c2a03e4fbe975867631409670e25a0a28cbfafa23893c8fb745ff4beebea27",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-gear-garage",
+          "type": "garage",
+          "label": "Synthetic garage coverage fixture screen",
+          "media_hash": "7fe467ab042bccc959c8ce35ac070a936e8905e62a1c38b4119b90b5a4c648c0",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-gear-shop",
+          "type": "shop",
+          "label": "Synthetic shop coverage fixture screen",
+          "media_hash": "b58f98055b60c0c69c57b3d95f84bec16966425e41d60fc78b70a106cfc6068e",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-gear-customize",
+          "type": "customize",
+          "label": "Synthetic customize coverage fixture screen",
+          "media_hash": "fa53469f4573058cbe4c2ef61c6a8ab119517b0454b5a08f8c847196f9eae73e",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "fixture-growth",
+      "title": "Fixture Growth Screens",
+      "project": null,
+      "style": "vector",
+      "genres": [
+        "puzzle"
+      ],
+      "platforms": [
+        "pc",
+        "web"
+      ],
+      "era": "contemporary",
+      "view": "fixed",
+      "look": "Synthetic metadata-only type-coverage fixture set.",
+      "avg_colour": null,
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "fixture-growth-skills",
+          "type": "skills",
+          "label": "Synthetic skills coverage fixture screen",
+          "media_hash": "85bf156d845a025d354a7c0142b1dbf884ddcdcd0b308fe4a983d562b8c01f46",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-growth-roster",
+          "type": "roster",
+          "label": "Synthetic roster coverage fixture screen",
+          "media_hash": "06c4af2c37610ef9952af02f561e91baaf6494c7a02fb0618107b598932b11d1",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-growth-progression",
+          "type": "progression",
+          "label": "Synthetic progression coverage fixture screen",
+          "media_hash": "758884160a30068c85a3bebd819cf21affe07c881b0f8da82f3a3d304e4362e3",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-growth-inventory",
+          "type": "inventory",
+          "label": "Synthetic inventory coverage fixture screen",
+          "media_hash": "b6d8e366ca49bd2b4e3ca8f406ebe5608614713691b0b30203f9bf924e4d218e",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-growth-character-select",
+          "type": "character-select",
+          "label": "Synthetic character-select coverage fixture screen",
+          "media_hash": "a998d920ef35ad6d16df950542652564b98576f46c5bd055c6012619d975fb66",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "fixture-world",
+      "title": "Fixture World Screens",
+      "project": null,
+      "style": "vector",
+      "genres": [
+        "puzzle"
+      ],
+      "platforms": [
+        "pc",
+        "web"
+      ],
+      "era": "contemporary",
+      "view": "fixed",
+      "look": "Synthetic metadata-only type-coverage fixture set.",
+      "avg_colour": null,
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "fixture-world-map",
+          "type": "map",
+          "label": "Synthetic map coverage fixture screen",
+          "media_hash": "374a11b2073ed1d02fab1f5ecfdf2075b83b229f10ba85ca9799380c918069d9",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-world-quests",
+          "type": "quests",
+          "label": "Synthetic quests coverage fixture screen",
+          "media_hash": "0950cbb00625352a308d80c6bc7d7aa288b744b7d558588e409fad5ff5c6be12",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-world-journal",
+          "type": "journal",
+          "label": "Synthetic journal coverage fixture screen",
+          "media_hash": "198f48245e316b05f78b705170192a2c5c283b0f60518ca29a3f95a3a31a4398",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-world-hud",
+          "type": "hud",
+          "label": "Synthetic hud coverage fixture screen",
+          "media_hash": "a548adc34d489bccb726cbee9c8c558bd8725e4266ea38b7411dbe11a4177392",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-world-gameplay",
+          "type": "gameplay",
+          "label": "Synthetic gameplay coverage fixture screen",
+          "media_hash": "6d75340912f4785afddb3050f8284a1f867e9cc0c8c828595c31057490ad60f4",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        }
+      ],
+      "clip": {
+        "source_screen": "fixture-world-gameplay",
+        "media_hash": "407b2dd2c22893ca442af776e9962d9178cae319b2e78eb054a2239c7cc16b72",
+        "seconds": 18,
+        "has_sound": false,
+        "generated_with": {
+          "tool": "uiref-seed-fixture",
+          "version": "1"
+        }
+      }
+    },
+    {
+      "slug": "fixture-outcome",
+      "title": "Fixture Outcome Screens",
+      "project": null,
+      "style": "vector",
+      "genres": [
+        "puzzle"
+      ],
+      "platforms": [
+        "pc",
+        "web"
+      ],
+      "era": "contemporary",
+      "view": "fixed",
+      "look": "Synthetic metadata-only type-coverage fixture set.",
+      "avg_colour": null,
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "fixture-outcome-results",
+          "type": "results",
+          "label": "Synthetic results coverage fixture screen",
+          "media_hash": "df5b525dfc58f457024aadff3c4d4d2add699b9a47d191a110eb9f821511e773",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-outcome-records",
+          "type": "records",
+          "label": "Synthetic records coverage fixture screen",
+          "media_hash": "493431d8925ccfbb808a5127da51c901591e14af1bc6aefe64f28c9b368622d3",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-outcome-replay",
+          "type": "replay",
+          "label": "Synthetic replay coverage fixture screen",
+          "media_hash": "4d145a3bb8ef9a7f59d8c9f4fb7f12cd3c65806cfebdfa3380f3b134edb51849",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-outcome-loading",
+          "type": "loading",
+          "label": "Synthetic loading coverage fixture screen",
+          "media_hash": "ca1392c33f3a50f3e9feca4eae7d8d54428c31c6f6f65c71f84bbc9a987e739a",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-outcome-save",
+          "type": "save",
+          "label": "Synthetic save coverage fixture screen",
+          "media_hash": "cf343b0a54cce54e4a9341a510635e3d6d0598e7aa4add68bb39181c4a8320b1",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "fixture-system",
+      "title": "Fixture System Screens",
+      "project": null,
+      "style": "vector",
+      "genres": [
+        "puzzle"
+      ],
+      "platforms": [
+        "pc",
+        "web"
+      ],
+      "era": "contemporary",
+      "view": "fixed",
+      "look": "Synthetic metadata-only type-coverage fixture set.",
+      "avg_colour": null,
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "fixture-system-settings",
+          "type": "settings",
+          "label": "Synthetic settings coverage fixture screen",
+          "media_hash": "84c951ac6952f5ba95b1e9ce4f8254f4828b1f9822e5e9276ab1edd658c33b58",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-system-tutorial",
+          "type": "tutorial",
+          "label": "Synthetic tutorial coverage fixture screen",
+          "media_hash": "1fde2793bf21d082c039fabee4cabafa3e8d9156c93ef218b0e90b2145b44240",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-system-build",
+          "type": "build",
+          "label": "Synthetic build coverage fixture screen",
+          "media_hash": "c1d5f7ce013c52b01473d46601a38a20d9191effcf254cdf0c3f84113002f279",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-system-pause",
+          "type": "pause",
+          "label": "Synthetic pause coverage fixture screen",
+          "media_hash": "afeaf80162e5f8f0bb6447262a890be25ee8cc4af0396a2a492716de1df2d7a4",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-system-title",
+          "type": "title",
+          "label": "Synthetic title coverage fixture screen",
+          "media_hash": "a7719dfc5706dd67f016c241ee22ea377ce16592723264cb95581156f22fae7f",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "fixture-play",
+      "title": "Fixture Play Screens",
+      "project": null,
+      "style": "vector",
+      "genres": [
+        "puzzle"
+      ],
+      "platforms": [
+        "pc",
+        "web"
+      ],
+      "era": "contemporary",
+      "view": "fixed",
+      "look": "Synthetic metadata-only type-coverage fixture set.",
+      "avg_colour": null,
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "fixture-play-gameplay",
+          "type": "gameplay",
+          "label": "Synthetic gameplay coverage fixture screen",
+          "media_hash": "bd6f55492fa253fb6c387149dd4a5e473dc83dd34dc41789dd55bccd14e5e3d4",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-play-hud",
+          "type": "hud",
+          "label": "Synthetic hud coverage fixture screen",
+          "media_hash": "910a1c530b087274b07cc2fc263637dab641ed8745555bf3408c4b1b3fcbac6b",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-play-dialogue",
+          "type": "dialogue",
+          "label": "Synthetic dialogue coverage fixture screen",
+          "media_hash": "ccf3da0f68f5f40bdd6125cb4fc5f2c73d8f95a9ccd3bf342480e115f859105d",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-play-map",
+          "type": "map",
+          "label": "Synthetic map coverage fixture screen",
+          "media_hash": "8b3ec87078c0dbcc6fcfd451034bc9208753d9dd2058cae5e78d3eb52bcbf960",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-play-briefing",
+          "type": "briefing",
+          "label": "Synthetic briefing coverage fixture screen",
+          "media_hash": "cbad2a9e339593a6fbbce2c202d6cf6cf74e455afbb7ef8a107a26163912da89",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "fixture-start",
+      "title": "Fixture Start Screens",
+      "project": null,
+      "style": "vector",
+      "genres": [
+        "puzzle"
+      ],
+      "platforms": [
+        "pc",
+        "web"
+      ],
+      "era": "contemporary",
+      "view": "fixed",
+      "look": "Synthetic metadata-only type-coverage fixture set.",
+      "avg_colour": null,
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "fixture-start-title",
+          "type": "title",
+          "label": "Synthetic title coverage fixture screen",
+          "media_hash": "f25898551755041bc1f919f40da0c7817422cd85fcac5128b3d18807948bf015",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-start-main-menu",
+          "type": "main-menu",
+          "label": "Synthetic main-menu coverage fixture screen",
+          "media_hash": "58633717879d53aad40b7596a6fcadadc9483f408559a401c73749f7df37bd26",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-start-save",
+          "type": "save",
+          "label": "Synthetic save coverage fixture screen",
+          "media_hash": "558dc4f3f7b555d5e26298e00d8089ae5a7369cb1254e7764410edd55d3c55ec",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-start-loading",
+          "type": "loading",
+          "label": "Synthetic loading coverage fixture screen",
+          "media_hash": "2a28a28d3cd15379ffdeff16d04fb42535eb8b1f00d5b6195fd6cf072914ea8c",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-start-mode-select",
+          "type": "mode-select",
+          "label": "Synthetic mode-select coverage fixture screen",
+          "media_hash": "1cc0fbe2f9a1ea109288e74be34624e7570dd71c497c3685a94aa3b85fb9f0a0",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "fixture-extra",
+      "title": "Fixture Extra Screens",
+      "project": null,
+      "style": "vector",
+      "genres": [
+        "puzzle"
+      ],
+      "platforms": [
+        "pc",
+        "web"
+      ],
+      "era": "contemporary",
+      "view": "fixed",
+      "look": "Synthetic metadata-only type-coverage fixture set.",
+      "avg_colour": null,
+      "origin_lane": "ntranch",
+      "content_label": "nsfw",
+      "screens": [
+        {
+          "slug": "fixture-extra-shop",
+          "type": "shop",
+          "label": "Synthetic shop coverage fixture screen",
+          "media_hash": "c043610793f16a1631112990e4f7b5079528f5406d4faef7e952157d43d6bfcd",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-extra-skills",
+          "type": "skills",
+          "label": "Synthetic skills coverage fixture screen",
+          "media_hash": "d32ce241738beec702feef0179d4c7a878a37357cc310a2e3d0b41e81480ee71",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-extra-quests",
+          "type": "quests",
+          "label": "Synthetic quests coverage fixture screen",
+          "media_hash": "77d686fecedd9925fbeb610132cb50f410cdf2a99d6b63d46a769cac1ba9e0cc",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-extra-results",
+          "type": "results",
+          "label": "Synthetic results coverage fixture screen",
+          "media_hash": "bd2281785d51c250cbbde3933cbba2b0a0860b295bae199c9eb2df4c4b7899bc",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-extra-build",
+          "type": "build",
+          "label": "Synthetic build coverage fixture screen",
+          "media_hash": "022aa113cd593f2481d52b42700c41119997d55f54085b55a6da2ec4b5537070",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        },
+        {
+          "slug": "fixture-extra-replay",
+          "type": "replay",
+          "label": "Synthetic replay coverage fixture screen",
+          "media_hash": "3b5c030402df1590f677f261db3acd134d45a2958d64b96da2c6473c44a56447",
+          "generated_with": {
+            "tool": "uiref-seed-fixture",
+            "version": "1"
+          }
+        }
+      ]
+    }
+  ]
+}

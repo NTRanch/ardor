@@ -284,8 +284,8 @@ fn full_client_round_trip() {
         .collect();
     assert_eq!(
         names.len(),
-        118,
-        "118 tools across the twenty-one groups: {names:?}"
+        124,
+        "124 tools across the twenty-two groups: {names:?}"
     );
     for expected in [
         "create_project",
@@ -491,7 +491,10 @@ fn adversarial_frames_and_bounds() {
     assert_eq!(response["error"]["message"], "unknown tool: nuke_project");
     let response = client.tool_raw("list_projects", json!({"surprise": true}));
     assert_eq!(response["error"]["code"], -32602);
-    assert_eq!(response["error"]["message"], "unknown argument: surprise");
+    assert_eq!(
+        response["error"]["message"],
+        "unknown argument: surprise (accepted: none)"
+    );
 
     client.close();
     let _ = std::fs::remove_dir_all(&home);

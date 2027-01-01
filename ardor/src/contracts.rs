@@ -516,10 +516,14 @@ pub fn annotation_profile(name: &str) -> Option<AnnotationProfile> {
         "scene_build_job" => PROFILE_APPEND_WRITE,
         // Output builds (8): an artefact rebuilt from the same
         // inputs is reproduced, nothing else changes.
-        "sheet_build" | "verdict_pack_build" | "paint_fill" | "loc_pack_xunity" | "web_package" | "osf_decode_take" | "colour_lock"
-        | "estate_rig_auto_from_layers" => {
-            PROFILE_OUTPUT_BUILD
-        }
+        "sheet_build"
+        | "verdict_pack_build"
+        | "paint_fill"
+        | "loc_pack_xunity"
+        | "web_package"
+        | "osf_decode_take"
+        | "colour_lock"
+        | "estate_rig_auto_from_layers" => PROFILE_OUTPUT_BUILD,
         // Specials, individually profiled in doc §3.
         "update_project_meta" | "record_denylist" | "sprite_set_resync" => {
             PROFILE_DESTRUCTIVE_IDEMPOTENT

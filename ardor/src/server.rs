@@ -578,11 +578,11 @@ mod tests {
         }
         // Capability doc §3 counts. Declarative and output-build
         // share hint values, as do append and session-rewind, so
-        // the value-level census is: reads 101; F/F/T/F 72
-        // (65 declarative + 7 output); F/F/F/F 28 (26 append +
+        // the value-level census is: reads 102; F/F/T/F 73
+        // (65 declarative + 8 output); F/F/F/F 28 (26 append +
         // 2 rewind); F/T/T/F 3; F/T/F/F 1.
-        assert_eq!(read, 101);
-        assert_eq!(decl + output, 72);
+        assert_eq!(read, 102);
+        assert_eq!(decl + output, 73);
         assert_eq!(append + rewind, 28);
         assert_eq!(dest_idem, 3);
         assert_eq!(dest, 1);

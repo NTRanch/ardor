@@ -1,0 +1,15 @@
+[package]
+name = "cel-timeline-core"
+version = "0.1.0"
+edition = "2024"
+description = "Cel-timing timeline operations over torogao-cel-timeline/1 documents: sparse-key exposure timing, camera-track evaluation and split/merge, seconds-true sound spans (Pencil2D grill build 2, NSFW leg)."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[[bin]]
+name = "cel-timeline"
+path = "src/bin/cel-timeline.rs"

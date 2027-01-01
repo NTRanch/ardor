@@ -86,6 +86,7 @@ version = "0.5.0"
 dependencies = [
  "ardor-rig",
  "avatar-transfer-core",
+ "cel-timeline-core",
  "cinematic-core",
  "flate2",
  "freetype-sys",
@@ -327,6 +328,15 @@ dependencies = [
  "jobserver",
  "libc",
  "shlex",
+]
+
+[[package]]
+name = "cel-timeline-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

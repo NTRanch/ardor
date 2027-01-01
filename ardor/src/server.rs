@@ -530,7 +530,7 @@ mod tests {
             PROFILE_DESTRUCTIVE_WRITE, PROFILE_OUTPUT_BUILD, PROFILE_READ, PROFILE_SESSION_REWIND,
         };
         let defs = tool_definitions_in(crate::contracts::ToolProfile::Full);
-        assert_eq!(defs.len(), 205, "the census of record");
+        assert_eq!(defs.len(), 207, "the census of record");
         let (mut read, mut decl, mut append, mut output, mut dest_idem, mut dest, mut rewind) =
             (0, 0, 0, 0, 0, 0, 0);
         for tool in &defs {
